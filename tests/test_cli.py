@@ -91,3 +91,24 @@ def test_explain_honours_json_instead_of_silently_ignoring_it(capsys):
     assert payload["model"] == "llama-3.1-8b"
     assert payload["total_bytes"] > 0
     assert "explain" in payload, "the human arithmetic must still be reachable"
+
+
+def test_parser_constants_mirror_their_sources():
+    """cli.py hardcodes these to keep `build_parser` from importing prove/learn."""
+    from onpar import cli, learn
+    from onpar.prove.noise import DEFAULT_MARGIN
+
+    assert cli._DEFAULT_MARGIN == DEFAULT_MARGIN
+    assert cli._LEARN_TRACKS == learn.TRACKS == tuple(learn.TRACK_BLURBS)
+
+
+def test_version_flag_prints_to_stdout(capsys):
+    """Scripts read `onpar --version` from stdout; a custom action must not move it."""
+    import pytest
+
+    from onpar import __version__, cli
+
+    with pytest.raises(SystemExit) as e:
+        cli.build_parser().parse_args(["--version"])
+    out = capsys.readouterr()
+    assert e.value.code == 0 and out.out == f"onpar {__version__}\n" and out.err == ""
