@@ -221,8 +221,8 @@ function renderEngine(payload) {
     const t = b.telemetry || {};
     if (t.error) {
       return `<div class="card">
-        <div class="cardhead"><b>${b.backend}</b> <span class="tag">no telemetry</span></div>
-        <div class="sub">${t.error}</div>
+        <div class="cardhead"><b>${esc(b.backend)}</b> <span class="tag">no telemetry</span></div>
+        <div class="sub">${esc(t.error)}</div>
         <div class="sub dim">Not an outage on its own — the gateway is still serving.
           It means this engine publishes no metrics endpoint we can read.</div>
       </div>`;
@@ -231,9 +231,9 @@ function renderEngine(payload) {
     // Predictions the deployment falsified. The reason this panel exists: a
     // planner emits a config on assumptions and nobody ever checks them.
     const against = (b.contradicts_plan || []).map(
-      c => `<div class="contra">${c}</div>`).join('');
+      c => `<div class="contra">${esc(c)}</div>`).join('');
     return `<div class="card">
-      <div class="cardhead"><b>${b.backend}</b>
+      <div class="cardhead"><b>${esc(b.backend)}</b>
         ${d.kv_pressure ? '<span class="tag warn">KV near full — scheduler is preempting</span>' : ''}</div>
       <div class="kvrow"><span>KV cache</span>${bar(t.kv_cache_used)}<b>${tPct(t.kv_cache_used)}</b></div>
       <div class="kvrow"><span>prefill</span>${bar(d.prefill_share)}<b>${tPct(d.prefill_share)}</b>

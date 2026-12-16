@@ -47,7 +47,7 @@ pub enum Kind {
     Secret,
     /// JSON Web Token.
     Jwt,
-    /// IPv4 address.
+    /// IPv4 or IPv6 address.
     IpAddress,
     /// Private key material.
     PrivateKey,
@@ -74,10 +74,13 @@ impl Kind {
 struct Patterns {
     email: Regex,
     ssn: Regex,
+    ssn_labelled: Regex,
     phone: Regex,
     secret: Regex,
+    keyed_secret: Regex,
     jwt: Regex,
     ipv4: Regex,
+    ipv6: Regex,
     private_key: Regex,
     digits: Regex,
 }
@@ -96,16 +99,38 @@ fn private_key_pattern() -> String {
 static PATTERNS: LazyLock<Patterns> = LazyLock::new(|| Patterns {
     email: re(r"\b[A-Za-z0-9._%+\-]+@[A-Za-z0-9.\-]+\.[A-Za-z]{2,}\b"),
     ssn: re(r"\b\d{3}-\d{2}-\d{4}\b"),
+    // A bare nine-digit SSN only when labelled as one. Unlabelled, nine digits
+    // are an order id, a ZIP+4 or a routing number far more often, and
+    // redacting all of them would gut a logistics workload. Group 1 keeps the
+    // label so the placeholder lands where the number was.
+    ssn_labelled: re(r"(?i)(\b(?:ssn|social\s+security(?:\s+(?:number|no\.?|#))?)\W{0,3})\d{9}\b"),
     // Deliberately requires a separator or a leading +. Bare 10-digit runs are
-    // order ids far more often than phone numbers.
-    phone: re(r"(?:\+\d{1,3}[ .\-]?)?\(?\d{3}\)?[ .\-]\d{3}[ .\-]\d{4}\b"),
+    // order ids far more often than phone numbers; with a `+` they are E.164.
+    phone: re(r"(?:\+\d{1,3}[ .\-]?)?\(?\d{3}\)?[ .\-]\d{3}[ .\-]\d{4}\b|\+\d{10,15}\b"),
     // Known provider key shapes. Prefix-anchored rather than "long random
     // string", which would redact every UUID and content hash in a payload.
     secret: re(
-        r"\b(?:sk-[A-Za-z0-9_\-]{16,}|sk_live_[A-Za-z0-9]{16,}|xox[baprs]-[A-Za-z0-9\-]{10,}|gh[pousr]_[A-Za-z0-9]{20,}|AKIA[0-9A-Z]{16}|AIza[0-9A-Za-z_\-]{20,})\b",
+        r"\b(?:sk-[A-Za-z0-9_\-]{16,}|(?:sk|rk)_(?:live|test)_[A-Za-z0-9]{16,}|xox[baprs]-[A-Za-z0-9\-]{10,}|xapp-[A-Za-z0-9\-]{10,}|gh[pousr]_[A-Za-z0-9]{20,}|AKIA[0-9A-Z]{16}|AIza[0-9A-Za-z_\-]{20,}|hf_[A-Za-z0-9]{30,}|glpat-[A-Za-z0-9_\-]{20,}|ya29\.[A-Za-z0-9_\-]{20,}|npm_[A-Za-z0-9]{36})\b",
+    ),
+    // Secrets identified by what precedes them rather than their own shape: a
+    // pasted `Authorization: Bearer <opaque>` line, or `password=…`. Group 1
+    // or 2 keeps the label, so `password=<SECRET>` still reads as a password.
+    // The value may not start with `<`, so an already-placed placeholder is not
+    // counted twice. A bare mention ("reset my password") has no `:`/`=` and
+    // is left alone; "password: click here" loses "click" — the safe direction.
+    keyed_secret: re(
+        r#"(?i)(\bbearer\s+)[A-Za-z0-9._~+/=\-]{16,}|(\b(?:password|passwd|secret|api[_\-]?key)["']?\s*[:=]\s*["']?)[^\s<"'][^\s"']*"#,
     ),
     jwt: re(r"\beyJ[A-Za-z0-9_\-]+\.eyJ[A-Za-z0-9_\-]+\.[A-Za-z0-9_\-]+\b"),
     ipv4: re(r"\b(?:\d{1,3}\.){3}\d{1,3}\b"),
+    // Full eight-group form, or compressed with `::` and a group on each side
+    // (`fe80::1`, `2001:db8::8a2e:370:7334`). Not a bare `::1` or a trailing
+    // `fe80::` — those collide with `Foo::bar` paths in code and carry no
+    // identity. Clock times (`12:30:45`) and MACs have no `::` and fewer than
+    // eight groups, so they survive.
+    ipv6: re(
+        r"(?i)\b(?:[0-9a-f]{1,4}:){7}[0-9a-f]{1,4}\b|\b(?:[0-9a-f]{1,4}:){1,6}:(?:[0-9a-f]{1,4}:){0,5}[0-9a-f]{1,4}\b",
+    ),
     private_key: re(&private_key_pattern()),
     // Candidate card numbers; each match is Luhn-checked before replacement.
     digits: re(r"\b(?:\d[ \-]?){13,19}\b"),
@@ -186,14 +211,18 @@ pub fn redact(text: &str) -> Result<(String, Report), Refused> {
     out = replace(&p.private_key, &out, Kind::PrivateKey, &mut report);
     out = replace(&p.jwt, &out, Kind::Jwt, &mut report);
     out = replace(&p.secret, &out, Kind::Secret, &mut report);
+    // After the shaped secrets, so `Bearer sk-…` is counted once, as a key.
+    out = replace_keeping_label(&p.keyed_secret, &out, Kind::Secret, &mut report);
     out = replace(&p.email, &out, Kind::Email, &mut report);
     out = replace(&p.ssn, &out, Kind::Ssn, &mut report);
+    out = replace_keeping_label(&p.ssn_labelled, &out, Kind::Ssn, &mut report);
 
     // Cards before phones: a Luhn-valid 16-digit run must not be eaten by the
     // phone pattern first and end up labelled as a phone number.
     out = replace_cards(&p.digits, &out, &mut report);
     out = replace(&p.phone, &out, Kind::Phone, &mut report);
     out = replace(&p.ipv4, &out, Kind::IpAddress, &mut report);
+    out = replace(&p.ipv6, &out, Kind::IpAddress, &mut report);
 
     Ok((out, report))
 }
@@ -205,6 +234,18 @@ fn replace(re: &Regex, text: &str, kind: Kind, report: &mut Report) -> String {
         return text.to_owned();
     }
     re.replace_all(text, kind.placeholder()).into_owned()
+}
+
+/// Replace the match but keep its label: capture groups 1 and 2 (whichever
+/// matched) are written back ahead of the placeholder.
+fn replace_keeping_label(re: &Regex, text: &str, kind: Kind, report: &mut Report) -> String {
+    let n = re.find_iter(text).count();
+    report.add(kind, n);
+    if n == 0 {
+        return text.to_owned();
+    }
+    re.replace_all(text, format!("${{1}}${{2}}{}", kind.placeholder()))
+        .into_owned()
 }
 
 /// Replace only Luhn-valid digit runs.
@@ -278,6 +319,9 @@ mod tests {
         for (name, re) in [
             ("email", &p.email),
             ("ssn", &p.ssn),
+            ("ssn_labelled", &p.ssn_labelled),
+            ("keyed_secret", &p.keyed_secret),
+            ("ipv6", &p.ipv6),
             ("phone", &p.phone),
             ("secret", &p.secret),
             ("jwt", &p.jwt),
@@ -407,5 +451,142 @@ mod tests {
         assert!(!luhn("4539578763621487"));
         assert!(!luhn("123"));
         assert!(!luhn(""));
+    }
+
+    // ── M5: shapes the first version let through ────────────────────────────
+    // Every credential below is assembled at runtime from two halves, so no
+    // key-shaped literal sits in the source tree for a scanner to trip on.
+
+    /// Assert `text` loses `gone` and records exactly one `kind`.
+    fn caught(text: &str, gone: &str, kind: Kind) -> String {
+        let (out, rep) = r(text);
+        assert!(!out.contains(gone), "{kind:?} survived: {out}");
+        assert_eq!(
+            rep.counts.get(&kind),
+            Some(&1),
+            "{kind:?} not counted once: {out}"
+        );
+        out
+    }
+
+    #[test]
+    fn hugging_face_tokens_are_secrets() {
+        let tok = format!("hf_{}", "aBcDeFgHiJkLmNoPqRsTuVwXyZ0123456789");
+        caught(&format!("export HF_TOKEN={tok}"), &tok, Kind::Secret);
+    }
+
+    #[test]
+    fn stripe_restricted_and_test_keys_are_secrets() {
+        for prefix in ["rk_live_", "sk_test_", "rk_test_", "sk_live_"] {
+            let tok = format!("{prefix}{}", "51HxYzAbCdEfGhIjKlMn");
+            caught(&format!("stripe {tok}"), &tok, Kind::Secret);
+        }
+    }
+
+    #[test]
+    fn google_oauth_access_tokens_are_secrets() {
+        let tok = format!("ya29.{}", "a0AfH6SMBx-Yz_0123456789abcdef");
+        caught(&format!("token {tok} expires"), &tok, Kind::Secret);
+    }
+
+    #[test]
+    fn gitlab_slack_app_and_npm_tokens_are_secrets() {
+        let glpat = format!("glpat-{}", "xY12_ab-CD34efGH56ijKL");
+        caught(&glpat, &glpat, Kind::Secret);
+        let xapp = format!("xapp-{}", "1-A0123456789-0123456789");
+        caught(&xapp, &xapp, Kind::Secret);
+        let npm = format!("npm_{}", "aBcDeFgHiJkLmNoPqRsTuVwXyZ0123456789");
+        caught(&npm, &npm, Kind::Secret);
+    }
+
+    #[test]
+    fn a_pasted_bearer_header_loses_its_token_and_keeps_its_label() {
+        let tok = format!("{}{}", "a1b2c3d4e5f6", "g7h8i9j0k1l2m3n4");
+        let out = caught(&format!("Authorization: Bearer {tok}"), &tok, Kind::Secret);
+        assert_eq!(out, "Authorization: Bearer <SECRET>");
+        // Already a known key shape: counted once, as that key, not twice.
+        let sk = format!("sk-{}", "proj0123456789abcdefgh");
+        let out = caught(&format!("bearer {sk}"), &sk, Kind::Secret);
+        assert_eq!(out, "bearer <SECRET>");
+    }
+
+    #[test]
+    fn password_and_api_key_assignments_lose_their_values() {
+        for (text, gone) in [
+            ("password=hunter2xyz", "hunter2xyz"),
+            ("PASSWD: s3cr3t!", "s3cr3t!"),
+            (r#"{"api_key": "abc123def"}"#, "abc123def"),
+            ("secret = 'opensesame'", "opensesame"),
+        ] {
+            let out = caught(text, gone, Kind::Secret);
+            assert!(out.contains("<SECRET>"), "{out}");
+        }
+    }
+
+    #[test]
+    fn e164_phone_numbers_without_separators_are_caught() {
+        let out = caught("call +14155550132 now", "4155550132", Kind::Phone);
+        assert_eq!(out, "call <PHONE> now");
+        caught("whatsapp +447911123456", "7911123456", Kind::Phone);
+    }
+
+    #[test]
+    fn a_labelled_ssn_without_dashes_is_caught() {
+        for text in [
+            "SSN: 123456789",
+            "ssn 123456789",
+            "Social Security Number: 123456789",
+        ] {
+            let out = caught(text, "123456789", Kind::Ssn);
+            assert!(out.ends_with("<SSN>"), "{out}");
+        }
+    }
+
+    #[test]
+    fn ipv6_addresses_are_caught_full_and_compressed() {
+        for ip in [
+            "2001:0db8:85a3:0000:0000:8a2e:0370:7334",
+            "2001:db8:85a3::8a2e:370:7334",
+            "fe80::1",
+        ] {
+            let out = caught(&format!("client {ip} connected"), ip, Kind::IpAddress);
+            assert_eq!(out, "client <IP> connected");
+        }
+    }
+
+    #[test]
+    fn the_new_patterns_do_not_eat_ordinary_text() {
+        // The negative half of M5. Each line is a near miss for one new pattern.
+        let text = "I forgot my password and the secret is out. Reset your api key in settings. \
+                    The bearer of bad news arrived. Order 123456789 shipped to zip 941071234. \
+                    Meeting at 12:30:45, MAC aa:bb:cc:dd:ee:ff, call std::vector and Foo::bar. \
+                    Version +1.2.3, score +42, the hf_ prefix, sk_test_ alone, ya29. alone.";
+        let (out, rep) = r(text);
+        assert_eq!(out, text);
+        assert!(rep.is_empty(), "{rep:?}");
+    }
+
+    #[test]
+    fn a_pathological_input_scans_in_linear_time() {
+        // The `regex` crate is a finite-automaton engine with no backtracking,
+        // so no pattern here can go catastrophic. This pins that: inputs built
+        // to make a backtracking engine explode around each new pattern finish
+        // quickly. About 1 MiB each keeps the debug-build suite fast; a
+        // quadratic blow-up would still show at this size.
+        let evil = [
+            "password=".repeat(110_000),
+            "a:".repeat(500_000),
+            "bearer ".repeat(150_000),
+            format!("{}!", "1".repeat(1_000_000)),
+        ];
+        for text in &evil {
+            let t = std::time::Instant::now();
+            r(text);
+            assert!(
+                t.elapsed() < std::time::Duration::from_secs(20),
+                "{:?}",
+                t.elapsed()
+            );
+        }
     }
 }

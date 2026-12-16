@@ -22,19 +22,31 @@
 //! wrong, rewritten, or bypassed entirely, and traffic still cannot escalate
 //! without something explicitly claiming a human said so.
 //!
-//! ## What this is not
+//! ## Who may call it (ADR-0023)
 //!
-//! Not an authentication system. If `ONPAR_ADMIN_TOKEN` is set it is
-//! required; if it is not set the endpoint is open, and the gateway is expected
-//! to be bound to loopback or behind something that does authenticate. That is
-//! stated rather than implied, because an operator who assumes otherwise would
-//! be exposing the one endpoint that reroutes their traffic.
+//! Loopback binding is not authentication: any local process can connect, and
+//! a web page whose hostname rebinds to 127.0.0.1 becomes same-origin with the
+//! gateway. So, in front of every route, [`guard`]:
+//!
+//! - refuses a `Host` that is not `127.0.0.1`, `localhost` or `[::1]` on the
+//!   bound port (421) — a rebound page sends its own hostname;
+//! - refuses a state-changing `/control` request whose `Origin` is present and
+//!   is not that same host (403);
+//! - requires the admin token on every state-changing `/control` request (401).
+//!   There is no open mode: with `ONPAR_ADMIN_TOKEN` unset the binary generates
+//!   a token and writes it to an owner-only file, and an [`AppState`] with no
+//!   token refuses every such request.
+//!
+//! Reads (`GET /control/phase`, `/control/history`) need no token; they move
+//! nothing, and the `Host` check keeps them away from other origins.
 
+use std::path::Path;
 use std::sync::Arc;
 
 use axum::Json;
-use axum::extract::State;
-use axum::http::{HeaderMap, StatusCode, header};
+use axum::extract::{Request, State};
+use axum::http::{HeaderMap, Method, StatusCode, header};
+use axum::middleware::Next;
 use axum::response::{IntoResponse, Response};
 
 use crate::proxy::AppState;
@@ -134,13 +146,122 @@ pub fn token_from_env() -> Option<String> {
     std::env::var(TOKEN_ENV).ok().filter(|t| !t.is_empty())
 }
 
-/// Check the shared secret. `None` means none is configured — see the module note.
+/// Generate a fresh admin token and write it to `path`, owner-only.
+///
+/// For when `ONPAR_ADMIN_TOKEN` is unset: the control surface has no open mode,
+/// so something has to hold a token, and a file only the operator can read is
+/// the local-first answer. Rotated on every start — a stale file from an old
+/// run is removed first (the link itself, if it is one) and the new one created
+/// with `create_new` at mode 0600, so it is never readable by anyone else, even
+/// briefly. The caller logs the path; the token itself is never logged.
+///
+/// # Errors
+/// Any filesystem failure removing the old file or creating the new one.
+pub fn create_token_file(path: &Path) -> std::io::Result<String> {
+    use chacha20poly1305::aead::{OsRng, rand_core::RngCore};
+    use std::fmt::Write as _;
+
+    let _span = tracing::info_span!("admin_token", path = %path.display()).entered();
+    let mut raw = [0u8; 32];
+    OsRng.fill_bytes(&mut raw);
+    let token = raw.iter().fold(String::with_capacity(64), |mut s, b| {
+        let _ = write!(s, "{b:02x}");
+        s
+    });
+    match std::fs::remove_file(path) {
+        Ok(()) => {}
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => {}
+        Err(e) => return Err(e),
+    }
+    crate::capture::store::create_private(path, token.as_bytes())?;
+    Ok(token)
+}
+
+/// Whether `authority` (a `Host` value) names this gateway on loopback.
+///
+/// The hostname must be `127.0.0.1`, `localhost` or `[::1]`. When the bound
+/// port is known the port must match it too (absent means 80); an embedder
+/// that never said which port it bound gets the hostname check alone.
+fn loopback_authority(authority: &str, port: Option<u16>) -> bool {
+    let (host, rest) = match authority.strip_prefix('[') {
+        Some(v6) => match v6.split_once(']') {
+            Some(("::1", rest)) => ("::1", rest),
+            _ => return false,
+        },
+        None => match authority.find(':') {
+            Some(i) => authority.split_at(i),
+            None => (authority, ""),
+        },
+    };
+    if !(host == "127.0.0.1" || host.eq_ignore_ascii_case("localhost") || host == "::1") {
+        return false;
+    }
+    let got = match rest {
+        "" => None,
+        r => match r.strip_prefix(':').and_then(|p| p.parse::<u16>().ok()) {
+            Some(p) => Some(p),
+            None => return false,
+        },
+    };
+    port.is_none_or(|want| got.unwrap_or(80) == want)
+}
+
+/// The gate in front of every route. See the module docs and ADR-0023.
+pub async fn guard(State(st): State<Arc<AppState>>, req: Request, next: Next) -> Response {
+    let authority = req
+        .headers()
+        .get(header::HOST)
+        .and_then(|v| v.to_str().ok())
+        .or_else(|| req.uri().authority().map(|a| a.as_str()));
+    let Some(authority) = authority.filter(|a| loopback_authority(a, st.listen_port)) else {
+        tracing::warn!(
+            host = authority.unwrap_or(""),
+            path = req.uri().path(),
+            "refused a request for a host other than this gateway"
+        );
+        return refuse(StatusCode::MISDIRECTED_REQUEST, "host is not this gateway");
+    };
+
+    let changes_state = req.method() != Method::GET && req.method() != Method::HEAD;
+    if changes_state && req.uri().path().starts_with("/control") {
+        if let Some(origin) = req.headers().get(header::ORIGIN) {
+            let same = origin
+                .to_str()
+                .ok()
+                .and_then(|o| o.strip_prefix("http://"))
+                .is_some_and(|o| o == authority);
+            if !same {
+                tracing::warn!(
+                    path = req.uri().path(),
+                    "refused a cross-origin control request"
+                );
+                return refuse(StatusCode::FORBIDDEN, "cross-origin control request");
+            }
+        }
+        if !authorised(req.headers(), st.admin_token.as_deref()) {
+            tracing::warn!(
+                path = req.uri().path(),
+                "refused a control request without a valid token"
+            );
+            return ControlError::Unauthorised.into_response();
+        }
+    }
+    next.run(req).await
+}
+
+fn refuse(status: StatusCode, why: &str) -> Response {
+    let body = serde_json::json!({ "error": { "message": why, "type": "control_error" } });
+    (status, Json(body)).into_response()
+}
+
+/// Check the shared secret. `None` means none is configured, which refuses
+/// everything: there is no open mode — see the module note.
 ///
 /// Comparison is length-then-bytes rather than `==` on `str`. The timing signal
 /// on a short token is small, but "small" is not a reason to hand it over.
 fn authorised(headers: &HeaderMap, want: Option<&str>) -> bool {
     let Some(want) = want else {
-        return true;
+        return false;
     };
     let got = headers
         .get(header::AUTHORIZATION)
@@ -278,11 +399,11 @@ mod tests {
     }
 
     #[test]
-    fn a_bearer_token_is_required_only_when_one_is_configured() {
+    fn a_bearer_token_is_always_required() {
         let mut h = HeaderMap::new();
         assert!(
-            authorised(&h, None),
-            "no token configured means none required"
+            !authorised(&h, None),
+            "no token configured must refuse, not open the endpoint"
         );
 
         assert!(!authorised(&h, Some("s3cret")), "must demand the token");
@@ -297,13 +418,72 @@ mod tests {
         );
         h.insert(header::AUTHORIZATION, "Bearer s3cret".parse().unwrap());
         assert!(authorised(&h, Some("s3cret")));
+        assert!(
+            !authorised(&h, None),
+            "a token is not valid against no token"
+        );
     }
 
     #[test]
     fn an_empty_env_token_is_treated_as_unset_rather_than_as_the_password() {
         // `ONPAR_ADMIN_TOKEN=` is what a shell exports when the value it was
         // meant to hold was itself empty. Accepting "" as the secret would make
-        // every unauthenticated request valid while looking configured.
-        assert!(authorised(&HeaderMap::new(), None));
+        // every unauthenticated request valid while looking configured. Unset
+        // in turn refuses — it never opens the endpoint.
+        assert!(!authorised(&HeaderMap::new(), None));
+    }
+
+    #[test]
+    fn only_loopback_on_the_bound_port_is_this_gateway() {
+        let p = Some(8787);
+        for ok in [
+            "127.0.0.1:8787",
+            "localhost:8787",
+            "LOCALHOST:8787",
+            "[::1]:8787",
+        ] {
+            assert!(loopback_authority(ok, p), "{ok}");
+        }
+        for bad in [
+            "attacker.example:8787",
+            "attacker.example",
+            "127.0.0.1:8788",
+            "127.0.0.1",
+            "localhost.:8787",
+            "127.0.0.1.attacker.example:8787",
+            "[::2]:8787",
+            "[::1",
+            "127.0.0.1:",
+            "127.0.0.1:x",
+            "0.0.0.0:8787",
+            "",
+        ] {
+            assert!(!loopback_authority(bad, p), "{bad}");
+        }
+        assert!(
+            loopback_authority("localhost", Some(80)),
+            "no port means 80"
+        );
+        assert!(
+            loopback_authority("127.0.0.1:1234", None),
+            "port unknown: host only"
+        );
+        assert!(!loopback_authority("evil.example:1234", None));
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn a_generated_token_file_is_owner_only_and_rotated() {
+        use std::os::unix::fs::PermissionsExt;
+        let d = tempfile::tempdir().unwrap();
+        let p = d.path().join("gw.admin-token");
+        let a = create_token_file(&p).unwrap();
+        assert_eq!(a.len(), 64);
+        assert_eq!(std::fs::read_to_string(&p).unwrap(), a);
+        let mode = std::fs::metadata(&p).unwrap().permissions().mode();
+        assert_eq!(mode & 0o777, 0o600);
+        let b = create_token_file(&p).unwrap();
+        assert_ne!(a, b, "each start gets a fresh token");
+        assert_eq!(std::fs::read_to_string(&p).unwrap(), b);
     }
 }
