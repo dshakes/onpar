@@ -15,18 +15,26 @@ human acts on the first green one, which is optional stopping. Each pass was
 honest and the loop built from them was not.
 
 Measured, not argued. A candidate sitting exactly **at** a 90% bar has not
-cleared it. Simulated against the shipped `wilson`, 4,000 migrations each:
+cleared it. Simulated against the shipped `wilson`, 4,000 migrations, a fresh
+200 items on every look, seeded:
 
-| looks | fresh 200 items a look | 40 more items a look, pooled |
+| looks | same 95% interval every look | stricter each look (this ADR) |
 |---|---|---|
-| 1 | 1.5% | 1.4% |
-| 7 | 11.2% | 5.9% |
-| 30 | 39.1% | 11.9% |
+| 1 | 1.7% | 0.9% |
+| 7 | 11.1% | 1.1% |
+| 30 | 40.2% | 1.1% |
 
-The real loop sits between the two columns, because each pass re-samples an
-eval set from the same growing capture log. A month of nightly passes proposed
-a false advance somewhere between one time in eight and four times in ten, on a
-line that read "proven at or above the 90% bar".
+<img src="../assets/looks.svg" alt="How often a migration loop falsely proposes an advance for a candidate sitting exactly at a 90% bar. With the same 95% interval on every look: 1.7% after 1 look, 11.1% after 7, 40.2% after 30. With an interval that widens each look: 0.9%, 1.1% and 1.1%. Measured over 4,000 simulated migrations." width="100%">
+
+`tools/diagrams.py` runs this experiment to draw the figure, so the table and
+the picture are one measurement.
+
+Fresh items every look is the worst case. In an unseeded run where each look
+instead pooled 40 more items onto the last, the uncorrected rate at thirty
+looks was about 12%. The real loop sits between the two, because each pass
+re-samples an eval set from the same growing capture log. A month of nightly
+passes proposed a false advance somewhere between one time in eight and four
+times in ten, on a line that read "proven at or above the 90% bar".
 
 This is the repo's recurring failure shape — a green signal over something that
 did not happen — in its statistics rather than its CI.

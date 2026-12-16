@@ -1761,6 +1761,105 @@ def money_range() -> None:
     save("money-range.svg", p)
 
 
+def looks() -> None:
+    """Why an advance pays for every look (ADR-0021).
+
+    Every bar is measured here, by the shipped `wilson` and `look_z`, on one
+    seeded experiment — so the picture cannot quote a rate the code does not
+    produce. A candidate sitting exactly at the bar has not cleared it; the
+    question drawn is how often a loop says it has.
+    """
+    import random
+    import sys
+
+    sys.path.insert(0, str(ROOT / "src"))
+    from onpar.prove.stats import Z_95, look_z, wilson
+
+    bar_at, n, trials, marks = 0.90, 200, 4000, (1, 7, 30)
+
+    def clears_at(z: float) -> int:
+        """Fewest passes of `n` whose lower bound clears the bar at `z`."""
+        return next((k for k in range(n + 1) if wilson(k, n, z).low > bar_at), n + 1)
+
+    once = clears_at(Z_95)
+    each = [clears_at(look_z(k)) for k in range(1, marks[-1] + 1)]
+    rng = random.Random(20261215)
+    plain = dict.fromkeys(marks, 0)
+    spent = dict.fromkeys(marks, 0)
+    for _ in range(trials):
+        first_plain = first_spent = None
+        for i in range(marks[-1]):
+            passed = sum(rng.random() < bar_at for _ in range(n))
+            if first_plain is None and passed >= once:
+                first_plain = i + 1
+            if first_spent is None and passed >= each[i]:
+                first_spent = i + 1
+        for m in marks:
+            plain[m] += first_plain is not None and first_plain <= m
+            spent[m] += first_spent is not None and first_spent <= m
+
+    W, H = 860, 404
+    p = head(
+        W,
+        H,
+        "Looking again is not a second chance",
+        f"How often a migration loop falsely proposes an advance for a candidate "
+        f"sitting exactly at a 90% bar, after 1, 7 and 30 looks of {n} items. With the "
+        f"same 95% interval on every look: "
+        + ", ".join(f"{plain[m] / trials:.1%} at {m}" for m in marks)
+        + ". With an interval that widens each look: "
+        + ", ".join(f"{spent[m] / trials:.1%} at {m}" for m in marks)
+        + f". Measured over {trials:,} simulated migrations.",
+    )
+    p.append(
+        '<text x="28" y="50" class="sub">A candidate exactly at the 90% bar has not '
+        "cleared it. How often does the loop say it has?</text>"
+    )
+    p.append(legend(28, 74, [(2, "same 95% interval every look"), (0, "stricter each look")]))
+
+    x0, bar_w, top = 150, 470, 0.45
+
+    def px(rate: float) -> float:
+        return x0 + rate / top * bar_w
+
+    for tick in (0.0, 0.10, 0.20, 0.30, 0.40):
+        p.append(f'<line x1="{px(tick):.1f}" y1="98" x2="{px(tick):.1f}" y2="{H - 86}" class="g"/>')
+        p.append(
+            f'<text x="{px(tick):.1f}" y="{H - 70}" class="ax" text-anchor="middle">'
+            f"{tick:.0%}</text>"
+        )
+    for i, m in enumerate(marks):
+        y = 112 + i * 70
+        label = "1 look" if m == 1 else f"{m} looks"
+        p.append(f'<text x="28" y="{y + 16}" class="lb">{label}</text>')
+        p.append(f'<text x="28" y="{y + 31}" class="ax">{each[m - 1]} of {n} to clear</text>')
+        for j, (rate, slot) in enumerate(((plain[m] / trials, 2), (spent[m] / trials, 0))):
+            by = y + j * 20
+            p.append(bar(x0, by, max(2.0, px(rate) - x0), 16, slot))
+            # Past the 5% rule when the bar ends short of it, so the number
+            # is never printed through the line it is being compared with.
+            lx = max(px(rate), px(0.05)) + 8
+            p.append(f'<text x="{lx:.1f}" y="{by + 12}" class="m">{rate:.1%}</text>')
+    # The promise, drawn last so it sits over the bars it is being held against.
+    p.append(
+        f'<line x1="{px(0.05):.1f}" y1="98" x2="{px(0.05):.1f}" y2="{H - 86}" '
+        f'stroke="var(--ink2)" stroke-width="1" stroke-dasharray="3 3"/>'
+    )
+    p.append(
+        f'<text x="{px(0.05) + 5:.1f}" y="94" class="ax">5%, what a 95% interval promises</text>'
+    )
+    note(
+        p,
+        28,
+        H - 44,
+        f"Measured, not drawn: {trials:,} simulated migrations, a fresh {n} items per look, "
+        f"scored by the shipped wilson and look_z. On one look {once} of {n} clears the bar; "
+        f"onpar migrate asks for {each[0]} on its first look and {each[-1]} on its thirtieth. "
+        f"Rollback is not held to this.",
+    )
+    save("looks.svg", p)
+
+
 def brief_anatomy() -> None:
     """The briefing, in the order it is read — caveats above the headline.
 
@@ -2530,6 +2629,7 @@ if __name__ == "__main__":
     silicon()
     weights_flow()
     money_range()
+    looks()
     brief_anatomy()
     agent_surface()
     agentic_replay()

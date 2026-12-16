@@ -43,8 +43,8 @@ when they are wrong.
   evidence yet, and the gate says how many more it needs.
 - **Looking again is not a second chance.** A 95% interval is a promise about
   one look, and a scheduled loop takes many. A candidate sitting exactly at a
-  90% bar clears it by luck 1.5% of the time on one look of 200 items and about
-  39% of the time somewhere in thirty. So each look must clear a stricter
+  90% bar clears it by luck 1.7% of the time on one look of 200 items and about
+  40% of the time somewhere in thirty. So each look must clear a stricter
   interval than the last: z is 2.16 on the first and 4.15 on the thirtieth,
   which keeps the chance of a false advance at 5% across the whole migration.
   Each pass prints the look it is on and the z it had to clear. Rollback is not
@@ -54,6 +54,8 @@ when they are wrong.
 - **Startup cannot move traffic.** The gateway refuses a share above zero on its
   command line. A candidate starts in shadow, and escalation goes through the
   control surface, which records a reason.
+
+<img src="../../assets/looks.svg" alt="How often a migration loop falsely proposes an advance for a candidate sitting exactly at a 90% bar. With the same 95% interval on every look: 1.7% after 1 look, 11.1% after 7, 40.2% after 30. With an interval that widens each look: 0.9%, 1.1% and 1.1%. Measured over 4,000 simulated migrations." width="100%">
 
 A shape proven below the bar is not a failure in shadow. Nothing is at risk
 there, so the shape is pinned to the incumbent and the migration continues

@@ -561,7 +561,7 @@ def look_z(look: int, alpha: float = 0.05) -> float:
     A 95% interval is a promise about one look. `onpar migrate` looks every
     night and proposes an advance the first time the lower bound clears the bar,
     which is optional stopping: a candidate sitting exactly *at* a 90% bar clears
-    it falsely 1.5% of the time on one look of 200 items and about 39% of the
+    it falsely 1.7% of the time on one look of 200 items and about 40% of the
     time somewhere in thirty. The interval was honest each night and the loop
     built from it was not.
 
