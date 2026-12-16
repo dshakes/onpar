@@ -2227,8 +2227,8 @@ def landscape_2026() -> None:
         p,
         28,
         H - 52,
-        "Stars: LiteLLM 62.4k, Langfuse 36.8k, promptfoo 26.7k, Kitaru 316, onpar 2; "
-        "Braintrust is closed source. GitHub API, 31 Oct 2026. A dash means the stage is "
+        "Stars: LiteLLM 65.1k, Langfuse 38.7k, promptfoo 28.5k, Kitaru 337, onpar 1; "
+        "Braintrust is closed source. GitHub API, 16 Dec 2026. A dash means the stage is "
         "absent or explicitly out of scope in the vendor's own material.",
     )
     save("landscape-2026.svg", p)

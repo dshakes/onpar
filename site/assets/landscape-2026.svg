@@ -72,6 +72,6 @@
 <g class="pulse" style="animation-delay:0.75s"><circle cx="580" cy="350" r="10" fill="var(--s0)"/><path d="M 575.5 350 l 3 3.2 l 6 -6.4" fill="none" stroke="var(--bg)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></g>
 <g class="pulse" style="animation-delay:1.00s"><circle cx="680" cy="350" r="10" fill="var(--s0)"/><path d="M 675.5 350 l 3 3.2 l 6 -6.4" fill="none" stroke="var(--bg)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></g>
 <g class="pulse" style="animation-delay:1.25s"><circle cx="780" cy="350" r="10" fill="var(--s0)"/><path d="M 775.5 350 l 3 3.2 l 6 -6.4" fill="none" stroke="var(--bg)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></g>
-<text x="28" y="400" class="note">Stars: LiteLLM 62.4k, Langfuse 36.8k, promptfoo 26.7k, Kitaru 316, onpar 2; Braintrust is closed source. GitHub API,</text>
-<text x="28" y="416" class="note">31 Oct 2026. A dash means the stage is absent or explicitly out of scope in the vendor's own material.</text>
+<text x="28" y="400" class="note">Stars: LiteLLM 65.1k, Langfuse 38.7k, promptfoo 28.5k, Kitaru 337, onpar 1; Braintrust is closed source. GitHub API,</text>
+<text x="28" y="416" class="note">16 Dec 2026. A dash means the stage is absent or explicitly out of scope in the vendor's own material.</text>
 </svg>
