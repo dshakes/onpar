@@ -87,7 +87,6 @@ INSENSITIVE = frozenset(
         "onpar.prove.equivalence",
         "onpar.prove.graders",
         "onpar.prove.receipt",
-        "onpar.prove.stats",
         "onpar.sdk",
         "onpar.ui",
         "onpar.watch",

@@ -10,7 +10,7 @@ approximation is wrong exactly where we live: small clusters, and scores near
 100%. At k=n it produces a zero-width interval — "100%, ±0" — which is a
 confident lie. Wilson stays sensible at the boundaries and at small n.
 
-Six more estimators sit on top of it, each answering a question a per-arm pass
+Seven more estimators sit on top of it, each answering a question a per-arm pass
 rate cannot, and each named in its own output so a reader can tell which number
 came from which method:
 
@@ -23,6 +23,7 @@ came from which method:
 | [`weighted_posterior`] | Jeffreys posterior draws | uncertainty on the traffic-weighted total |
 | [`family_wise_z`] | Bonferroni | one of twelve clusters passing by luck |
 | [`look_z`] | Bonferroni over looks, α·6/π²k² | the thirtieth nightly look passing by luck |
+| [`prediction_powered`] | prediction-powered (2023) | what a human would pass, given labels |
 
 Wilson does not apply to a weighted sum of proportions, which is exactly what the
 headline verdict is, so that number is simulated and says so. Reporting a
@@ -46,6 +47,9 @@ References:
         proportion." *Statistical Science* 16:101-133 — for the Jeffreys interval
         and why the plug-in bootstrap is the wrong tool at p̂ = 0 or 1.
     Efron B, Tibshirani R (1993). *An Introduction to the Bootstrap*, ch. 13.
+    Angelopoulos AN, Bates S, Fannjiang C, Jordan MI, Zrnic T (2023).
+        "Prediction-powered inference." *Science* 382:669-674 — for
+        [`prediction_powered`].
     Armitage P, McPherson CK, Rowe BC (1969). "Repeated significance tests on
         accumulating data." *JRSS A* 132:235-244 — why [`look_z`] exists.
 """
@@ -54,6 +58,7 @@ from __future__ import annotations
 
 import math
 import random
+from collections.abc import Sequence
 from dataclasses import dataclass
 from statistics import NormalDist
 
@@ -587,6 +592,101 @@ def look_z(look: int, alpha: float = 0.05) -> float:
     return family_wise_z(math.pi**2 * look * look / 6.0, alpha)
 
 
+#: Usable human labels below which the corrected rate is not computed. A knob:
+#: under it the correction term is noise the interval cannot honestly price.
+MIN_CORRECTED_LABELS = 30
+
+
+@dataclass(frozen=True, slots=True)
+class CorrectedRate:
+    """The judge's pass rate, and that rate corrected with human labels.
+
+    ``point``, ``low`` and ``high`` are ``None`` when fewer than
+    :data:`MIN_CORRECTED_LABELS` usable labels exist: a refusal, never a number.
+    """
+
+    judge_rate: float
+    decisive: int
+    labels: int
+    inconsistent: int = 0
+    point: float | None = None
+    low: float | None = None
+    high: float | None = None
+    method: str = "prediction-powered, normal approx., 95%"
+
+    def render(self) -> str:
+        own = f"{self.judge_rate:.0%}"
+        odd = (
+            f" · {self.inconsistent} inconsistent across the swap, excluded"
+            if self.inconsistent
+            else ""
+        )
+        if self.point is None or self.low is None or self.high is None:
+            return (
+                f"judge-corrected pass rate: not computed — {self.labels} usable human labels, "
+                f"{MIN_CORRECTED_LABELS - self.labels} more needed "
+                f"(judge's own rate {own} on {self.decisive} decisive items){odd}"
+            )
+        return (
+            f"judge-corrected pass rate: {self.point:.0%} [{self.low:.0%}–{self.high:.0%}] "
+            f"({self.method}) · judge's own rate {own} on {self.decisive} decisive items · "
+            f"{self.labels} human labels used{odd}"
+        )
+
+
+def prediction_powered(
+    judged: Sequence[int], labelled: Sequence[tuple[int, int]], inconsistent: int = 0
+) -> CorrectedRate:
+    """Judge pass rate corrected by human labels (Angelopoulos et al. 2023).
+
+    Args:
+        judged: the judge's 0/1 verdict on every decisive item (``yhat``).
+        labelled: ``(yhat, y)`` for the items a human also judged, ``y`` the human's 0/1.
+        inconsistent: items dropped because the human contradicted themself across the swap.
+
+    Point: ``mean_N(yhat) + mean_n(y - yhat)``. The judge's bias is what the second
+    term removes. A random labelled sample is assumed (``onpar label`` orders by key).
+
+    Raises:
+        ValueError: ``judged`` is empty, or a value is not 0/1.
+    """
+    big_n = len(judged)
+    if big_n == 0:
+        raise ValueError("prediction_powered needs at least one decisive judged item")
+    bad = [v for v in [*judged, *(x for pair in labelled for x in pair)] if v not in (0, 1)]
+    if bad:
+        raise ValueError(f"verdicts must be 0 or 1, got {bad[0]!r}")
+    own = sum(judged) / big_n
+    n = len(labelled)
+    if n < MIN_CORRECTED_LABELS:
+        return CorrectedRate(own, big_n, n, inconsistent)
+
+    point = own + sum(y - yh for yh, y in labelled) / n
+    # ponytail: normal approximation with a two-phantom floor. With no observed
+    # disagreement the plug-in variance is 0 and the interval a confident lie, so
+    # two phantom pairs (yhat=0,y=1) and (yhat=1,y=0) enter the variance only,
+    # never the point. A finite-sample exact bound is the upgrade.
+    pairs = [*labelled, (0, 1), (1, 0)]
+    m = len(pairs)
+    yh = [a for a, _ in pairs]
+    d = [b - a for a, b in pairs]
+    mh, md = sum(yh) / m, sum(d) / m
+    var_d = sum((x - md) ** 2 for x in d) / (m - 1)
+    var_h = sum((x - mh) ** 2 for x in yh) / (m - 1)
+    cov = sum((x - md) * (z - mh) for x, z in zip(d, yh, strict=True)) / (m - 1)
+    var = var_d / n + var_h / big_n + 2 * cov / big_n
+    half = Z_95 * math.sqrt(max(var, 0.0))
+    return CorrectedRate(
+        own,
+        big_n,
+        n,
+        inconsistent,
+        point=point,
+        low=max(0.0, point - half),
+        high=min(1.0, point + half),
+    )
+
+
 def demo() -> None:
     # Looking again costs something, from the first look, and more each time.
     assert Z_95 < look_z(1) < look_z(2) < look_z(30), "a later look must be stricter"
@@ -692,9 +792,23 @@ def demo() -> None:
     assert abs(family_wise_z(1) - 1.959964) < 1e-6
     assert abs(family_wise_z(5) - 2.575829) < 1e-6
 
+    # Prediction-powered, by hand: N=40 judged (30 pass), n=30 labels with
+    # 20 (1,1), 4 (1,0), 2 (0,1), 4 (0,0). Point 0.75 - 2/30; with the phantoms
+    # var = 0.254032/30 + 0.176411/40 - 2*0.110887/40 = 0.0073336.
+    cr = prediction_powered(
+        [1] * 30 + [0] * 10, [(1, 1)] * 20 + [(1, 0)] * 4 + [(0, 1)] * 2 + [(0, 0)] * 4
+    )
+    assert cr.point is not None and abs(cr.point - 0.683333) < 1e-5, cr
+    assert cr.low is not None and abs(cr.low - 0.5155) < 1e-3, cr
+    assert cr.high is not None and abs(cr.high - 0.8512) < 1e-3, cr
+    # A perfect judge still gets an interval, and under 30 labels no number at all.
+    assert prediction_powered([1] * 50, [(1, 1)] * 30).low < 1.0
+    assert "not computed" in prediction_powered([1] * 50, [(1, 1)] * 29).render()
+
     print(f"8/8 = {perfect.render()}   240/250 = {large.render()}")
     print(f"12/12 clears a 90% bar at n={samples_needed(12, 12, 0.90)}")
     print(f"56/70 vs 48/80 = {d.render()}")
+    print(cr.render())
     print("ok")
 
 

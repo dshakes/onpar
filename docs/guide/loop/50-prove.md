@@ -140,6 +140,33 @@ Below 20 labelled comparisons or 75% agreement, judge cells render as unknown.
 An unmeasured judge is reported as `UNMEASURED`, and the gate refuses to
 advance on it. Evidence that rests on the judge alone never moves traffic.
 
+### The judge's rate, corrected with your labels
+
+Agreement says how often the judge matched you. It does not say which way it
+errs: a judge can pass more than you would, or less. When `--judge-labels` is
+given, `onpar prove` adds one line beside the judge's own rate. It is the pass
+rate you would have got by labelling every decisive item yourself, estimated
+from the judge's verdicts plus the labels you did make (prediction-powered
+inference, normal approximation, 95% interval). It needs 30 usable labels. Below
+that the line says how many more it needs and prints no number.
+
+A label counts once per item. If you labelled both orderings and contradicted
+yourself across the swap, the item is left out and the line counts it.
+
+The limits, from a simulation (an estimate, not a measurement of your judge):
+
+- At 30 labels the interval is about as wide as a Wilson interval on the labels
+  alone: 0.22 against 0.20 for a judge that falsely passes 30% of the time, and
+  0.19 against 0.20 for a perfect judge.
+- It narrows usefully only when the judge is good and judged items far outnumber
+  labels.
+- Its main value is removing the judge's bias from the headline, not shrinking
+  the interval.
+
+It is a disclosure. No cell, verdict or decision reads it, and the receipt does
+not carry it. Label a random sample: `onpar label` shows comparisons in key
+order, which is effectively random, so stopping early still gives you one.
+
 ## When it says no
 
 Look at the agentic block again: 100% decision agreement, κ=1.00, 12 of 12
