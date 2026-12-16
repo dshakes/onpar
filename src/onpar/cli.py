@@ -2420,7 +2420,9 @@ class _VersionAction(argparse.Action):
     def __call__(self, parser, namespace, values, option_string=None):
         from . import __version__
 
-        parser.exit(message=f"onpar {__version__}\n")
+        # stdout, as argparse's own version action does: `parser.exit(message=)` is stderr.
+        print(f"onpar {__version__}")
+        parser.exit()
 
 
 def build_parser() -> argparse.ArgumentParser:
