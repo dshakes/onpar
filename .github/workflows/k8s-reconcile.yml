@@ -61,6 +61,12 @@ jobs:
       - uses: helm/kind-action@v1
         with:
           cluster_name: onpar
+          # The runner is thrown away after the job, so a cluster the action
+          # could not delete is not a finding. On 2026-12-15 every step passed
+          # and the run still went red, because docker "did not receive an exit
+          # event" killing the node container in the post-job cleanup. A red
+          # tick here has to mean the API server refused something.
+          ignore_failed_clean: true
 
       # kind nodes have no GPU. Kubernetes only reports GPU *counts*; memory
       # comes from the label GPU Feature Discovery publishes, in MiB. Both are
