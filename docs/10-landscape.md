@@ -1,10 +1,10 @@
 # Competitive landscape
 
-**Dated 31 Oct 2026.** Stars and release dates come from the GitHub API on that day. Pricing is from the vendor page where one exists, otherwise a third-party tracker (marked 3P). onpar itself: v1.3.4, 2 stars.
+**Dated 16 Dec 2026.** Stars, release tags and release dates come from the GitHub API on that day, and ownership changes were checked at the acquirer's or the project's own page. Pricing, feature notes, the coverage matrix and the agentic-era section are from the 31 Oct 2026 scan and were not re-checked. Pricing is from the vendor page where one exists, otherwise a third-party tracker (marked 3P). onpar itself: v1.5.3, 1 star.
 
 **The finding:** no product below covers more than one of the six capabilities in the matrix, and three cover none. The nearest one, Kitaru, replays sessions but sizes no hardware and signs no receipt. Nobody ships the whole path from your traffic to a statistical verdict to a rollback.
 
-<img src="assets/landscape-2026.svg" alt="Coverage matrix for the five closest products and onpar across six capabilities: capture proxy, session replay with recorded tool results, statistical verdict, hardware sizing, native serving config, and a cutover gate with rollback. Dated 31 Oct 2026." width="100%">
+<img src="assets/landscape-2026.svg" alt="Coverage matrix for the five closest products and onpar across six capabilities: capture proxy, session replay with recorded tool results, statistical verdict, hardware sizing, native serving config, and a cutover gate with rollback. Coverage from the 31 Oct 2026 scan, stars from 16 Dec 2026." width="100%">
 
 ---
 
@@ -13,12 +13,12 @@
 | # | Product | Overlap | What it lacks |
 |---|---|---|---|
 | 1 | [Kitaru](https://github.com/zenml-io/kitaru) (ZenML) | Replay, model swap, regression cohorts | Sizing, self-host serving config, Wilson intervals, receipt, redaction proxy. Needs an SDK wrap or a trace platform |
-| 2 | [Langfuse](https://github.com/langfuse/langfuse) | Experiments on production traces, CI gate, OSS | Capture proxy, statistics, hardware, cutover |
+| 2 | [Langfuse](https://github.com/langfuse/langfuse) (ClickHouse) | Experiments on production traces, CI gate, OSS | Capture proxy, statistics, hardware, cutover |
 | 3 | Braintrust | Trace to eval to playground swap | Closed, hosted, per-score billing |
 | 4 | [promptfoo](https://github.com/promptfoo/promptfoo) | CLI, local providers, OSS | Output-level only, no capture, OpenAI-owned |
 | 5 | [LiteLLM](https://github.com/BerriAI/litellm) | The proxy already in place. Could add shadow | Zero quality judgement |
 
-Kitaru (316 stars, Apache-2.0, v0.7.0 on 30 Oct) is the one to watch. It replays recorded sessions with tool results answered from the recording, swaps the model, and treats cohorts as regression gates. It can fail on a miss with `on_miss="fail"`. It [imports Langfuse, LangSmith, Braintrust, Logfire, Phoenix and MLflow traces](https://docs.zenml.io/kitaru). Cloud starts at [$39/mo (3P)](https://www.zenml.io/blog/opik-vs-langfuse). We could not verify Kitaru's hosted pricing page.
+Kitaru (337 stars, Apache-2.0, Python v0.31.0 and TypeScript v0.11.0 on 15 Dec) is the one to watch. It replays recorded sessions with tool results answered from the recording, swaps the model, and treats cohorts as regression gates. It can fail on a miss with `on_miss="fail"`. It [imports Langfuse, LangSmith, Braintrust, Logfire, Phoenix and MLflow traces](https://docs.zenml.io/kitaru). Cloud starts at [$39/mo (3P)](https://www.zenml.io/blog/opik-vs-langfuse). We could not verify Kitaru's hosted pricing page.
 
 ---
 
@@ -26,11 +26,11 @@ Kitaru (316 stars, Apache-2.0, v0.7.0 on 30 Oct) is the one to watch. It replays
 
 | Product | Stars | Latest release | Pricing | Has, onpar lacks | Explicitly not |
 |---|---|---|---|---|---|
-| [LiteLLM](https://github.com/BerriAI/litellm) | 62.4k | v1.106.6, 28 Oct | MIT + annual Enterprise licence; 3P [$250/mo to $30k/yr](https://www.truefoundry.com/blog/litellm-pricing-guide) | 140+ providers, budgets, SSO/SCIM, [Lens agent tracing (Oct 2026)](https://www.litellm.ai/about) | No quality judgement, no sizing, no cutover gate |
-| [Portkey](https://github.com/portkey-ai/gateway) | 13.3k | v1.15.2, 12 Jan | [Basic enterprise gateway free since 19 Feb 2026](https://atlan.com/know/litellm-vs-portkey-vs-bedrock-gateway/) | 50+ guardrails, pricing DB for 2,300 models | Same as LiteLLM |
-| [Helicone](https://github.com/Helicone/helicone) | 6.2k | Aug 2025 | 3P Free / $79 / $799; [acquired by Mintlify Mar 2026, hosted in maintenance](https://aitoolpick.org/blog/helicone-pricing-2026/) | Observability + gateway | Effectively frozen |
-| [Kong AI Gateway 2.2](https://www.prnewswire.com/news-releases/kong-ai-gateway-expands-with-new-capabilities-bringing-enterprise-governance-to-the-agentic-ai-era-302894215.html) | 44.3k (Kong/kong) | 2.2 GA 30 Sep | 3P [~$105/mo/service + $34/M req](https://vantaige.io/ai-tool/kong-ai-gateway) | MCP server bundling, A2A, identity-aware policy | Bills per request, so agent loops burn quota |
-| [Bifrost](https://github.com/maximhq/bifrost) | 9.3k | ent-v2.4.0, 30 Oct | Apache-2.0 + Enterprise, 14-day trial | Under 100µs overhead, MCP/agent gateway | Same as LiteLLM |
+| [LiteLLM](https://github.com/BerriAI/litellm) | 65.1k | v1.113.5, 15 Dec | MIT + annual Enterprise licence; 3P [$250/mo to $30k/yr](https://www.truefoundry.com/blog/litellm-pricing-guide) | 140+ providers, budgets, SSO/SCIM, [Lens agent tracing (Oct 2026)](https://www.litellm.ai/about) | No quality judgement, no sizing, no cutover gate |
+| [Portkey](https://github.com/portkey-ai/gateway) | 13.5k | v1.15.2, 12 Jan (none since) | [Basic enterprise gateway free since 19 Feb 2026](https://atlan.com/know/litellm-vs-portkey-vs-bedrock-gateway/). [Acquired by Palo Alto Networks, completed 29 May 2026](https://www.paloaltonetworks.com/blog/ai-security/securing-and-governing-ai-agents-at-scale-through-a-unified-ai-gateway/) | 50+ guardrails, pricing DB for 2,300 models | Same as LiteLLM. Now a security vendor's product |
+| [Helicone](https://github.com/Helicone/helicone) | 6.3k | Aug 2025 (repo pushed 15 Dec) | 3P Free / $79 / $799; [acquired by Mintlify 3 Mar 2026, in maintenance mode](https://www.mintlify.com/blog/mintlify-acquires-helicone) | Observability + gateway | Maintenance only: fixes and new models, by Mintlify's own account |
+| [Kong AI Gateway 2.2](https://www.prnewswire.com/news-releases/kong-ai-gateway-expands-with-new-capabilities-bringing-enterprise-governance-to-the-agentic-ai-era-302894215.html) | 44.5k (Kong/kong) | AI Gateway 2.2 GA 30 Sep; Kong 3.9.5, 19 Nov | 3P [~$105/mo/service + $34/M req](https://vantaige.io/ai-tool/kong-ai-gateway) | MCP server bundling, A2A, identity-aware policy | Bills per request, so agent loops burn quota |
+| [Bifrost](https://github.com/maximhq/bifrost) | 10.5k | ent-v2.9.1-base, 11 Dec | Apache-2.0 + Enterprise, 14-day trial | Under 100µs overhead, MCP/agent gateway | Same as LiteLLM |
 
 All five assume the model is already chosen. None sizes hardware, emits a statistical verdict, or generates serving config.
 
@@ -38,13 +38,15 @@ All five assume the model is already chosen. None sizes hardware, emits a statis
 
 | Product | Stars | Latest | Pricing | Has, onpar lacks | Not |
 |---|---|---|---|---|---|
-| [promptfoo](https://github.com/promptfoo/promptfoo) | 26.7k | 0.125.1, 25 Oct | Free OSS; enterprise quote. [Acquired by OpenAI 9 Mar 2026, stays MIT](https://www.promptfoo.dev/blog/promptfoo-joining-openai/) | Red-team, 60+ providers, CLI | [Output-level only](https://www.braintrust.dev/articles/braintrust-vs-promptfoo). OpenAI-owned neutrality question |
+| [promptfoo](https://github.com/promptfoo/promptfoo) | 28.5k | 0.128.0, 13 Dec | Free OSS; enterprise quote. [Agreed to be acquired by OpenAI, announced 9 Mar 2026](https://www.promptfoo.dev/blog/promptfoo-joining-openai/); the repo README now says it is part of OpenAI and stays MIT. No closing date found | Red-team, 60+ providers, CLI | [Output-level only](https://www.braintrust.dev/articles/braintrust-vs-promptfoo). OpenAI-owned neutrality question |
 | Braintrust | closed | n/a | Free / [Pro $249/mo, bills per GB and per score](https://www.voiceflow.com/blog/what-is-braintrust); $80M Series B Feb 2026 | Trace to dataset to experiment, playground model swap | No tool-history replay. Hosted. Self-host is enterprise only |
-| [Langfuse](https://github.com/langfuse/langfuse) | 36.8k | v4.72.0, 29 Oct | [Hobby free / Core $29 / Pro $199 / Ent $2,499](https://costbench.com/software/ai-observability/langfuse/) | [Experiments on sampled production traces (Apr 2026), CI action](https://langfuse.com/changelog/2026-04-13-experiments-rebuild) | No capture proxy, no stats verdict, no hardware |
-| [Arize Phoenix](https://github.com/Arize-ai/phoenix) | 12.1k | client v3.6.0, 30 Oct | ELv2 free; AX Free / $50 | [ToolSelection, ToolInvocation, ToolResponseHandling evaluators](https://pypi.org/project/arize-phoenix-evals/) | Observability-first |
-| [DeepEval](https://github.com/confident-ai/deepeval) | 19.2k | 4.2.4, 22 Sep | Confident AI [Free / $200 / $2,000](https://costbench.com/software/ai-evaluation/deepeval/) | 6 agent metrics incl. tool and argument correctness | Python only, judge-token cost |
-| [Inspect AI](https://github.com/UKGovernmentBEIS/inspect_ai) | 3.1k | 0.3.287, 31 Oct | MIT | Sandboxed react agents; [inspect-swe runs claude_code in a sandbox](https://benchmarkingagents.com/inspect-uk-aisi/) | A benchmark harness, not your traffic |
-| OpenAI Evals | 19.7k repo, last push Apr 2026 | none | [Hosted evals read-only on 31 Oct, shut down 30 Nov 2026. OpenAI points to promptfoo](https://developers.openai.com/api/docs/deprecations) | | Dead |
+| [Langfuse](https://github.com/langfuse/langfuse) | 38.7k | v4.99.0, 15 Dec | [Hobby free / Core $29 / Pro $199 / Ent $2,499](https://costbench.com/software/ai-observability/langfuse/). [Acquired by ClickHouse 16 Jan 2026, core stays MIT](https://langfuse.com/handbook/chapters/story) | [Experiments on sampled production traces (Apr 2026), CI action](https://langfuse.com/changelog/2026-04-13-experiments-rebuild) | No capture proxy, no stats verdict, no hardware |
+| [Arize Phoenix](https://github.com/Arize-ai/phoenix) | 12.7k | client v3.6.0, 30 Oct (not re-checked; the repo tags each package separately) | ELv2 free; AX Free / $50. [Arize acquired by Dynatrace, completion announced 1 Oct 2026; Phoenix stays open source](https://www.dynatrace.com/news/blog/dynatrace-completes-acquisition-of-arize/) | [ToolSelection, ToolInvocation, ToolResponseHandling evaluators](https://pypi.org/project/arize-phoenix-evals/) | Observability-first |
+| [DeepEval](https://github.com/confident-ai/deepeval) | 20.3k | 4.2.4, 22 Sep | Confident AI [Free / $200 / $2,000](https://costbench.com/software/ai-evaluation/deepeval/) | 6 agent metrics incl. tool and argument correctness | Python only, judge-token cost |
+| [Inspect AI](https://github.com/UKGovernmentBEIS/inspect_ai) | 3.5k | 0.3.298, 16 Dec | MIT | Sandboxed react agents; [inspect-swe runs claude_code in a sandbox](https://benchmarkingagents.com/inspect-uk-aisi/) | A benchmark harness, not your traffic |
+| OpenAI Evals | 19.9k repo, last push Apr 2026 | none | [Hosted evals listed for shutdown on 30 Nov 2026, now under past deprecations. OpenAI points to promptfoo](https://developers.openai.com/api/docs/deprecations). We did not test the endpoint | | Dead |
+
+Ownership moved under most of this table in 2026. Langfuse, Phoenix and promptfoo now belong to a database vendor, an observability vendor and a model vendor. Cisco [completed its acquisition of Galileo on 22 May 2026](https://blogs.cisco.com/news/cisco-announces-the-intent-to-acquire-galileo). Among the gateways, Portkey went to Palo Alto Networks and Helicone to Mintlify. None of the acquirers ships a migration proof.
 
 ## 3. Routing
 
@@ -52,20 +54,20 @@ Routers choose per prompt among hosted models. None proves that one open model m
 
 - [Not Diamond](https://github.com/Not-Diamond/notdiamond-python): repo archived Dec 2025. [Pivoted to a coding-agent router, waitlist](https://bito.ai/blog/best-ai-model-routers-for-coding-agents-in-2026/).
 - Martian: active, [$20 per 5k requests (3P)](https://paritylayer.com/blog/best-llm-routers-2026).
-- [RouteLLM](https://github.com/lm-sys/RouteLLM): 5.7k stars, last push Aug 2024.
+- [RouteLLM](https://github.com/lm-sys/RouteLLM): 5.8k stars, last push Aug 2024.
 - [OpenRouter Auto](https://openrouter.ai/openrouter/auto): ranks by community spend over 7 days, no router fee. [5.5% credit fee, not on the Free tier](https://openrouter.ai/pricing).
-- [Unify](https://github.com/unifyai/unify): archived. [Site is now a continual-learning lab](https://www.clawrouters.com/blog/best-ai-model-router-free-2026).
+- Unify: the `unifyai/unify` repo no longer resolves (404 on 16 Dec). [Site is now a continual-learning lab](https://www.clawrouters.com/blog/best-ai-model-router-free-2026).
 
 ## 4. Local inference: what 2026 shipped
 
-onpar emits native config for seven engines. Here is where each stands.
+onpar emits native config for seven engines. Here is where each stands. Versions and stars are from 16 Dec; the feature notes are from the 31 Oct scan.
 
-- [vLLM](https://github.com/vllm-project/vllm/releases/tag/v0.32.0): 96k stars, v0.32.0 on 18 Oct. Generic `--tool-call-parser hf` reads the checkpoint's response template. NVFP4 KV cache. A `prompt_tokens_cached_by_source` metric. An [Anthropic `/v1/messages` endpoint](https://github.com/vllm-project/vllm/pull/22627). Fast Start weight caching since v0.30. `--tool-strict-level` since 0.31.
-- [SGLang](https://github.com/sgl-project/sglang): 38.3k, v0.5.22 on 19 Oct. [Rust prefix-cache core by default, prefill/decode role switch, Decisions API](https://www.sglang.io/). RadixArk startup in Jan 2026.
-- [llm-d](https://newsroom.ibm.com/2026-10-20-llm-d-1-0-advances-open,-cost-efficient-ai-inference-for-production-scale): 5.1k, v1.0.0 on 20 Oct, CNCF. Multi-tenant QoS, session-aware routing, v1 config API.
-- [Ollama](https://github.com/ollama/ollama): 185k, v0.40.13 on 28 Oct. Cloud [Pro $20 / Max $100 / Team $500, pay-as-you-go since 26 Oct, peak-hour pricing](https://ollamatps.com/pricing/).
-- [llama.cpp](https://github.com/ggml-org/llama.cpp): 133k, v0.8.0 on 28 Oct. [Serves Anthropic `/v1/messages`](https://github.com/ggml-org/llama.cpp/blob/master/tools/server/README.md).
-- **Desktop and packaging:** LM Studio is closed and free, with [`lms`](https://github.com/lmstudio-ai/lms) at 5.4k stars and [Bionic $20 / Pro $100, enterprise quote](https://toolradar.com/tools/lm-studio/pricing). [Ramalama](https://github.com/containers/ramalama) 3.1k, v0.25.0. [Docker Model Runner](https://github.com/docker/model-runner) 658 stars, v1.2.9. [Lemonade](https://github.com/lemonade-sdk/lemonade) 6.0k, v2026.44.1, OpenAI + Anthropic + Ollama APIs, AMD NPU.
+- [vLLM](https://github.com/vllm-project/vllm/releases/tag/v0.32.0): 98.9k stars, v0.35.0 on 8 Dec. As of v0.32.0: generic `--tool-call-parser hf` reads the checkpoint's response template. NVFP4 KV cache. A `prompt_tokens_cached_by_source` metric. An [Anthropic `/v1/messages` endpoint](https://github.com/vllm-project/vllm/pull/22627). Fast Start weight caching since v0.30. `--tool-strict-level` since 0.31.
+- [SGLang](https://github.com/sgl-project/sglang): 39.9k, v1.0.0 on 4 Dec. [Rust prefix-cache core by default, prefill/decode role switch, Decisions API](https://www.sglang.io/). RadixArk startup in Jan 2026.
+- [llm-d](https://newsroom.ibm.com/2026-10-20-llm-d-1-0-advances-open,-cost-efficient-ai-inference-for-production-scale): 5.5k, v1.0.0 on 20 Oct, v1.1.0 on 7 Dec. [CNCF Sandbox since 12 Mar 2026](https://www.cncf.io/projects/llm-d/), which is the entry tier. Multi-tenant QoS, session-aware routing, v1 config API. The [Gateway API Inference Extension](https://github.com/kubernetes-sigs/gateway-api-inference-extension) it builds on is GA (v1.6.2, 17 Sep), and its endpoint picker has moved into the llm-d repos.
+- [Ollama](https://github.com/ollama/ollama): 190k, v0.40.22 on 5 Dec. Cloud [Pro $20 / Max $100 / Team $500, pay-as-you-go since 26 Oct, peak-hour pricing](https://ollamatps.com/pricing/).
+- [llama.cpp](https://github.com/ggml-org/llama.cpp): 139k, v1.2.0 on 16 Dec. [Serves Anthropic `/v1/messages`](https://github.com/ggml-org/llama.cpp/blob/master/tools/server/README.md).
+- **Desktop and packaging:** LM Studio is closed and free, with [`lms`](https://github.com/lmstudio-ai/lms) at 5.5k stars and [Bionic $20 / Pro $100, enterprise quote](https://toolradar.com/tools/lm-studio/pricing). [Ramalama](https://github.com/containers/ramalama) 3.1k, v0.26.0. [Docker Model Runner](https://github.com/docker/model-runner) 670 stars, v1.2.10. [Lemonade](https://github.com/lemonade-sdk/lemonade) 6.5k, v2026.50.10, OpenAI + Anthropic + Ollama APIs, AMD NPU.
 
 ## 5. Fit calculators
 
@@ -106,6 +108,7 @@ Features none of them ship, and onpar does:
 3. Teacher-forced step replay and whole-session replay from the recording. A miss stops the run. It never makes a live tool call. See [ADR-0020](adr/0020-agentic-evals-replay-the-step-not-the-prompt.md).
 4. Capture of Responses and Messages traffic, including tool_use and tool_result blocks, in one record.
 5. A per-span judge disclosed with a human-agreement rate measured through `onpar label`.
+6. A cutover gate that pays for every repeated look, so a nightly check cannot pass by persistence. See [ADR-0021](adr/0021-an-advance-pays-for-every-look.md). A search on 16 Dec found papers and one blog post on sequential statistics for model canaries, and no maintained tool that applies them to a model swap. The search did not cover Eppo, Statsig or Optimizely by name.
 
 Not built yet, and listed in [the roadmap](50-roadmap.md) as candidates:
 
