@@ -91,3 +91,12 @@ def test_explain_honours_json_instead_of_silently_ignoring_it(capsys):
     assert payload["model"] == "llama-3.1-8b"
     assert payload["total_bytes"] > 0
     assert "explain" in payload, "the human arithmetic must still be reachable"
+
+
+def test_parser_constants_mirror_their_sources():
+    """cli.py hardcodes these to keep `build_parser` from importing prove/learn."""
+    from onpar import cli, learn
+    from onpar.prove.noise import DEFAULT_MARGIN
+
+    assert cli._DEFAULT_MARGIN == DEFAULT_MARGIN
+    assert cli._LEARN_TRACKS == learn.TRACKS == tuple(learn.TRACK_BLURBS)
