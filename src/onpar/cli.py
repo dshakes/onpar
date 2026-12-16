@@ -40,6 +40,18 @@ def _size_arg(s: str) -> str:
     return s
 
 
+def _margin_arg(s: str) -> float:
+    """argparse `type=` for `--margin`: a fraction in (0, 1), or a usage error (exit 2)."""
+    from .prove.noise import check_margin
+
+    try:
+        value = float(s)
+        check_margin(value)
+    except ValueError as e:
+        raise argparse.ArgumentTypeError(str(e)) from e
+    return value
+
+
 def _parse_size(s: str) -> int:
     """'32k' -> 32768, '128000' -> 128000."""
     s = s.strip().lower()
@@ -1810,6 +1822,9 @@ def cmd_prove(args: argparse.Namespace) -> int:
     _refuse_ungraded(items, endpoint=args.candidate_endpoint, source=args.evalset)
 
     asked = len(items)
+    # What the file recorded, kept before collection overwrites the baseline side:
+    # the noise floor grades the incumbent's fresh reply against it.
+    recorded = list(items)
     items, collections = _collect_replies(items, args)
     if collections and not items:
         # Take the first failure ACROSS collections, not `collections[0]`'s.
@@ -1891,10 +1906,26 @@ def cmd_prove(args: argparse.Namespace) -> int:
             ),
         )
 
+    # Disclosure only (ADR-0022): nothing in `result` was computed from this.
+    floor = None
+    if fresh := next((c for c in collections if c.side == "baseline"), None):
+        from .prove.noise import noise_floor
+
+        floor = noise_floor(
+            recorded,
+            items,
+            failed=[f.item_id for f in fresh.failures],
+            names=names,
+            margin=args.margin,
+            bar=args.bar,
+        )
+
     if args.json:
         print(result.receipt.to_json())
         if replayed is not None and replayed.sessions:
             print(replayed.render(), file=sys.stderr)
+        if floor is not None:
+            print(f"\n{floor.render()}", file=sys.stderr)
         return 0
 
     print()
@@ -1903,6 +1934,9 @@ def cmd_prove(args: argparse.Namespace) -> int:
     print()
     if replayed is not None and (block := replayed.render()):
         print(block)
+        print()
+    if floor is not None:
+        print(floor.render())
         print()
     if args.out:
         pathlib.Path(args.out).write_text(result.receipt.to_json())
@@ -2899,6 +2933,8 @@ def build_parser() -> argparse.ArgumentParser:
     ad.add_argument("--json", action="store_true", help="machine-readable output")
     ad.set_defaults(fn=cmd_advise)
 
+    from .prove.noise import DEFAULT_MARGIN
+
     pv = sub.add_parser("prove", help="run the eval suite and print the verdict")
     pv.add_argument("evalset", help="path to an eval-set JSON file")
     pv.add_argument("--candidate", default="candidate", help="the open model under test")
@@ -2909,6 +2945,17 @@ def build_parser() -> argparse.ArgumentParser:
         type=float,
         default=0.90,
         help="equivalence bar; a cluster moves only when the whole interval clears it",
+    )
+    pv.add_argument(
+        "--margin",
+        type=_margin_arg,
+        default=DEFAULT_MARGIN,
+        help=(
+            "with --incumbent-endpoint: how far below the incumbent's own "
+            "repeatability the candidate may fall and still read as non-inferior, "
+            "as a fraction (default 0.05, five points). Printed beside the bar; "
+            "it changes no verdict"
+        ),
     )
     pv.add_argument("--out", help="write the receipt to this path")
     pv.add_argument("--json", action="store_true", help="print the receipt as JSON")
