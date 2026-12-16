@@ -9,14 +9,13 @@
 
 use std::process::Command;
 
-/// The binary under test, as cargo built it beside this test.
-fn bin() -> std::path::PathBuf {
-    let mut p = std::env::current_exe().expect("test exe");
-    p.pop();
-    if p.ends_with("deps") {
-        p.pop();
-    }
-    p.join("onpar-gateway")
+/// The binary under test, where cargo says it built it.
+///
+/// Asked, not guessed. This used to walk up from the test executable, which
+/// assumed a `target/debug/deps` layout cargo never promised: on 1.100 the
+/// binary was not there and all four tests died at `spawn` in 0.00s.
+fn bin() -> &'static str {
+    env!("CARGO_BIN_EXE_onpar-gateway")
 }
 
 /// Run the binary and wait for it to exit — but only for a while.
