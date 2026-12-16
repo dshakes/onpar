@@ -3232,7 +3232,8 @@ def main(argv: list[str] | None = None) -> int:
         # `KeyError.__str__` is the repr of its argument, so an unknown model
         # printed as `error: 'unknown model: nope'` — quotes and all.
         msg = e.args[0] if isinstance(e, KeyError) and e.args else e
-        print(f"error: {msg}", file=sys.stderr)
+        # Messages can quote an endpoint's body or captured text: no live escapes.
+        print(f"error: {term.printable(str(msg))}", file=sys.stderr)
         # The one moment a user needs to know diagnostics exist. There is no
         # env-var section in the docs to find it in, and pointing at it from a
         # failure costs a line and lands exactly when it is useful. Suppressed

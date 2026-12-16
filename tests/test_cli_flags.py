@@ -649,3 +649,10 @@ def test_every_flag_and_positional_has_help():
 
     blank = [where for where, h in walk(cli.build_parser(), "onpar") if not (h or "").strip()]
     assert not blank, f"flags without help: {blank}"
+
+
+def test_an_error_message_cannot_carry_a_live_terminal_escape(capsys, tmp_path):
+    """M2: error text can quote endpoint bodies and captured text; it is shown escaped."""
+    assert main(["label", str(tmp_path / "x\x1b[2K.jsonl")]) == 1
+    err = capsys.readouterr().err
+    assert "\x1b" not in err and "x\\x1b[2K.jsonl" in err, err

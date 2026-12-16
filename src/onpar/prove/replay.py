@@ -33,6 +33,7 @@ from collections.abc import Callable, Sequence
 from dataclasses import dataclass
 from typing import Any
 
+from ..term import printable
 from .graders import EvalItem, _call_names
 from .stats import Interval, wilson
 
@@ -90,7 +91,7 @@ class ReplayReport:
             "  A different route to the same outcome counts as diverged — this measures "
             "whether the candidate takes the incumbent's path, not whether it would succeed."
         )
-        return "\n".join(out)
+        return printable("\n".join(out))  # divergence reasons quote model output
 
 
 def sessions(items: Sequence[EvalItem]) -> dict[str, list[EvalItem]]:

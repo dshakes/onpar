@@ -111,3 +111,14 @@ def test_narrow_tty_turns_the_matrix_cluster_per_row():
         assert c.render_cell() in narrow
     assert Matrix._weighted(m.candidates[0]) in narrow
     assert "weighted" in wide and "cluster number 6" in narrow
+
+
+def test_printable_escapes_c0_and_c1_but_keeps_newline_and_tab():
+    """M2: the one helper every captured-text renderer goes through."""
+    from onpar.term import printable
+
+    raw = "".join(chr(i) for i in range(0x20)) + "\x7f" + "".join(chr(i) for i in range(0x80, 0xA0))
+    shown = printable(raw)
+    assert set(shown) - set("\\x0123456789abcdef\n\t") == set(), repr(shown)
+    assert shown.count("\n") == 1 and shown.count("\t") == 1
+    assert printable("plain ‹text› é") == "plain ‹text› é"

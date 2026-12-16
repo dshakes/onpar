@@ -45,6 +45,7 @@ from collections import defaultdict
 from dataclasses import dataclass, replace
 
 from ..events import event
+from ..term import printable
 from .agentic import AgenticReport
 from .agentic import report as agentic_report
 from .equivalence import (
@@ -377,7 +378,8 @@ class SuiteResult:
         Deliberately one string: the report is the product, and a caller that
         has to assemble it from parts will assemble it differently each time.
         """
-        return f"{self.matrix.render(width)}\n\n{self.policy.render()}"
+        # Cluster names and ids come from the eval set, i.e. captured traffic.
+        return printable(f"{self.matrix.render(width)}\n\n{self.policy.render()}")
 
 
 def suite(
