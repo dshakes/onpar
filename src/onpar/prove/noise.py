@@ -33,6 +33,7 @@ from __future__ import annotations
 from collections.abc import Iterable
 from dataclasses import dataclass, replace
 
+from .equivalence import check_bar
 from .graders import DEFAULT_GRADERS, EvalItem, grade
 from .stats import Interval, PairedDifference, paired_difference, wilson
 
@@ -152,9 +153,10 @@ def noise_floor(
         bar: the absolute bar, only to say where it sits relative to the floor.
 
     Raises:
-        ValueError: from :func:`check_margin`.
+        ValueError: from :func:`check_margin`, or for a bar that is not one.
     """
     check_margin(margin)
+    check_bar(bar)
     names = names or {}
     fresh = {i.item_id: i for i in scored}
     lost = set(failed)
@@ -228,6 +230,12 @@ def demo() -> None:
         blank, [replace(blank[2], baseline="alpha", candidate="alpha")], failed=["i1"], bar=0.90
     )
     assert (got.no_recorded, got.no_fresh, got.paired) == (1, 1, 1), got
+    # The default margin is five points: a gap of -4 is inside it, -6 is not.
+    from .stats import PairedDifference
+
+    assert PairedDifference(50, 0, 0, 0.0, -0.04, 0.1).reading(DEFAULT_MARGIN) == "non-inferior"
+    assert PairedDifference(50, 0, 0, 0.0, -0.06, 0.1).reading(DEFAULT_MARGIN) == "not proven"
+    assert PairedDifference(50, 0, 0, 0.0, -0.3, -0.06).reading(DEFAULT_MARGIN) == "inferior"
     try:
         check_margin(0.0)
     except ValueError as e:
