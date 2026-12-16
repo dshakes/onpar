@@ -1791,6 +1791,11 @@ def cmd_prove(args: argparse.Namespace) -> int:
     # Built before anything is collected: a misspelled judge endpoint should cost
     # nothing, not several hundred round trips followed by a usage error.
     judge, judge_model, agreement = _judge_from(args)
+    human_labels = None
+    if judge is not None and getattr(args, "judge_labels", None):
+        from .prove.label import human_labels as _human_labels
+
+        human_labels = _human_labels(pathlib.Path(args.judge_labels))
 
     # Parsed here too, for the same reason: a missing or malformed
     # --fingerprints file should fail before collection spends anything, not
@@ -1856,6 +1861,7 @@ def cmd_prove(args: argparse.Namespace) -> int:
         incumbent_cost=args.incumbent_cost,
         monthly_cost=args.candidate_cost,
         traffic_window=args.traffic_window,
+        human_labels=human_labels,
     )
 
     # Collection failures are reported apart from eval failures, and never in

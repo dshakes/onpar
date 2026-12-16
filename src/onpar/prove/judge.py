@@ -190,6 +190,14 @@ def render_request(item: EvalItem) -> str:
     return "\n".join(lines)
 
 
+def item_comparisons(item: EvalItem) -> tuple[Comparison, Comparison]:
+    """The two comparisons ``judge_item`` asks: baseline first, then candidate first."""
+    request = render_request(item)
+    base = render_answer(item.baseline, item.baseline_tool_calls)
+    cand = render_answer(item.candidate, item.candidate_tool_calls)
+    return Comparison(request, a=base, b=cand), Comparison(request, a=cand, b=base)
+
+
 def judge_item(item: EvalItem, judge: JudgeFn, model: str) -> JudgeResult:
     """Compare candidate against baseline, both ways round.
 
@@ -204,12 +212,10 @@ def judge_item(item: EvalItem, judge: JudgeFn, model: str) -> JudgeResult:
     if not model.strip():
         raise ValueError("a judge model identifier is required for disclosure")
 
-    request = render_request(item)
-    base = render_answer(item.baseline, item.baseline_tool_calls)
-    cand = render_answer(item.candidate, item.candidate_tool_calls)
+    first, second = item_comparisons(item)
     # Pass 1: baseline first. Pass 2: candidate first.
     try:
-        r1 = judge(Comparison(request, a=base, b=cand))
+        r1 = judge(first)
         v1 = r1.as_verdict(candidate_is="b")
     except Exception as e:  # noqa: BLE001 — a judge failure must not abort the run
         return JudgeResult(
@@ -221,7 +227,7 @@ def judge_item(item: EvalItem, judge: JudgeFn, model: str) -> JudgeResult:
             f"judge error: {e}",
         )
     try:
-        r2 = judge(Comparison(request, a=cand, b=base))
+        r2 = judge(second)
         v2 = r2.as_verdict(candidate_is="a")
     except Exception as e:  # noqa: BLE001
         return JudgeResult(
