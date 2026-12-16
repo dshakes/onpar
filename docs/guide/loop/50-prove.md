@@ -167,6 +167,41 @@ It is a disclosure. No cell, verdict or decision reads it, and the receipt does
 not carry it. Label a random sample: `onpar label` shows comparisons in key
 order, which is effectively random, so stopping early still gives you one.
 
+## Two builds can pass the same items or different ones
+
+Two builds of one model can score the same headline rate and still get
+different items right. A decision flip is an item whose verdict changed
+between them: one build passes it, the other fails it.
+
+Run it when you change something that should not matter. Two quantisations of
+one model, two engines serving it, a serving flag on and off. Record the first
+build with `--resume a`, record the second the same way, then pass the second
+ledger back:
+
+```
+onpar prove evalset.json --resume a --versus b --versus-name q8 \
+  --candidate-endpoint URL --candidate q4
+```
+
+`--versus` reads `b.candidate.jsonl` and contacts nothing. The verdict, the
+receipt and the gate come from the primary run alone, unchanged.
+
+The report gives one headline, "N of M paired items changed verdict", split by
+which build passed. It adds an exact McNemar test on those flips, then one row
+per task shape that has any, with both-pass, only-A, only-B and both-fail
+counts and up to ten flipped item ids. A shape with fewer than six flips shows
+no p-value, because no split that small can reach one worth reading. Items only
+one build answered are counted as left out, never as failures.
+
+Read a lopsided shape first. A shape that flips almost entirely one way is a
+setting that changed what the model can do, such as an engine that enforces a
+JSON schema where the other ignored the request. A scatter of flips both ways
+under an equal headline is noise the rate was hiding.
+
+It does not tell you which build is right in production. Both are graded
+against the incumbent's recorded answers, by the same deterministic graders,
+and two builds that fail the same item together read as agreement.
+
 ## When it says no
 
 Look at the agentic block again: 100% decision agreement, κ=1.00, 12 of 12
@@ -187,6 +222,8 @@ The saving reads unknown because no cost was passed.
 - `--replay-sessions` adds the whole-session replay for agent workloads.
 - `--resume PREFIX` records each reply as it lands and reuses it next time.
   Collection is the only step that spends real money.
+- `--versus PREFIX` adds the decision-flips report against a second recorded
+  ledger. `--versus-name` labels it.
 - `--bar` sets the equivalence bar. The default is 0.9.
 - `--incumbent-cost`, `--candidate-cost` and `--traffic-window` turn the saving
   into a range. Without them the saving reads unknown.

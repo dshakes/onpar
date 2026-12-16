@@ -1802,6 +1802,14 @@ def cmd_prove(args: argparse.Namespace) -> int:
     # after `_collect_replies()` has already paid for every round trip.
     fingerprints = _fingerprints_from(args.prove_fingerprints)
 
+    # The second build's recorded replies, read before collection for the same
+    # reason: a wrong prefix should cost nothing.
+    versus = None
+    if args.versus:
+        from .prove.flips import load_ledger
+
+        versus = load_ledger(args.versus)
+
     # A file where nothing was ever collected is not a proof of anything, and
     # it does not read as one: every candidate answer is empty, every grader
     # fails it, and the verdict comes back 0% — "keep the incumbent", stated
@@ -1815,6 +1823,7 @@ def cmd_prove(args: argparse.Namespace) -> int:
     _refuse_ungraded(items, endpoint=args.candidate_endpoint, source=args.evalset)
 
     asked = len(items)
+    eval_ids = {i.item_id for i in items}
     items, collections = _collect_replies(items, args)
     if collections and not items:
         # Take the first failure ACROSS collections, not `collections[0]`'s.
@@ -1827,6 +1836,21 @@ def cmd_prove(args: argparse.Namespace) -> int:
             "no endpoint reported a reason",
         )
         raise ValueError(f"no item in {args.evalset} got a reply — nothing can be scored. {reason}")
+
+    # Before the suite, so a refusal (nothing pairs) costs only the collection,
+    # which `--resume` already holds. The primary run does not read this.
+    flips = None
+    if versus is not None:
+        from .prove.flips import compare
+
+        flips = compare(
+            items,
+            versus,
+            a=args.candidate,
+            b=args.versus_name or pathlib.Path(args.versus).name,
+            eval_ids=eval_ids,
+            names=names,
+        )
 
     # No shares given means every cluster weighs the same. Said out loud, because
     # an unweighted verdict on unevenly-distributed traffic is a different claim.
@@ -1901,12 +1925,17 @@ def cmd_prove(args: argparse.Namespace) -> int:
         print(result.receipt.to_json())
         if replayed is not None and replayed.sessions:
             print(replayed.render(), file=sys.stderr)
+        if flips is not None:
+            print(flips.render(), file=sys.stderr)
         return 0
 
     print()
     # A TTY narrower than the matrix gets it cluster-per-row; a pipe never does.
     print(result.render(term.out.width if term.out.on else None))
     print()
+    if flips is not None:
+        print(flips.render())
+        print()
     if replayed is not None and (block := replayed.render()):
         print(block)
         print()
@@ -2917,6 +2946,20 @@ def build_parser() -> argparse.ArgumentParser:
         help="equivalence bar; a cluster moves only when the whole interval clears it",
     )
     pv.add_argument("--out", help="write the receipt to this path")
+    pv.add_argument(
+        "--versus",
+        metavar="PREFIX",
+        default="",
+        help="a second build's recorded replies (PREFIX.candidate.jsonl from --resume); "
+        "adds a paired report of the items the two builds disagree on. "
+        "Reads the ledger only and never changes the verdict or the receipt",
+    )
+    pv.add_argument(
+        "--versus-name",
+        dest="versus_name",
+        default="",
+        help="label for the --versus build (default: the prefix's file name)",
+    )
     pv.add_argument("--json", action="store_true", help="print the receipt as JSON")
     # Live collection. Without these the eval set must already carry both
     # answers, which is the original behaviour and still the default.
