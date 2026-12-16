@@ -379,7 +379,8 @@ class SuiteResult:
         has to assemble it from parts will assemble it differently each time.
         """
         # Cluster names and ids come from the eval set, i.e. captured traffic.
-        return printable(f"{self.matrix.render(width)}\n\n{self.policy.render()}")
+        # The matrix escapes its own lines, around the table it may have styled.
+        return f"{self.matrix.render(width)}\n\n{printable(self.policy.render())}"
 
 
 def suite(
