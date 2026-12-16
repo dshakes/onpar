@@ -12,7 +12,7 @@
 **onpar proves which open-weight model can replace your closed-model API, on your own traffic and hardware, then moves you across with a quality gate and a rollback.**
 
 [![status](https://img.shields.io/badge/status-beta-22d3ee?style=flat-square)](docs/50-roadmap.md)
-[![tests](https://img.shields.io/badge/tests-2781-34d399?style=flat-square)](#verification)
+[![tests](https://img.shields.io/badge/tests-2796-34d399?style=flat-square)](#verification)
 [![license](https://img.shields.io/badge/license-Apache--2.0-a78bfa?style=flat-square)](LICENSE)
 [![docs](https://img.shields.io/badge/docs-read-fbbf24?style=flat-square)](https://dshakes.github.io/onpar/docs/)
 
@@ -68,7 +68,7 @@ Recorded 2026-11-03 on an M4 Max. The agent work looks perfect and still moves n
 3. **[Fit](docs/guide/loop/30-fit.md).** Every catalogue model is sized on this machine, with the arithmetic one flag away.
 4. **[Serve](docs/guide/loop/40-serve.md).** The engine of seven for your silicon, configured, as a native command.
 5. **[Prove](docs/guide/loop/50-prove.md).** Each task is scored against the incumbent, with an interval or a `?`.
-6. **[Migrate](docs/guide/loop/60-migrate.md).** Shadow first, then canary, then the cut, and only a human advances it.
+6. **[Migrate](docs/guide/loop/60-migrate.md).** Shadow first, then canary, then the cut, and only a human advances it. Each scheduled look has to clear a stricter interval than the last, so a month of nightly passes carries one 5% chance of a false advance, not thirty ([ADR-0021](docs/adr/0021-an-advance-pays-for-every-look.md)).
 7. **[Guard](docs/guide/loop/70-guard.md).** The receipt is voided when the model changes behind its name or traffic moves.
 
 Stage one, as it prints. Capture starts with an explicit command and stops at Ctrl-C:
@@ -197,10 +197,10 @@ uvx --from onpar==1.5.2 onpar fit   # exactly this build
 ```bash
 cargo test --all                                   # 297 Rust
 cargo clippy --all-targets -- -D warnings
-uv run --with pytest --with pyyaml --python 3.13 pytest -q   # 2484 Python
+uv run --with pytest --with pyyaml --python 3.13 pytest -q   # 2499 Python
 ```
 
-**2781 tests.** 2484 Python, 297 Rust. Every module's `demo()` is run by a test, the Rust core cannot panic on a sizing bug, and gateway tests run over real TCP. The fit transcript, the saving line, the install pins and the test counts on this page are checked by tests; the market figures are dated and sourced. Depth: [field guide](docs/05-field-guide.md#verification-in-depth).
+**2796 tests.** 2499 Python, 297 Rust. Every module's `demo()` is run by a test, the Rust core cannot panic on a sizing bug, and gateway tests run over real TCP. The fit transcript, the saving line, the install pins and the test counts on this page are checked by tests; the market figures are dated and sourced. Depth: [field guide](docs/05-field-guide.md#verification-in-depth).
 
 ## Docs
 
@@ -220,7 +220,7 @@ The guide follows the loop: [start here](docs/guide/start/10-install.md), [the s
 | [80 — Plan](docs/80-implementation-plan.md) | M0–M10, acceptance criteria, risk gates. |
 | [90 — CI gating](docs/90-ci-gating.md) | Gate a deploy on a proof that still holds. |
 | [95 — GA readiness](docs/95-ga-readiness.md) | What blocks GA, ranked, assessed by running the published packages. |
-| [ADRs](docs/adr/) | 20 decisions, including the two later reversed. |
+| [ADRs](docs/adr/) | 21 decisions, including the two later reversed. |
 
 Where onpar sits against Kitaru, Langfuse, Braintrust, promptfoo and LiteLLM, dated 31 Oct 2026, is in the [landscape review](docs/10-landscape.md). Conventions and invariants are in [`CLAUDE.md`](CLAUDE.md). Licence: Apache-2.0, see [LICENSE](LICENSE).
 

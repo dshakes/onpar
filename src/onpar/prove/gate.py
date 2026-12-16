@@ -60,7 +60,13 @@ from enum import StrEnum
 from onpar.prove.equivalence import DEFAULT_EQUIVALENCE_BAR, ClusterScore, check_bar
 from onpar.prove.graders import ItemResult, Tier
 from onpar.prove.judge import Agreement, Calibration
-from onpar.prove.stats import MIN_SAMPLES_FOR_CONFIDENCE, Interval
+from onpar.prove.stats import (
+    MIN_SAMPLES_FOR_CONFIDENCE,
+    Z_95,
+    Interval,
+    samples_needed,
+    wilson,
+)
 
 __all__ = [
     "ERROR_RATE_MARGIN",
@@ -255,12 +261,22 @@ class Reading:
             and self.interval.point < bar - PRECAUTION_MARGIN
         )
 
-    def supports_advance(self, bar: float) -> bool:
+    def advance_interval(self, z: float = Z_95) -> Interval:
+        """The interval an advance is judged on: the same counts, at ``z``.
+
+        Only the advance direction widens for repeated looks. Rollback keeps the
+        ordinary interval on purpose — see `decide`.
+        """
+        if z == Z_95:
+            return self.interval
+        return wilson(self.interval.passed, self.interval.total, z)
+
+    def supports_advance(self, bar: float, z: float = Z_95) -> bool:
         """Whether this cluster's evidence permits moving more traffic."""
         return (
             self.interval.total > 0
             and not self.interval.underpowered
-            and self.interval.clearly_above(bar)
+            and self.advance_interval(z).clearly_above(bar)
             and not self.judge_only
         )
 
@@ -329,6 +345,7 @@ def decide(
     pinned: frozenset[str] = frozenset(),
     bar: float = DEFAULT_EQUIVALENCE_BAR,
     calibration: Calibration | None = None,
+    z: float = Z_95,
 ) -> Decision:
     """Decide what the evidence permits.
 
@@ -344,6 +361,12 @@ def decide(
         calibration: judge-vs-deterministic-grader agreement, from the run
             itself. Required before judge-only evidence may veto; `None` reads
             as uncalibrated, which is what it is.
+        z: the critical value an **advance** must clear. A caller that asks
+            this question repeatedly passes
+            [`look_z`][onpar.prove.stats.look_z] for the look it is on, so
+            that asking again is not a second chance (ADR-0021). Rollback
+            ignores it: repeated looks make a false rollback likelier too, and
+            that is the cheap direction to be wrong in.
 
     Returns:
         A [`Decision`]. `ROLL_BACK` may be applied automatically; `ADVANCE` is a
@@ -426,15 +449,15 @@ def decide(
             f"{stage.render()} is the top of the ladder — nothing left to advance to",
         )
 
-    if hold := _advance_blocked(live, stage, health, agreement, bar):
+    if hold := _advance_blocked(live, stage, health, agreement, bar, z):
         return Decision(Action.HOLD, hold[0], clusters=hold[1])
 
-    movable = sum(r.share for r in live if r.supports_advance(bar))
+    movable = sum(r.share for r in live if r.supports_advance(bar, z))
     return Decision(
         Action.ADVANCE,
         f"{movable:.0%} of traffic is proven at or above the {bar:.0%} bar; "
         f"{stage.render()} → {nxt.render()} is supported. A human applies this.",
-        clusters=tuple(r.cluster for r in live if r.supports_advance(bar)),
+        clusters=tuple(r.cluster for r in live if r.supports_advance(bar, z)),
         to=nxt,
     )
 
@@ -499,6 +522,7 @@ def _advance_blocked(
     health: Health | None,
     agreement: Agreement | None,
     bar: float,
+    z: float = Z_95,
 ) -> tuple[str, tuple[str, ...]] | None:
     """Why an advance cannot proceed, or None if it can.
 
@@ -556,12 +580,16 @@ def _advance_blocked(
             tuple(r.cluster for r in blocking),
         )
 
-    unproven = [r for r in live if not r.supports_advance(bar)]
+    unproven = [r for r in live if not r.supports_advance(bar, z)]
     if unproven:
         worst = min(unproven, key=lambda r: r.interval.low)
+        shown = worst.advance_interval(z)
+        # Name the widening where the number is. A 97% [94–99] that "has not
+        # cleared 90%" reads as a bug unless the line says which interval lost.
+        widened = "" if z == Z_95 else f" at z={z:.2f}, widened for repeated looks"
         # How much more evidence, not just "more evidence". An operator told the
         # number can go and get it; an operator told "not yet" can only wait.
-        n = worst.score.needed(bar)
+        n = samples_needed(worst.interval.passed, worst.interval.total, bar, z)
         todo = (
             f"{n - worst.interval.total} more graded items would clear it at the "
             f"observed {worst.interval.point:.0%}"
@@ -569,7 +597,7 @@ def _advance_blocked(
             else "and the observed rate is at or below the bar, so more items will not clear it"
         )
         return (
-            f"{worst.name} is at {worst.interval.render()}; its lower bound has "
+            f"{worst.name} is at {shown.render()}{widened}; its lower bound has "
             f"not cleared the {bar:.0%} bar — {todo}",
             tuple(r.cluster for r in unproven),
         )

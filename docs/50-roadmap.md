@@ -103,6 +103,7 @@ Sequenced so each phase ships something **independently useful** — no phase is
 - Hybrid per-cluster routing (open here, closed for the regret set)
 - TUI cockpit; rollback < 10s (design target, see [UX](40-ux.md))
 - Nothing authorises a cutover except shadow mode. A judge alone never promotes
+- An advance pays for every look: the scheduled loop's false-advance rate is 5% across the migration, not per pass ([ADR-0021](adr/0021-an-advance-pays-for-every-look.md)) — *shipped 2026-12-15*
 - Hand off to GAIE/llm-d post-cutover and exit the datapath
 
 ---

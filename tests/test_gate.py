@@ -426,3 +426,45 @@ def test_a_real_bar_still_advances_on_evidence_that_earns_it():
 def test_a_real_bar_still_holds_the_regression_the_degenerate_one_advanced():
     d = decide([reading(passed=41, total=80)], SHADOW, bar=0.90)
     assert d.action is Action.HOLD
+
+
+# --- repeated looks (ADR-0021) -------------------------------------------------
+
+
+def test_a_later_look_needs_more_than_the_first_one_did():
+    """190/200 clears a 90% bar on one look and not on the thirtieth.
+
+    The evidence is identical. What changed is how many chances it has had to
+    clear by luck, and the reason has to say so — a 95% that "has not cleared
+    90%" reads as a bug unless the line names the widening.
+    """
+    from onpar.prove.stats import look_z
+
+    shadow = Stage("shadow", 0)
+    once = decide([reading(passed=190, total=200)], shadow)
+    assert once.action is Action.ADVANCE
+
+    late = decide([reading(passed=190, total=200)], shadow, z=look_z(30))
+    assert late.action is Action.HOLD
+    assert "widened for repeated looks" in late.reason
+    assert "z=4.15" in late.reason
+    # The instruction is computed at the same z as the refusal. At the ordinary
+    # z it would say fewer items than would actually clear it.
+    assert "more graded items would clear it" in late.reason
+
+
+def test_looking_again_never_makes_rollback_harder():
+    """The widening is for the expensive direction only.
+
+    A live cluster proven below the bar rolls back at look 30 exactly as it does
+    at look 1. Holding rollback to the stricter z would mean serving a suspected
+    regression for longer the more carefully the migration was watched.
+    """
+    from onpar.prove.stats import look_z
+
+    canary = Stage("canary", 5)
+    bad = [reading(passed=120, total=200)]
+    first = decide(bad, canary, health=HEALTHY)
+    late = decide(bad, canary, health=HEALTHY, z=look_z(30))
+    assert first.action is late.action is Action.ROLL_BACK
+    assert first.reason == late.reason

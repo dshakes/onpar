@@ -78,6 +78,10 @@ class Run:
     #: history because "the proof got greener" and "the proof got narrower" look
     #: identical in a single number.
     uncovered: tuple[str, ...] = ()
+    #: Which look of the migration this was, and the z an advance had to clear
+    #: on it. Zero on a run recorded before looks were counted.
+    look: int = 0
+    z: float = 0.0
 
 
 @dataclass
@@ -91,6 +95,10 @@ class State:
     stage_phase: str = "shadow"
     stage_percent: int = 0
     started: str = ""
+    #: Passes that reached the gate, over the whole migration. Its own counter
+    #: because `runs` is trimmed to `HISTORY`, and a count that reset at 20
+    #: would hand the 21st look the first look's leniency (ADR-0021).
+    looks: int = 0
     runs: list[Run] = field(default_factory=list)
 
     def stage(self) -> Any:
@@ -113,7 +121,10 @@ class State:
         # so a loaded state and a fresh one behave identically — a round-trip
         # that changes a type is a bug waiting for the first comparison.
         runs = [Run(**{**asdict(r), "uncovered": tuple(r.uncovered)}) for r in runs]
-        known = {"candidate", "incumbent", "stage_phase", "stage_percent", "started"}
+        # A state written before looks were counted has still been looked at
+        # once per recorded run. Starting it at zero would forgive them all.
+        raw.setdefault("looks", len(runs))
+        known = {"candidate", "incumbent", "stage_phase", "stage_percent", "started", "looks"}
         unknown = set(raw) - known
         if unknown:
             raise ValueError(f"unknown fields in migration state: {sorted(unknown)}")
@@ -169,6 +180,7 @@ def step(
     """
     from .observe import distill
     from .prove.gate import Reading, decide
+    from .prove.stats import look_z
 
     doc, report = distill(rows, budget=budget, min_per_cluster=min_per_cluster)
     if not doc["items"]:
@@ -212,7 +224,16 @@ def step(
     #
     # Reading it off the receipt means the two cannot disagree: whatever the
     # proof was measured against is what the decision is made against.
-    decision = decide(readings, state.stage(), bar=result.receipt.bar)
+    #
+    # Every pass is another look at the same question, and the first green one
+    # is what a human acts on. Each look therefore has to clear a stricter z
+    # than the last, so the chance of a false advance anywhere in the migration
+    # stays at 5% rather than compounding nightly (ADR-0021). Counted only
+    # here, once a decision is actually reached: a pass that failed to prove
+    # anything did not look.
+    state.looks += 1
+    z = look_z(state.looks)
+    decision = decide(readings, state.stage(), bar=result.receipt.bar, z=z)
 
     run = Run(
         when=(today or date.today()).isoformat(),
@@ -225,6 +246,8 @@ def step(
         proposed=decision.to.render() if decision.to else None,
         receipt_digest=result.receipt.digest(),
         uncovered=tuple(report.uncovered),
+        look=state.looks,
+        z=z,
     )
     state.runs.append(run)
     return state, run, decision
@@ -240,6 +263,13 @@ def render(state: State, run: Run, decision: Any) -> str:
         "",
         f"  {decision.action.value.upper()}: {decision.reason}",
     ]
+    if run.look:
+        lines += [
+            "",
+            f"  Look {run.look} of this migration: an advance has to clear z={run.z:.2f},",
+            "  so that 5% is the chance of a false advance across every look, not",
+            "  per look. Rollback is not held to it. Looking less often costs less.",
+        ]
     if run.proposed:
         lines += [
             "",

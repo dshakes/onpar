@@ -385,3 +385,100 @@ def test_migrate_refuses_a_blank_candidate_without_an_endpoint(monkeypatch, tmp_
     assert not (tmp_path / "migration.json").exists(), (
         "a refused run must not record a state file, or the refusal reads as a run"
     )
+
+
+# --- repeated looks (ADR-0021) -------------------------------------------------
+
+
+def test_every_pass_is_a_look_and_each_one_is_stricter():
+    st = migrate.State(candidate="cand", started="2026-12-15")
+    zs = []
+    for _ in range(3):
+        st, run, _ = migrate.step(st, rows=_rows(), prove=_prover(), today=date(2026, 12, 15))
+        zs.append(run.z)
+    assert [r.look for r in st.runs] == [1, 2, 3] and st.looks == 3
+    assert zs == sorted(zs) and zs[0] < zs[2], zs
+    assert zs[0] > 1.96, "even the first look pays for the looks that may follow"
+
+
+def test_the_look_count_outlives_the_history_trim(tmp_path):
+    """`runs` is a ring of 20. A count read off its length would hand look 21
+    the leniency of look 20 forever — and look 1's after a manual trim."""
+    st = migrate.State(candidate="cand", started="2026-12-15")
+    p = tmp_path / "m.json"
+    made = 25
+    for _ in range(made):
+        st, _, _ = migrate.step(st, rows=_rows(), prove=_prover(), today=date(2026, 12, 15))
+        migrate.save_state(st, p)
+        st = migrate.load_state(p, "cand")
+    assert len(st.runs) < made
+    assert st.looks == made and st.runs[-1].look == made
+
+
+def test_a_state_from_before_looks_were_counted_is_not_forgiven(tmp_path):
+    """An old state file has been looked at once per recorded run. Loading it
+    as look zero would restart the error budget on a migration already under way."""
+    st = migrate.State(candidate="cand", started="2026-11-01")
+    for _ in range(4):
+        st, _, _ = migrate.step(st, rows=_rows(), prove=_prover(), today=date(2026, 11, 1))
+    old = json.loads(st.to_json())
+    del old["looks"]
+    for r in old["runs"]:
+        del r["look"], r["z"]
+    p = tmp_path / "m.json"
+    p.write_text(json.dumps(old))
+
+    back = migrate.load_state(p, "cand")
+    assert back.looks == 4
+    back, run, _ = migrate.step(back, rows=_rows(), prove=_prover(), today=date(2026, 12, 15))
+    assert run.look == 5
+
+
+def test_a_pass_that_proved_nothing_did_not_look():
+    st = migrate.State(candidate="cand", started="2026-12-15")
+
+    def broken(doc):
+        raise ValueError("no candidate replies were collected")
+
+    with pytest.raises(ValueError):
+        migrate.step(st, rows=_rows(), prove=broken)
+    assert st.looks == 0 and st.runs == []
+
+
+def test_the_render_says_which_look_and_what_it_cost():
+    st = migrate.State(candidate="cand", started="2026-12-15")
+    st, run, decision = migrate.step(st, rows=_rows(), prove=_prover(), today=date(2026, 12, 15))
+    text = migrate.render(st, run, decision)
+    assert "Look 1 of this migration" in text and f"z={run.z:.2f}" in text
+    assert "Rollback is not held to it" in text
+
+
+def test_thirty_looks_at_a_candidate_on_the_bar_stay_under_five_percent():
+    """The claim itself, measured rather than asserted.
+
+    A candidate sitting exactly *at* a 90% bar has not cleared it. Looked at
+    thirty times on a fresh 200 items, the ordinary interval says it has in
+    roughly four migrations out of ten; spent across looks, it stays under the
+    5% it advertises. Seeded, so this is one fixed experiment and not a flake.
+
+    Both halves are asserted. Without the first, the test would still pass if
+    the simulation stopped being able to produce a false advance at all.
+    """
+    import random
+
+    from onpar.prove.stats import Z_95, look_z, wilson
+
+    rng = random.Random(20261215)
+    bar, n, looks, trials = 0.90, 200, 30, 400
+    zs = [look_z(k) for k in range(1, looks + 1)]
+    naive = corrected = 0
+    for _ in range(trials):
+        hit_naive = hit_corrected = False
+        for z in zs:
+            passed = sum(rng.random() < bar for _ in range(n))
+            hit_naive |= wilson(passed, n, Z_95).low > bar
+            hit_corrected |= wilson(passed, n, z).low > bar
+        naive += hit_naive
+        corrected += hit_corrected
+    assert naive / trials > 0.25, f"the uncorrected loop should fail often, got {naive / trials}"
+    assert corrected / trials < 0.05, f"corrected false-advance rate {corrected / trials}"
