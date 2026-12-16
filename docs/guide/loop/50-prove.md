@@ -213,6 +213,35 @@ shape says how many more graded items would settle it, or that more items will
 not: free text #2 is at or below the bar, so collecting more cannot clear it.
 The saving reads unknown because no cost was passed.
 
+## What the incumbent scores against its own bar
+
+The incumbent does not always repeat itself. Ask it the same request twice and
+it will sometimes answer differently enough to fail the same graders. If it
+matches its own recording 85% of the time on a shape, a 90% bar there asks the
+candidate for more than the incumbent delivers. A candidate can still clear it,
+by matching the recording more often than the re-run does, but a score just
+under the bar no longer reads as a shortfall.
+
+Pass `--incumbent-endpoint` and `prove` re-asks the incumbent. Where an item also
+carries a recorded incumbent answer, the fresh reply is graded against the
+recording with the same deterministic graders the candidate faces. Per shape the
+report then prints that rate with its interval next to the candidate's, the
+paired gap between them with a 95% interval, and a reading against a margin:
+non-inferior, inferior, or not proven. When the incumbent's own re-run does not
+clear the bar, it says so in plain words.
+
+```
+  INCUMBENT NOISE FLOOR  (disclosure only: no verdict above reads it)
+    qa: incumbent re-run matches its recording on 80% [49–94] (n=10); candidate 100% [72–100]
+      candidate − incumbent re-run +20.0 pts [-14.6–+47.9]: not proven at a 5-point margin
+```
+
+That block is synthetic: it comes from stubbed replies, not from a live
+incumbent, and the feature has not met one yet. It changes no verdict and no
+receipt. `--margin` sets the five-point tolerance, which is a judgement call;
+re-asking costs money, so nothing here runs without `--incumbent-endpoint`
+([ADR-0022](../../adr/0022-hold-the-incumbent-to-its-own-bar.md)).
+
 ## The knobs that matter
 
 - `--candidate-endpoint URL` collects the candidate's replies. Without it, a
@@ -225,6 +254,8 @@ The saving reads unknown because no cost was passed.
 - `--versus PREFIX` adds the decision-flips report against a second recorded
   ledger. `--versus-name` labels it.
 - `--bar` sets the equivalence bar. The default is 0.9.
+- `--incumbent-endpoint URL` re-asks the incumbent and prints its noise floor
+  beside the bar; `--margin` sets the non-inferiority tolerance (default 0.05).
 - `--incumbent-cost`, `--candidate-cost` and `--traffic-window` turn the saving
   into a range. Without them the saving reads unknown.
 - `--fingerprints FILE` records what identified each model, so `onpar guard`

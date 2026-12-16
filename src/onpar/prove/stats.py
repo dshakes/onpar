@@ -10,7 +10,7 @@ approximation is wrong exactly where we live: small clusters, and scores near
 100%. At k=n it produces a zero-width interval — "100%, ±0" — which is a
 confident lie. Wilson stays sensible at the boundaries and at small n.
 
-Seven more estimators sit on top of it, each answering a question a per-arm pass
+Eight more estimators sit on top of it, each answering a question a per-arm pass
 rate cannot, and each named in its own output so a reader can tell which number
 came from which method:
 
@@ -20,6 +20,7 @@ came from which method:
 | [`samples_needed`] | Wilson, inverted for n | how much more evidence would settle it |
 | [`difference`] | Newcombe (1998) method 10 | is the gap between two arms real |
 | [`mcnemar`] | McNemar (1947), exact binomial | on *paired* items, who wins the disagreements |
+| [`paired_difference`] | Bonett-Price (2012) Wald | paired gap, with an interval |
 | [`weighted_posterior`] | Jeffreys posterior draws | uncertainty on the traffic-weighted total |
 | [`family_wise_z`] | Bonferroni | one of twelve clusters passing by luck |
 | [`look_z`] | Bonferroni over looks, α·6/π²k² | the thirtieth nightly look passing by luck |
@@ -43,6 +44,9 @@ References:
         *Statistics in Medicine* 17:873-890.
     McNemar Q (1947). "Note on the sampling error of the difference between
         correlated proportions or percentages." *Psychometrika* 12:153-157.
+    Bonett DG, Price RM (2012). "Adjusted Wald confidence interval for a
+        difference of binomial proportions based on paired data." *Journal of
+        Educational and Behavioral Statistics* 37:479-488.
     Brown LD, Cai TT, DasGupta A (2001). "Interval estimation for a binomial
         proportion." *Statistical Science* 16:101-133 — for the Jeffreys interval
         and why the plug-in bootstrap is the wrong tool at p̂ = 0 or 1.
@@ -442,6 +446,92 @@ def mcnemar(worse: int, better: int) -> McNemar:
     return McNemar(worse, better, z, min(1.0, (2 * tail) / (1 << n)))
 
 
+@dataclass(frozen=True, slots=True)
+class PairedDifference:
+    """The gap between two arms graded on the *same* items, with an interval.
+
+    ``point`` is the plain ``(b - c) / n`` a reader can check by hand; the
+    interval is centred on the adjusted estimate, so it need not be centred on
+    the point. Both are on the pairs, so a pair neither arm passed and a pair
+    both passed count toward ``n`` (they shrink the standard error) but not
+    toward the gap.
+    """
+
+    #: Pairs graded by both arms.
+    n: int
+    #: Pairs only the first arm passed, and pairs only the second passed.
+    only_first: int
+    only_second: int
+    point: float
+    low: float
+    high: float
+    method: str = "Bonett-Price (2012) adjusted Wald, paired, 95%"
+
+    def reading(self, margin: float) -> str:
+        """``non-inferior``, ``inferior`` or ``not proven`` against ``-margin``.
+
+        The first arm is non-inferior when the *whole* interval sits above
+        ``-margin``, and inferior when the whole interval sits below it. Anything
+        straddling it is not proven either way, which is a reading and not a
+        failure: it usually means more items.
+        """
+        if self.n == 0:
+            return "not proven"
+        if self.low > -margin:
+            return "non-inferior"
+        if self.high < -margin:
+            return "inferior"
+        return "not proven"
+
+    def render(self, places: int = 1) -> str:
+        if self.n == 0:
+            return "?"
+        p, lo, hi = (f"{v * 100:+.{places}f}" for v in (self.point, self.low, self.high))
+        return f"{p} pts [{lo}–{hi}]"
+
+
+def paired_difference(
+    only_first: int, only_second: int, n: int, z: float = Z_95
+) -> PairedDifference:
+    """Bonett-Price adjusted Wald interval for ``p_first - p_second``, paired.
+
+    With ``b`` pairs only the first arm passes and ``c`` pairs only the second
+    does, over ``n`` pairs, add one pseudo-count to each discordant cell and two
+    to the total::
+
+        p12 = (b + 1) / (n + 2)      p21 = (c + 1) / (n + 2)
+        centre = p12 - p21
+        se     = sqrt((p12 + p21 - (p12 - p21)²) / (n + 2))
+        limits = centre ± z · se, clipped to [-1, 1]
+
+    Chosen over the Newcombe interval in :func:`difference` because the two arms
+    here are graded on the same items, and over a Wald interval because that
+    collapses to zero width when nothing is discordant, which is the common case
+    for a good candidate. Its coverage is pinned by a seeded simulation in the
+    tests, not assumed.
+
+    Raises:
+        ValueError: on impossible counts, a bug upstream.
+    """
+    if only_first < 0 or only_second < 0 or n < 0:
+        raise ValueError(f"counts must be non-negative, got b={only_first} c={only_second} n={n}")
+    if only_first + only_second > n:
+        raise ValueError(f"discordant pairs {only_first}+{only_second} exceed n={n}")
+    if n == 0:
+        return PairedDifference(0, 0, 0, 0.0, -1.0, 1.0)
+    p12, p21 = (only_first + 1) / (n + 2), (only_second + 1) / (n + 2)
+    centre = p12 - p21
+    se = math.sqrt((p12 + p21 - centre**2) / (n + 2))
+    return PairedDifference(
+        n,
+        only_first,
+        only_second,
+        (only_first - only_second) / n,
+        max(-1.0, centre - z * se),
+        min(1.0, centre + z * se),
+    )
+
+
 # --------------------------------------------------------------------------- #
 # The weighted aggregate, and the family of tests it sits in
 # --------------------------------------------------------------------------- #
@@ -768,6 +858,16 @@ def demo() -> None:
     m = mcnemar(worse=1, better=9)  # exact two-sided = 2*(1+10)/2^10
     assert abs(m.p_value - 0.021484375) < 1e-12, m.p_value
     assert mcnemar(0, 0).p_value == 1.0 and mcnemar(0, 0).z is None
+
+    # Paired gap, by hand: n=40, b=4, c=2 -> p12=5/42, p21=3/42, centre=2/42,
+    # se=sqrt((8/42 - (2/42)^2)/42). Coverage is pinned by a simulation in the tests.
+    pd = paired_difference(4, 2, 40)
+    assert abs(pd.point - 0.05) < 1e-12 and abs(pd.low - (2 / 42 - Z_95 * 0.06715)) < 1e-3
+    assert paired_difference(0, 0, 0).render() == "?"
+    assert paired_difference(0, 0, 200).reading(0.05) == "non-inferior"
+    assert paired_difference(0, 0, 30).reading(0.05) == "not proven", (
+        "30 agreeing pairs prove little"
+    )
     assert "agreed on every item" in mcnemar(0, 0).render()
 
     # The weighted aggregate is simulated, and names which simulation rather than

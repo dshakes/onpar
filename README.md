@@ -220,7 +220,7 @@ The guide follows the loop: [start here](docs/guide/start/10-install.md), [the s
 | [80 — Plan](docs/80-implementation-plan.md) | M0–M10, acceptance criteria, risk gates. |
 | [90 — CI gating](docs/90-ci-gating.md) | Gate a deploy on a proof that still holds. |
 | [95 — GA readiness](docs/95-ga-readiness.md) | What blocks GA, ranked, assessed by running the published packages. |
-| [ADRs](docs/adr/) | 21 decisions, including the two later reversed. |
+| [ADRs](docs/adr/) | 22 decisions, including the two later reversed. |
 
 Where onpar sits against Kitaru, Langfuse, Braintrust, promptfoo and LiteLLM, dated 31 Oct 2026, is in the [landscape review](docs/10-landscape.md). Conventions and invariants are in [`CLAUDE.md`](CLAUDE.md). Licence: Apache-2.0, see [LICENSE](LICENSE).
 
