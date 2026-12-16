@@ -6,10 +6,10 @@ class Onpar < Formula
 
   desc "Prove which open model can replace your closed one, then migrate safely"
   homepage "https://dshakes.github.io/onpar/"
-  url "https://github.com/dshakes/onpar/archive/refs/tags/v1.5.2.tar.gz"
+  url "https://github.com/dshakes/onpar/archive/refs/tags/v1.5.3.tar.gz"
   # Filled in by the release workflow from the tarball GitHub actually published,
   # never from one built locally — the point of the checksum is that they match.
-  sha256 "7090ca5c73ae21c5ff14da8816e37f6660ad2d1fbf8ca0afc27e149fa3c63105"
+  sha256 "9e9e909784f9e44b86339a533a944e851bb16bdb8e71f98c02528aa81410d061"
   license "Apache-2.0"
   head "https://github.com/dshakes/onpar.git", branch: "main"
 
