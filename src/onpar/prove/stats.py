@@ -10,7 +10,7 @@ approximation is wrong exactly where we live: small clusters, and scores near
 100%. At k=n it produces a zero-width interval — "100%, ±0" — which is a
 confident lie. Wilson stays sensible at the boundaries and at small n.
 
-Five more estimators sit on top of it, each answering a question a per-arm pass
+Six more estimators sit on top of it, each answering a question a per-arm pass
 rate cannot, and each named in its own output so a reader can tell which number
 came from which method:
 
@@ -22,6 +22,7 @@ came from which method:
 | [`mcnemar`] | McNemar (1947), exact binomial | on *paired* items, who wins the disagreements |
 | [`weighted_posterior`] | Jeffreys posterior draws | uncertainty on the traffic-weighted total |
 | [`family_wise_z`] | Bonferroni | one of twelve clusters passing by luck |
+| [`look_z`] | Bonferroni over looks, α·6/π²k² | the thirtieth nightly look passing by luck |
 
 Wilson does not apply to a weighted sum of proportions, which is exactly what the
 headline verdict is, so that number is simulated and says so. Reporting a
@@ -45,6 +46,8 @@ References:
         proportion." *Statistical Science* 16:101-133 — for the Jeffreys interval
         and why the plug-in bootstrap is the wrong tool at p̂ = 0 or 1.
     Efron B, Tibshirani R (1993). *An Introduction to the Bootstrap*, ch. 13.
+    Armitage P, McPherson CK, Rowe BC (1969). "Repeated significance tests on
+        accumulating data." *JRSS A* 132:235-244 — why [`look_z`] exists.
 """
 
 from __future__ import annotations
@@ -517,7 +520,7 @@ def weighted_posterior(
     )
 
 
-def family_wise_z(comparisons: int, alpha: float = 0.05) -> float:
+def family_wise_z(comparisons: float, alpha: float = 0.05) -> float:
     """The z a *family* of tests needs, so one cluster does not pass by luck.
 
     Scoring twelve clusters against the same bar at 95% each gives roughly a 46%
@@ -552,7 +555,46 @@ def family_wise_z(comparisons: int, alpha: float = 0.05) -> float:
     return NormalDist().inv_cdf(1.0 - tail)
 
 
+def look_z(look: int, alpha: float = 0.05) -> float:
+    """The z look number ``look`` needs, so looking again is not a second chance.
+
+    A 95% interval is a promise about one look. `onpar migrate` looks every
+    night and proposes an advance the first time the lower bound clears the bar,
+    which is optional stopping: a candidate sitting exactly *at* a 90% bar clears
+    it falsely 1.7% of the time on one look of 200 items and about 40% of the
+    time somewhere in thirty. The interval was honest each night and the loop
+    built from it was not.
+
+    Look ``k`` spends ``alpha * 6 / (pi^2 k^2)``. Those shares sum to ``alpha``
+    over *every* look there will ever be (the Basel series), so the chance of a
+    false advance anywhere in the migration stays under ``alpha`` without
+    knowing in advance how long it will run. It is a union bound, so it holds
+    however the looks depend on each other, and they do: each pass re-samples an
+    eval set from the same growing capture log.
+
+    The price is stated rather than hidden: ``look_z(1)`` is 2.16, not 1.96, and
+    ``look_z(30)`` is 4.15. Looking less often is the cheap way to pay less.
+
+    ponytail: union bound, which discards what earlier looks saw. A betting
+    confidence sequence (Waudby-Smith & Ramdas 2024) is tighter, and needs the
+    loop to grade each capture exactly once, in order — which it does not do.
+
+    Raises:
+        ValueError: if ``look`` is below 1 or ``alpha`` is not a probability.
+    """
+    if isinstance(look, bool) or not isinstance(look, int) or look < 1:
+        raise ValueError(f"looks are counted from 1, got {look!r}")
+    return family_wise_z(math.pi**2 * look * look / 6.0, alpha)
+
+
 def demo() -> None:
+    # Looking again costs something, from the first look, and more each time.
+    assert Z_95 < look_z(1) < look_z(2) < look_z(30), "a later look must be stricter"
+    assert abs(look_z(1) - 2.165) < 0.001 and abs(look_z(30) - 4.146) < 0.001, look_z(30)
+    # The shares never add up to more than the alpha they were cut from.
+    spent = sum(0.05 * 6 / (math.pi**2 * k * k) for k in range(1, 10_001))
+    assert 0.0499 < spent < 0.05, spent
+
     # The failure the normal approximation makes: a perfect score at small n
     # is not certainty.
     perfect = wilson(8, 8)
