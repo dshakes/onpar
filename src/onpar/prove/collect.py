@@ -106,6 +106,13 @@ DEFAULT_WORKERS = 8
 DEFAULT_TIMEOUT = 120.0
 DEFAULT_RETRIES = 3
 DEFAULT_BACKOFF = 0.5
+#: How a failure to connect at all opens its reason (refused, DNS, no route).
+UNREACHABLE = "could not reach"
+#: Consecutive connection failures, before any request has been answered, after
+#: which collection stops asking. A dead endpoint otherwise costs one attempt
+#: (and one timeout) per item. Never applies once something has answered, so an
+#: endpoint that fails intermittently is collected exactly as before.
+ABORT_AFTER_UNREACHABLE = 5
 #: Ceiling on one backoff sleep, including a server-supplied `Retry-After`. A
 #: server asking us to wait an hour gets a failed item instead of a hung run.
 MAX_BACKOFF = 30.0
@@ -347,9 +354,9 @@ def _once(url: str, payload: bytes, headers: dict[str, str], timeout: float) -> 
     except urllib.error.URLError as e:
         if isinstance(e.reason, TimeoutError):
             raise _Failed(f"timed out after {timeout:g}s") from e
-        raise _Failed(f"could not reach {url} — {e.reason}") from e
+        raise _Failed(f"{UNREACHABLE} {url} — {e.reason}") from e
     except OSError as e:
-        raise _Failed(f"could not reach {url} — {e}") from e
+        raise _Failed(f"{UNREACHABLE} {url} — {e}") from e
 
     try:
         body = json.loads(raw.decode("utf-8", "replace"))
@@ -861,6 +868,7 @@ def _run(
 ) -> None:
     """Ask for everything not already in hand, filling `ordered` in place."""
     failed = 0
+    stopped = ""
     with ThreadPoolExecutor(max_workers=min(workers, len(todo))) as pool:
         futures = {
             pool.submit(
@@ -881,6 +889,8 @@ def _run(
         # order they were asked: a `Collection` whose replies came back in
         # whatever order the server finished them would make two runs of the
         # same eval set diff against each other for no reason.
+        answered = False
+        refused = 0  # consecutive connection failures; only counted until `answered`
         for future in as_completed(futures):
             i = futures[future]
             reply = future.result()
@@ -900,6 +910,28 @@ def _run(
                 ledger.write(json.dumps({"key": keys[i], **asdict(reply)}) + "\n")
                 ledger.flush()
             _emit(on_progress, done=done, total=total, failed=failed, started=started)
+            answered = answered or reply.ok
+            if answered:
+                continue
+            refused = refused + 1 if reply.reason.startswith(UNREACHABLE) else 0
+            if refused >= ABORT_AFTER_UNREACHABLE:
+                for f in futures:
+                    f.cancel()
+                stopped = (
+                    f"{reply.reason} — stopped after {refused} consecutive connection "
+                    "failures; is the endpoint up? The remaining items were not asked"
+                )
+                break
+    # Out of the pool (its in-flight requests have finished): every item the
+    # abort skipped gets a failure carrying the reason, so the result stays
+    # one reply per item and the report names why.
+    for i, item in todo:
+        if ordered[i] is None:
+            ordered[i] = Collected(item.item_id, reason=stopped)
+            failed += 1
+            done += 1
+    if stopped:
+        _emit(on_progress, done=done, total=total, failed=failed, started=started)
 
 
 # --------------------------------------------------------------------------- #

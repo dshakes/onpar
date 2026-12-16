@@ -12,7 +12,7 @@
 **onpar proves which open-weight model can replace your closed-model API, on your own traffic and hardware, then moves you across with a quality gate and a rollback.**
 
 [![status](https://img.shields.io/badge/status-beta-22d3ee?style=flat-square)](docs/50-roadmap.md)
-[![tests](https://img.shields.io/badge/tests-2835-34d399?style=flat-square)](#verification)
+[![tests](https://img.shields.io/badge/tests-2882-34d399?style=flat-square)](#verification)
 [![license](https://img.shields.io/badge/license-Apache--2.0-a78bfa?style=flat-square)](LICENSE)
 [![docs](https://img.shields.io/badge/docs-read-fbbf24?style=flat-square)](https://dshakes.github.io/onpar/docs/)
 
@@ -154,8 +154,8 @@ Every stage can say no, and says why. Each line below is quoted from a recorded 
 It refuses a point estimate of money too. Give it what the incumbent costs and it prices the move as a range:
 
 ```bash
-onpar prove evalset.json --incumbent-cost 2847 --candidate-cost 317 \
-    --traffic-window '14 days'
+onpar prove evalset.json --candidate-endpoint http://127.0.0.1:8000/v1 \
+    --incumbent-cost 2847 --candidate-cost 317 --traffic-window '14 days'
 
   Saving: $2,506–$2,530/mo (~89%) on traffic proven at or above the 90% bar
     100% [99–100] of traffic moved, measured on 400 captured requests
@@ -197,10 +197,10 @@ uvx --from onpar==1.5.4 onpar fit   # exactly this build
 ```bash
 cargo test --all                                   # 297 Rust
 cargo clippy --all-targets -- -D warnings
-uv run --with pytest --with pyyaml --python 3.13 pytest -q   # 2538 Python
+uv run --with pytest --with pyyaml --python 3.13 pytest -q   # 2585 Python
 ```
 
-**2835 tests.** 2538 Python, 297 Rust. Every module's `demo()` is run by a test, the Rust core cannot panic on a sizing bug, and gateway tests run over real TCP. The fit transcript, the saving line, the install pins and the test counts on this page are checked by tests; the market figures are dated and sourced. Depth: [field guide](docs/05-field-guide.md#verification-in-depth).
+**2882 tests.** 2585 Python, 297 Rust. Every module's `demo()` is run by a test, the Rust core cannot panic on a sizing bug, and gateway tests run over real TCP. The fit transcript, the saving line, the install pins and the test counts on this page are checked by tests; the market figures are dated and sourced. Depth: [field guide](docs/05-field-guide.md#verification-in-depth).
 
 ## Docs
 

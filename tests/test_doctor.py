@@ -66,4 +66,4 @@ def test_catalog_with_an_id_shows_the_entry_instead_of_a_usage_error(capsys):
     assert "repo" in out and "onpar fit --explain qwen3-30b-a3b" in out
     assert cli.main(["catalog", "qwen3-30b-a3b", "--json"]) == 0
     assert json.loads(capsys.readouterr().out)["id"] == "qwen3-30b-a3b"
-    assert cli.main(["catalog", "nope"]) == 1
+    assert cli.main(["catalog", "nope"]) == 2

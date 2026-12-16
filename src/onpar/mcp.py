@@ -306,7 +306,10 @@ def _prove(
 
     from .prove import EvalItem, suite
 
-    raw = _json.loads(_within_eval_root(eval_set).read_text())
+    try:
+        raw = _json.loads(_within_eval_root(eval_set).read_text())
+    except _json.JSONDecodeError as e:
+        raise ValueError(f"{eval_set}: {e}") from e
     rows = raw.get("items", []) if isinstance(raw, dict) else raw
     shares = raw.get("shares", {}) if isinstance(raw, dict) else {}
     names = raw.get("names", {}) if isinstance(raw, dict) else {}
