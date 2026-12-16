@@ -457,6 +457,8 @@ class Matrix:
     calibration: Calibration | None = None
     #: Whether the judge favoured the longer answer, measured this run.
     length_bias: Any = None
+    #: The judge's pass rate corrected with human labels. Disclosure only.
+    corrected: Any = None
     #: Decision agreement over the agentic steps — did the candidate make the
     #: same moves. Present when any item was in a tool-using context.
     agentic: Any = None
@@ -577,6 +579,8 @@ class Matrix:
             out.append(self.calibration.render())
         if self.length_bias is not None:
             out.append(self.length_bias.render())
+        if self.corrected is not None:
+            out.append(self.corrected.render())
         if self.agentic is not None and (block := self.agentic.render()):
             out += ["", block]
 

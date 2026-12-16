@@ -69,9 +69,11 @@ from .judge import (
     Reply,
     Verdict,
     calibrate,
+    item_comparisons,
     judge_item,
     length_bias,
 )
+from .label import corrected_from
 from .receipt import Claim, Discrepancy, Receipt, eval_set_digest, issue, verify
 from .stats import (
     Difference,
@@ -170,6 +172,7 @@ def _judged(
     judge: JudgeFn,
     judge_model: str,
     lengths: list[tuple[Verdict, int, int]] | None = None,
+    judged: list[tuple[JudgeResult, Comparison, Comparison]] | None = None,
 ) -> ItemResult:
     """Add a judge verdict, but only where it can change the answer.
 
@@ -183,6 +186,8 @@ def _judged(
     verdict = judge_item(item, judge, judge_model)
     if lengths is not None:
         lengths.append((verdict.verdict, len(item.baseline), len(item.candidate)))
+    if judged is not None:
+        judged.append((verdict, *item_comparisons(item)))
     return replace(result, scores=result.scores + (verdict.to_score(),))
 
 
@@ -225,6 +230,7 @@ def run(
     incumbent_cost: float | None = None,
     traffic_captures: int = 0,
     traffic_window: str = "",
+    human_labels: dict[str, str] | None = None,
 ) -> Matrix:
     """Score one candidate against the incumbent over an eval set.
 
@@ -241,6 +247,8 @@ def run(
         agreement: how often this judge matched a human. Absent means UNMEASURED,
             and the matrix presents judge-derived cells as unknown rather than
             as evidence.
+        human_labels: ``{ledger key: a|b|tie}`` from ``onpar label``. Only
+            discloses the judge-corrected pass rate; no cell reads it.
 
     Returns:
         A :class:`~.equivalence.Matrix`. Clusters present in ``items`` but absent
@@ -277,10 +285,11 @@ def run(
     seen: dict[tuple[str, str], int] = {}
     dupes: dict[str, int] = defaultdict(int)
     lengths: list[tuple[Verdict, int, int]] = []
+    judged: list[tuple[JudgeResult, Comparison, Comparison]] = []
     for item in items:
         result = grade(item, graders)
         if judge is not None:
-            result = _judged(result, item, judge, judge_model, lengths)
+            result = _judged(result, item, judge, judge_model, lengths, judged)
         # An identical prompt inside one cluster is the same question asked
         # twice, not two independent observations, and every interval below
         # assumes independence. Left in, the copies shrink the interval on
@@ -345,6 +354,9 @@ def run(
             else None
         ),
         length_bias=length_bias(lengths, judge_model) if judge is not None else None,
+        # Disclosure only: nothing downstream reads it, so no cell, verdict or
+        # decision can move because of it.
+        corrected=corrected_from(judged, human_labels) if human_labels is not None else None,
         # The same rows the cells were scored on, read for a different
         # question: did the candidate take the same action at each step.
         agentic=agentic_report(items),
@@ -384,6 +396,7 @@ def suite(
     incumbent_cost: float | None = None,
     traffic_captures: int = 0,
     traffic_window: str = "",
+    human_labels: dict[str, str] | None = None,
     redacted: dict[str, int] | None = None,
     fingerprints: dict[str, str] | None = None,
     tool_version: str = "",
@@ -427,6 +440,7 @@ def suite(
         incumbent_cost=incumbent_cost,
         traffic_captures=captures,
         traffic_window=traffic_window,
+        human_labels=human_labels,
     )
     best = matrix.best()
     if best is None:

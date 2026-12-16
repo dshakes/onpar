@@ -140,6 +140,68 @@ Below 20 labelled comparisons or 75% agreement, judge cells render as unknown.
 An unmeasured judge is reported as `UNMEASURED`, and the gate refuses to
 advance on it. Evidence that rests on the judge alone never moves traffic.
 
+### The judge's rate, corrected with your labels
+
+Agreement says how often the judge matched you. It does not say which way it
+errs: a judge can pass more than you would, or less. When `--judge-labels` is
+given, `onpar prove` adds one line beside the judge's own rate. It is the pass
+rate you would have got by labelling every decisive item yourself, estimated
+from the judge's verdicts plus the labels you did make (prediction-powered
+inference, normal approximation, 95% interval). It needs 30 usable labels. Below
+that the line says how many more it needs and prints no number.
+
+A label counts once per item. If you labelled both orderings and contradicted
+yourself across the swap, the item is left out and the line counts it.
+
+The limits, from a simulation (an estimate, not a measurement of your judge):
+
+- At 30 labels the interval is about as wide as a Wilson interval on the labels
+  alone: 0.22 against 0.20 for a judge that falsely passes 30% of the time, and
+  0.19 against 0.20 for a perfect judge.
+- It narrows usefully only when the judge is good and judged items far outnumber
+  labels.
+- Its main value is removing the judge's bias from the headline, not shrinking
+  the interval.
+
+It is a disclosure. No cell, verdict or decision reads it, and the receipt does
+not carry it. Label a random sample: `onpar label` shows comparisons in key
+order, which is effectively random, so stopping early still gives you one.
+
+## Two builds can pass the same items or different ones
+
+Two builds of one model can score the same headline rate and still get
+different items right. A decision flip is an item whose verdict changed
+between them: one build passes it, the other fails it.
+
+Run it when you change something that should not matter. Two quantisations of
+one model, two engines serving it, a serving flag on and off. Record the first
+build with `--resume a`, record the second the same way, then pass the second
+ledger back:
+
+```
+onpar prove evalset.json --resume a --versus b --versus-name q8 \
+  --candidate-endpoint URL --candidate q4
+```
+
+`--versus` reads `b.candidate.jsonl` and contacts nothing. The verdict, the
+receipt and the gate come from the primary run alone, unchanged.
+
+The report gives one headline, "N of M paired items changed verdict", split by
+which build passed. It adds an exact McNemar test on those flips, then one row
+per task shape that has any, with both-pass, only-A, only-B and both-fail
+counts and up to ten flipped item ids. A shape with fewer than six flips shows
+no p-value, because no split that small can reach one worth reading. Items only
+one build answered are counted as left out, never as failures.
+
+Read a lopsided shape first. A shape that flips almost entirely one way is a
+setting that changed what the model can do, such as an engine that enforces a
+JSON schema where the other ignored the request. A scatter of flips both ways
+under an equal headline is noise the rate was hiding.
+
+It does not tell you which build is right in production. Both are graded
+against the incumbent's recorded answers, by the same deterministic graders,
+and two builds that fail the same item together read as agreement.
+
 ## When it says no
 
 Look at the agentic block again: 100% decision agreement, κ=1.00, 12 of 12
@@ -151,6 +213,35 @@ shape says how many more graded items would settle it, or that more items will
 not: free text #2 is at or below the bar, so collecting more cannot clear it.
 The saving reads unknown because no cost was passed.
 
+## What the incumbent scores against its own bar
+
+The incumbent does not always repeat itself. Ask it the same request twice and
+it will sometimes answer differently enough to fail the same graders. If it
+matches its own recording 85% of the time on a shape, a 90% bar there asks the
+candidate for more than the incumbent delivers. A candidate can still clear it,
+by matching the recording more often than the re-run does, but a score just
+under the bar no longer reads as a shortfall.
+
+Pass `--incumbent-endpoint` and `prove` re-asks the incumbent. Where an item also
+carries a recorded incumbent answer, the fresh reply is graded against the
+recording with the same deterministic graders the candidate faces. Per shape the
+report then prints that rate with its interval next to the candidate's, the
+paired gap between them with a 95% interval, and a reading against a margin:
+non-inferior, inferior, or not proven. When the incumbent's own re-run does not
+clear the bar, it says so in plain words.
+
+```
+  INCUMBENT NOISE FLOOR  (disclosure only: no verdict above reads it)
+    qa: incumbent re-run matches its recording on 80% [49–94] (n=10); candidate 100% [72–100]
+      candidate − incumbent re-run +20.0 pts [-14.6–+47.9]: not proven at a 5-point margin
+```
+
+That block is synthetic: it comes from stubbed replies, not from a live
+incumbent, and the feature has not met one yet. It changes no verdict and no
+receipt. `--margin` sets the five-point tolerance, which is a judgement call;
+re-asking costs money, so nothing here runs without `--incumbent-endpoint`
+([ADR-0022](../../adr/0022-hold-the-incumbent-to-its-own-bar.md)).
+
 ## The knobs that matter
 
 - `--candidate-endpoint URL` collects the candidate's replies. Without it, a
@@ -160,7 +251,11 @@ The saving reads unknown because no cost was passed.
 - `--replay-sessions` adds the whole-session replay for agent workloads.
 - `--resume PREFIX` records each reply as it lands and reuses it next time.
   Collection is the only step that spends real money.
+- `--versus PREFIX` adds the decision-flips report against a second recorded
+  ledger. `--versus-name` labels it.
 - `--bar` sets the equivalence bar. The default is 0.9.
+- `--incumbent-endpoint URL` re-asks the incumbent and prints its noise floor
+  beside the bar; `--margin` sets the non-inferiority tolerance (default 0.05).
 - `--incumbent-cost`, `--candidate-cost` and `--traffic-window` turn the saving
   into a range. Without them the saving reads unknown.
 - `--fingerprints FILE` records what identified each model, so `onpar guard`

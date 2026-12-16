@@ -257,6 +257,7 @@ def _call_with(bar: float):
     from onpar.prove.equivalence import CandidateReport, ClusterScore
     from onpar.prove.gate import Reading, Stage, decide
     from onpar.prove.graders import EvalItem
+    from onpar.prove.noise import noise_floor
     from onpar.prove.stats import wilson
 
     # 41/80 — the candidate nobody should migrate to, at every surface.
@@ -271,6 +272,7 @@ def _call_with(bar: float):
         "onpar.prove.receipt.issue": lambda: issue(
             report, incumbent="i", issued="2026-08-07", eval_set="a" * 64, bar=bar
         ),
+        "onpar.prove.noise.noise_floor": lambda: noise_floor([], [], bar=bar),
         "onpar.prove.run": lambda: run(items, shares={"x": 1.0}, bar=bar),
         "onpar.prove.suite": lambda: suite(items, shares={"x": 1.0}, issued="2026-08-07", bar=bar),
     }

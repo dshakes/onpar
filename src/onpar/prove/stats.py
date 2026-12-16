@@ -10,7 +10,7 @@ approximation is wrong exactly where we live: small clusters, and scores near
 100%. At k=n it produces a zero-width interval — "100%, ±0" — which is a
 confident lie. Wilson stays sensible at the boundaries and at small n.
 
-Six more estimators sit on top of it, each answering a question a per-arm pass
+Eight more estimators sit on top of it, each answering a question a per-arm pass
 rate cannot, and each named in its own output so a reader can tell which number
 came from which method:
 
@@ -20,9 +20,11 @@ came from which method:
 | [`samples_needed`] | Wilson, inverted for n | how much more evidence would settle it |
 | [`difference`] | Newcombe (1998) method 10 | is the gap between two arms real |
 | [`mcnemar`] | McNemar (1947), exact binomial | on *paired* items, who wins the disagreements |
+| [`paired_difference`] | Bonett-Price (2012) Wald | paired gap, with an interval |
 | [`weighted_posterior`] | Jeffreys posterior draws | uncertainty on the traffic-weighted total |
 | [`family_wise_z`] | Bonferroni | one of twelve clusters passing by luck |
 | [`look_z`] | Bonferroni over looks, α·6/π²k² | the thirtieth nightly look passing by luck |
+| [`prediction_powered`] | prediction-powered (2023) | what a human would pass, given labels |
 
 Wilson does not apply to a weighted sum of proportions, which is exactly what the
 headline verdict is, so that number is simulated and says so. Reporting a
@@ -42,10 +44,16 @@ References:
         *Statistics in Medicine* 17:873-890.
     McNemar Q (1947). "Note on the sampling error of the difference between
         correlated proportions or percentages." *Psychometrika* 12:153-157.
+    Bonett DG, Price RM (2012). "Adjusted Wald confidence interval for a
+        difference of binomial proportions based on paired data." *Journal of
+        Educational and Behavioral Statistics* 37:479-488.
     Brown LD, Cai TT, DasGupta A (2001). "Interval estimation for a binomial
         proportion." *Statistical Science* 16:101-133 — for the Jeffreys interval
         and why the plug-in bootstrap is the wrong tool at p̂ = 0 or 1.
     Efron B, Tibshirani R (1993). *An Introduction to the Bootstrap*, ch. 13.
+    Angelopoulos AN, Bates S, Fannjiang C, Jordan MI, Zrnic T (2023).
+        "Prediction-powered inference." *Science* 382:669-674 — for
+        [`prediction_powered`].
     Armitage P, McPherson CK, Rowe BC (1969). "Repeated significance tests on
         accumulating data." *JRSS A* 132:235-244 — why [`look_z`] exists.
 """
@@ -54,6 +62,7 @@ from __future__ import annotations
 
 import math
 import random
+from collections.abc import Sequence
 from dataclasses import dataclass
 from statistics import NormalDist
 
@@ -437,6 +446,92 @@ def mcnemar(worse: int, better: int) -> McNemar:
     return McNemar(worse, better, z, min(1.0, (2 * tail) / (1 << n)))
 
 
+@dataclass(frozen=True, slots=True)
+class PairedDifference:
+    """The gap between two arms graded on the *same* items, with an interval.
+
+    ``point`` is the plain ``(b - c) / n`` a reader can check by hand; the
+    interval is centred on the adjusted estimate, so it need not be centred on
+    the point. Both are on the pairs, so a pair neither arm passed and a pair
+    both passed count toward ``n`` (they shrink the standard error) but not
+    toward the gap.
+    """
+
+    #: Pairs graded by both arms.
+    n: int
+    #: Pairs only the first arm passed, and pairs only the second passed.
+    only_first: int
+    only_second: int
+    point: float
+    low: float
+    high: float
+    method: str = "Bonett-Price (2012) adjusted Wald, paired, 95%"
+
+    def reading(self, margin: float) -> str:
+        """``non-inferior``, ``inferior`` or ``not proven`` against ``-margin``.
+
+        The first arm is non-inferior when the *whole* interval sits above
+        ``-margin``, and inferior when the whole interval sits below it. Anything
+        straddling it is not proven either way, which is a reading and not a
+        failure: it usually means more items.
+        """
+        if self.n == 0:
+            return "not proven"
+        if self.low > -margin:
+            return "non-inferior"
+        if self.high < -margin:
+            return "inferior"
+        return "not proven"
+
+    def render(self, places: int = 1) -> str:
+        if self.n == 0:
+            return "?"
+        p, lo, hi = (f"{v * 100:+.{places}f}" for v in (self.point, self.low, self.high))
+        return f"{p} pts [{lo}–{hi}]"
+
+
+def paired_difference(
+    only_first: int, only_second: int, n: int, z: float = Z_95
+) -> PairedDifference:
+    """Bonett-Price adjusted Wald interval for ``p_first - p_second``, paired.
+
+    With ``b`` pairs only the first arm passes and ``c`` pairs only the second
+    does, over ``n`` pairs, add one pseudo-count to each discordant cell and two
+    to the total::
+
+        p12 = (b + 1) / (n + 2)      p21 = (c + 1) / (n + 2)
+        centre = p12 - p21
+        se     = sqrt((p12 + p21 - (p12 - p21)²) / (n + 2))
+        limits = centre ± z · se, clipped to [-1, 1]
+
+    Chosen over the Newcombe interval in :func:`difference` because the two arms
+    here are graded on the same items, and over a Wald interval because that
+    collapses to zero width when nothing is discordant, which is the common case
+    for a good candidate. Its coverage is pinned by a seeded simulation in the
+    tests, not assumed.
+
+    Raises:
+        ValueError: on impossible counts, a bug upstream.
+    """
+    if only_first < 0 or only_second < 0 or n < 0:
+        raise ValueError(f"counts must be non-negative, got b={only_first} c={only_second} n={n}")
+    if only_first + only_second > n:
+        raise ValueError(f"discordant pairs {only_first}+{only_second} exceed n={n}")
+    if n == 0:
+        return PairedDifference(0, 0, 0, 0.0, -1.0, 1.0)
+    p12, p21 = (only_first + 1) / (n + 2), (only_second + 1) / (n + 2)
+    centre = p12 - p21
+    se = math.sqrt((p12 + p21 - centre**2) / (n + 2))
+    return PairedDifference(
+        n,
+        only_first,
+        only_second,
+        (only_first - only_second) / n,
+        max(-1.0, centre - z * se),
+        min(1.0, centre + z * se),
+    )
+
+
 # --------------------------------------------------------------------------- #
 # The weighted aggregate, and the family of tests it sits in
 # --------------------------------------------------------------------------- #
@@ -587,6 +682,101 @@ def look_z(look: int, alpha: float = 0.05) -> float:
     return family_wise_z(math.pi**2 * look * look / 6.0, alpha)
 
 
+#: Usable human labels below which the corrected rate is not computed. A knob:
+#: under it the correction term is noise the interval cannot honestly price.
+MIN_CORRECTED_LABELS = 30
+
+
+@dataclass(frozen=True, slots=True)
+class CorrectedRate:
+    """The judge's pass rate, and that rate corrected with human labels.
+
+    ``point``, ``low`` and ``high`` are ``None`` when fewer than
+    :data:`MIN_CORRECTED_LABELS` usable labels exist: a refusal, never a number.
+    """
+
+    judge_rate: float
+    decisive: int
+    labels: int
+    inconsistent: int = 0
+    point: float | None = None
+    low: float | None = None
+    high: float | None = None
+    method: str = "prediction-powered, normal approx., 95%"
+
+    def render(self) -> str:
+        own = f"{self.judge_rate:.0%}"
+        odd = (
+            f" · {self.inconsistent} inconsistent across the swap, excluded"
+            if self.inconsistent
+            else ""
+        )
+        if self.point is None or self.low is None or self.high is None:
+            return (
+                f"judge-corrected pass rate: not computed — {self.labels} usable human labels, "
+                f"{MIN_CORRECTED_LABELS - self.labels} more needed "
+                f"(judge's own rate {own} on {self.decisive} decisive items){odd}"
+            )
+        return (
+            f"judge-corrected pass rate: {self.point:.0%} [{self.low:.0%}–{self.high:.0%}] "
+            f"({self.method}) · judge's own rate {own} on {self.decisive} decisive items · "
+            f"{self.labels} human labels used{odd}"
+        )
+
+
+def prediction_powered(
+    judged: Sequence[int], labelled: Sequence[tuple[int, int]], inconsistent: int = 0
+) -> CorrectedRate:
+    """Judge pass rate corrected by human labels (Angelopoulos et al. 2023).
+
+    Args:
+        judged: the judge's 0/1 verdict on every decisive item (``yhat``).
+        labelled: ``(yhat, y)`` for the items a human also judged, ``y`` the human's 0/1.
+        inconsistent: items dropped because the human contradicted themself across the swap.
+
+    Point: ``mean_N(yhat) + mean_n(y - yhat)``. The judge's bias is what the second
+    term removes. A random labelled sample is assumed (``onpar label`` orders by key).
+
+    Raises:
+        ValueError: ``judged`` is empty, or a value is not 0/1.
+    """
+    big_n = len(judged)
+    if big_n == 0:
+        raise ValueError("prediction_powered needs at least one decisive judged item")
+    bad = [v for v in [*judged, *(x for pair in labelled for x in pair)] if v not in (0, 1)]
+    if bad:
+        raise ValueError(f"verdicts must be 0 or 1, got {bad[0]!r}")
+    own = sum(judged) / big_n
+    n = len(labelled)
+    if n < MIN_CORRECTED_LABELS:
+        return CorrectedRate(own, big_n, n, inconsistent)
+
+    point = own + sum(y - yh for yh, y in labelled) / n
+    # ponytail: normal approximation with a two-phantom floor. With no observed
+    # disagreement the plug-in variance is 0 and the interval a confident lie, so
+    # two phantom pairs (yhat=0,y=1) and (yhat=1,y=0) enter the variance only,
+    # never the point. A finite-sample exact bound is the upgrade.
+    pairs = [*labelled, (0, 1), (1, 0)]
+    m = len(pairs)
+    yh = [a for a, _ in pairs]
+    d = [b - a for a, b in pairs]
+    mh, md = sum(yh) / m, sum(d) / m
+    var_d = sum((x - md) ** 2 for x in d) / (m - 1)
+    var_h = sum((x - mh) ** 2 for x in yh) / (m - 1)
+    cov = sum((x - md) * (z - mh) for x, z in zip(d, yh, strict=True)) / (m - 1)
+    var = var_d / n + var_h / big_n + 2 * cov / big_n
+    half = Z_95 * math.sqrt(max(var, 0.0))
+    return CorrectedRate(
+        own,
+        big_n,
+        n,
+        inconsistent,
+        point=point,
+        low=max(0.0, point - half),
+        high=min(1.0, point + half),
+    )
+
+
 def demo() -> None:
     # Looking again costs something, from the first look, and more each time.
     assert Z_95 < look_z(1) < look_z(2) < look_z(30), "a later look must be stricter"
@@ -668,6 +858,16 @@ def demo() -> None:
     m = mcnemar(worse=1, better=9)  # exact two-sided = 2*(1+10)/2^10
     assert abs(m.p_value - 0.021484375) < 1e-12, m.p_value
     assert mcnemar(0, 0).p_value == 1.0 and mcnemar(0, 0).z is None
+
+    # Paired gap, by hand: n=40, b=4, c=2 -> p12=5/42, p21=3/42, centre=2/42,
+    # se=sqrt((8/42 - (2/42)^2)/42). Coverage is pinned by a simulation in the tests.
+    pd = paired_difference(4, 2, 40)
+    assert abs(pd.point - 0.05) < 1e-12 and abs(pd.low - (2 / 42 - Z_95 * 0.06715)) < 1e-3
+    assert paired_difference(0, 0, 0).render() == "?"
+    assert paired_difference(0, 0, 200).reading(0.05) == "non-inferior"
+    assert paired_difference(0, 0, 30).reading(0.05) == "not proven", (
+        "30 agreeing pairs prove little"
+    )
     assert "agreed on every item" in mcnemar(0, 0).render()
 
     # The weighted aggregate is simulated, and names which simulation rather than
@@ -692,9 +892,23 @@ def demo() -> None:
     assert abs(family_wise_z(1) - 1.959964) < 1e-6
     assert abs(family_wise_z(5) - 2.575829) < 1e-6
 
+    # Prediction-powered, by hand: N=40 judged (30 pass), n=30 labels with
+    # 20 (1,1), 4 (1,0), 2 (0,1), 4 (0,0). Point 0.75 - 2/30; with the phantoms
+    # var = 0.254032/30 + 0.176411/40 - 2*0.110887/40 = 0.0073336.
+    cr = prediction_powered(
+        [1] * 30 + [0] * 10, [(1, 1)] * 20 + [(1, 0)] * 4 + [(0, 1)] * 2 + [(0, 0)] * 4
+    )
+    assert cr.point is not None and abs(cr.point - 0.683333) < 1e-5, cr
+    assert cr.low is not None and abs(cr.low - 0.5155) < 1e-3, cr
+    assert cr.high is not None and abs(cr.high - 0.8512) < 1e-3, cr
+    # A perfect judge still gets an interval, and under 30 labels no number at all.
+    assert prediction_powered([1] * 50, [(1, 1)] * 30).low < 1.0
+    assert "not computed" in prediction_powered([1] * 50, [(1, 1)] * 29).render()
+
     print(f"8/8 = {perfect.render()}   240/250 = {large.render()}")
     print(f"12/12 clears a 90% bar at n={samples_needed(12, 12, 0.90)}")
     print(f"56/70 vs 48/80 = {d.render()}")
+    print(cr.render())
     print("ok")
 
 

@@ -40,6 +40,18 @@ def _size_arg(s: str) -> str:
     return s
 
 
+def _margin_arg(s: str) -> float:
+    """argparse `type=` for `--margin`: a fraction in (0, 1), or a usage error (exit 2)."""
+    from .prove.noise import check_margin
+
+    try:
+        value = float(s)
+        check_margin(value)
+    except ValueError as e:
+        raise argparse.ArgumentTypeError(str(e)) from e
+    return value
+
+
 def _parse_size(s: str) -> int:
     """'32k' -> 32768, '128000' -> 128000."""
     s = s.strip().lower()
@@ -1791,11 +1803,24 @@ def cmd_prove(args: argparse.Namespace) -> int:
     # Built before anything is collected: a misspelled judge endpoint should cost
     # nothing, not several hundred round trips followed by a usage error.
     judge, judge_model, agreement = _judge_from(args)
+    human_labels = None
+    if judge is not None and getattr(args, "judge_labels", None):
+        from .prove.label import human_labels as _human_labels
+
+        human_labels = _human_labels(pathlib.Path(args.judge_labels))
 
     # Parsed here too, for the same reason: a missing or malformed
     # --fingerprints file should fail before collection spends anything, not
     # after `_collect_replies()` has already paid for every round trip.
     fingerprints = _fingerprints_from(args.prove_fingerprints)
+
+    # The second build's recorded replies, read before collection for the same
+    # reason: a wrong prefix should cost nothing.
+    versus = None
+    if args.versus:
+        from .prove.flips import load_ledger
+
+        versus = load_ledger(args.versus)
 
     # A file where nothing was ever collected is not a proof of anything, and
     # it does not read as one: every candidate answer is empty, every grader
@@ -1810,6 +1835,10 @@ def cmd_prove(args: argparse.Namespace) -> int:
     _refuse_ungraded(items, endpoint=args.candidate_endpoint, source=args.evalset)
 
     asked = len(items)
+    eval_ids = {i.item_id for i in items}
+    # What the file recorded, kept before collection overwrites the baseline side:
+    # the noise floor grades the incumbent's fresh reply against it.
+    recorded = list(items)
     items, collections = _collect_replies(items, args)
     if collections and not items:
         # Take the first failure ACROSS collections, not `collections[0]`'s.
@@ -1822,6 +1851,21 @@ def cmd_prove(args: argparse.Namespace) -> int:
             "no endpoint reported a reason",
         )
         raise ValueError(f"no item in {args.evalset} got a reply — nothing can be scored. {reason}")
+
+    # Before the suite, so a refusal (nothing pairs) costs only the collection,
+    # which `--resume` already holds. The primary run does not read this.
+    flips = None
+    if versus is not None:
+        from .prove.flips import compare
+
+        flips = compare(
+            items,
+            versus,
+            a=args.candidate,
+            b=args.versus_name or pathlib.Path(args.versus).name,
+            eval_ids=eval_ids,
+            names=names,
+        )
 
     # No shares given means every cluster weighs the same. Said out loud, because
     # an unweighted verdict on unevenly-distributed traffic is a different claim.
@@ -1856,6 +1900,7 @@ def cmd_prove(args: argparse.Namespace) -> int:
         incumbent_cost=args.incumbent_cost,
         monthly_cost=args.candidate_cost,
         traffic_window=args.traffic_window,
+        human_labels=human_labels,
     )
 
     # Collection failures are reported apart from eval failures, and never in
@@ -1891,18 +1936,42 @@ def cmd_prove(args: argparse.Namespace) -> int:
             ),
         )
 
+    # Disclosure only (ADR-0022): nothing in `result` was computed from this.
+    floor = None
+    if fresh := next((c for c in collections if c.side == "baseline"), None):
+        from .prove.noise import noise_floor
+
+        floor = noise_floor(
+            recorded,
+            items,
+            failed=[f.item_id for f in fresh.failures],
+            names=names,
+            margin=args.margin,
+            bar=args.bar,
+        )
+
     if args.json:
         print(result.receipt.to_json())
         if replayed is not None and replayed.sessions:
             print(replayed.render(), file=sys.stderr)
+        if flips is not None:
+            print(flips.render(), file=sys.stderr)
+        if floor is not None:
+            print(f"\n{floor.render()}", file=sys.stderr)
         return 0
 
     print()
     # A TTY narrower than the matrix gets it cluster-per-row; a pipe never does.
     print(result.render(term.out.width if term.out.on else None))
     print()
+    if flips is not None:
+        print(flips.render())
+        print()
     if replayed is not None and (block := replayed.render()):
         print(block)
+        print()
+    if floor is not None:
+        print(floor.render())
         print()
     if args.out:
         pathlib.Path(args.out).write_text(result.receipt.to_json())
@@ -2899,6 +2968,8 @@ def build_parser() -> argparse.ArgumentParser:
     ad.add_argument("--json", action="store_true", help="machine-readable output")
     ad.set_defaults(fn=cmd_advise)
 
+    from .prove.noise import DEFAULT_MARGIN
+
     pv = sub.add_parser("prove", help="run the eval suite and print the verdict")
     pv.add_argument("evalset", help="path to an eval-set JSON file")
     pv.add_argument("--candidate", default="candidate", help="the open model under test")
@@ -2910,7 +2981,32 @@ def build_parser() -> argparse.ArgumentParser:
         default=0.90,
         help="equivalence bar; a cluster moves only when the whole interval clears it",
     )
+    pv.add_argument(
+        "--margin",
+        type=_margin_arg,
+        default=DEFAULT_MARGIN,
+        help=(
+            "with --incumbent-endpoint: how far below the incumbent's own "
+            "repeatability the candidate may fall and still read as non-inferior, "
+            "as a fraction (default 0.05, five points). Printed beside the bar; "
+            "it changes no verdict"
+        ),
+    )
     pv.add_argument("--out", help="write the receipt to this path")
+    pv.add_argument(
+        "--versus",
+        metavar="PREFIX",
+        default="",
+        help="a second build's recorded replies (PREFIX.candidate.jsonl from --resume); "
+        "adds a paired report of the items the two builds disagree on. "
+        "Reads the ledger only and never changes the verdict or the receipt",
+    )
+    pv.add_argument(
+        "--versus-name",
+        dest="versus_name",
+        default="",
+        help="label for the --versus build (default: the prefix's file name)",
+    )
     pv.add_argument("--json", action="store_true", help="print the receipt as JSON")
     # Live collection. Without these the eval set must already carry both
     # answers, which is the original behaviour and still the default.

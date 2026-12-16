@@ -33,9 +33,10 @@ from collections.abc import Callable
 from pathlib import Path
 from typing import Any
 
-from .judge import Agreement, Comparison, JudgeFn, Reply
+from .judge import Agreement, Comparison, JudgeFn, JudgeResult, Reply, Verdict
+from .stats import CorrectedRate, prediction_powered
 
-__all__ = ["agreement_from", "label", "load", "recording"]
+__all__ = ["agreement_from", "corrected_from", "human_labels", "label", "load", "recording"]
 
 #: What a labeller may type. Case-insensitive; anything else is asked again.
 ANSWERS = {"a": "a", "b": "b", "t": "tie", "tie": "tie", "s": "skip", "skip": "skip", "q": "quit"}
@@ -114,6 +115,44 @@ def agreement_from(path: Path, model: str) -> Agreement:
     return Agreement(agreed=agreed, total=total, model=model)
 
 
+def human_labels(path: Path) -> dict[str, str]:
+    """``{key: "a" | "b" | "tie"}`` for every row a human gave a verdict."""
+    return {r["key"]: r["human"] for r in load(path) if r.get("human") in ("a", "b", "tie")}
+
+
+def corrected_from(
+    judged: list[tuple[JudgeResult, Comparison, Comparison]], human: dict[str, str]
+) -> CorrectedRate | None:
+    """The judge's pass rate corrected by the human labels, over decisive items.
+
+    ``judged`` is each item's result with the two comparisons it was asked. A human
+    answer is translated the way the judge's was (``as_verdict``); an item whose
+    two labelled passes disagree once translated is excluded and counted, because
+    the human contradicted themself across the swap. ``None`` when the judge
+    decided nothing, so there is no rate to correct.
+    """
+    yhat: list[int] = []
+    pairs: list[tuple[int, int]] = []
+    inconsistent = 0
+    for result, first, second in judged:
+        if result.verdict is Verdict.UNCERTAIN:
+            continue
+        yh = int(result.verdict.acceptable)
+        yhat.append(yh)
+        seen = [
+            Reply(winner=human[_key(c)]).as_verdict(candidate_is=side)
+            for c, side in ((first, "b"), (second, "a"))
+            # Identical answers make both passes one ledger row, so there is one
+            # label, not two that could disagree.
+            if _key(c) in human and not (side == "a" and _key(first) == _key(second))
+        ]
+        if len(set(seen)) > 1:
+            inconsistent += 1
+        elif seen:
+            pairs.append((yh, int(seen[0].acceptable)))
+    return prediction_powered(yhat, pairs, inconsistent) if yhat else None
+
+
 def label(
     path: Path,
     *,
@@ -128,7 +167,11 @@ def label(
     captured text the judge saw, printed between the same markers, because the
     labeller is being asked precisely the question the judge was.
     """
-    todo = [r for r in load(path) if "human" not in r]
+    # Sorted by key, not file order. The eval set is ordered by task shape, so a
+    # human who labels the first 40 of 400 has labelled one kind of task. The key
+    # is a sha256 prefix: deterministic, effectively random, and needs no state.
+    # Agreement and the corrected rate both assume a random sample.
+    todo = sorted((r for r in load(path) if "human" not in r), key=lambda r: r["key"])
     if not todo:
         show("  nothing left to label")
         return 0
@@ -179,9 +222,16 @@ def demo() -> None:
         rec(Comparison("q2", a="meh", b="meh"))  # judge says b; human will say tie
         assert len(load(path)) == 3 and all("human" not in r for r in load(path))
 
-        answers = iter(["x", "a", "b", "t"])  # one bad keypress first
         shown: list[str] = []
-        n = label(path, ask=lambda _: next(answers), show=shown.append)
+        typed = ["x"]  # one bad keypress first, then the right answer for the row shown
+
+        def human(_: str) -> str:
+            if typed:
+                return typed.pop()
+            a = next(s for s in reversed(shown) if s.startswith("<<<ANSWER A>>>"))
+            return "t" if "meh" in a else ("a" if "good" in a else "b")
+
+        n = label(path, ask=human, show=shown.append)
         assert n == 3
         assert not any("judge" in s.lower() and "says" in s.lower() for s in shown), "blind"
 
@@ -197,6 +247,21 @@ def demo() -> None:
         rec(Comparison("q3", a="x", b="y"))
         assert label(path, ask=lambda _: "q", show=shown.append) == 0
         assert sum("human" not in r for r in load(path)) == 1
+
+        # A human `a` on pass 1 is baseline-better; on pass 2, candidate-better.
+        c1, c2 = Comparison("r", a="old", b="new"), Comparison("r", a="new", b="old")
+        cb = Verdict.CANDIDATE_BETTER
+        res = JudgeResult(cb, False, cb, cb, "j")
+        one = corrected_from([(res, c1, c2)] * 30, {_key(c1): "a"})
+        assert one is not None and one.point is not None and one.point < 0.01, (
+            one
+        )  # baseline better
+        two = corrected_from([(res, c1, c2)] * 30, {_key(c2): "a"})
+        assert two is not None and two.point is not None and two.point > 0.99, (
+            two
+        )  # candidate better
+        both = corrected_from([(res, c1, c2)], {_key(c1): "a", _key(c2): "a"})
+        assert both is not None and both.inconsistent == 1 and both.labels == 0
 
     print(ag.render())
     print("ok")

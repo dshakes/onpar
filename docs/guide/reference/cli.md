@@ -315,7 +315,10 @@ run the eval suite and print the verdict
 | `--incumbent INCUMBENT` | the model being replaced |
 | `--issued ISSUED` | ISO date stamped on the receipt |
 | `--bar BAR` | equivalence bar; a cluster moves only when the whole interval clears it |
+| `--margin MARGIN` | with --incumbent-endpoint: how far below the incumbent's own repeatability the candidate may fall and still read as non-inferior, as a fraction (default 0.05, five points). Printed beside the bar; it changes no verdict |
 | `--out OUT` | write the receipt to this path |
+| `--versus PREFIX` | a second build's recorded replies (PREFIX.candidate.jsonl from --resume); adds a paired report of the items the two builds disagree on. Reads the ledger only and never changes the verdict or the receipt |
+| `--versus-name VERSUS_NAME` | label for the --versus build (default: the prefix's file name) |
 | `--json` | print the receipt as JSON |
 | `--candidate-endpoint CANDIDATE_ENDPOINT` | OpenAI-compatible base URL to collect the candidate's replies from, e.g. http://127.0.0.1:8000/v1 (from `onpar run`) |
 | `--candidate-model CANDIDATE_MODEL` | model id to ask that endpoint for; defaults to --candidate |
