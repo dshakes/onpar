@@ -123,10 +123,16 @@ def _bar_arg(s: str) -> float:
         check_bar(value)
     except ValueError as e:
         msg = str(e)
-        if "between 0 and 1" in msg and 1 < value <= 100:
+        if "between 0 and 1" in msg and 10 <= value <= 100:
             msg += f" — the bar is a fraction, did you mean {value / 100:g}?"
         raise argparse.ArgumentTypeError(msg) from e
     return value
+
+
+#: Mirrored from `prove.noise.DEFAULT_MARGIN` / `learn.TRACKS` so building the
+#: parser does not import those packages (~45 ms); tests/test_cli.py pins them equal.
+_DEFAULT_MARGIN = 0.05
+_LEARN_TRACKS = ("basics", "intermediate", "hardware", "serving", "hosting")
 
 
 def _margin_arg(s: str) -> float:
@@ -2522,10 +2528,24 @@ Or describe what you are building: `onpar` with no verb asks only what it needs 
 """
 
 
+class _VersionAction(argparse.Action):
+    """`argparse`'s version action, but the version is looked up only when asked for."""
+
+    def __init__(
+        self, option_strings, dest=argparse.SUPPRESS, default=argparse.SUPPRESS, help=None
+    ):
+        super().__init__(option_strings, dest, default=default, nargs=0, help=help)
+
+    def __call__(self, parser, namespace, values, option_string=None):
+        from . import __version__
+
+        # stdout, as argparse's own version action does: `parser.exit(message=)` is stderr.
+        print(f"onpar {__version__}")
+        parser.exit()
+
+
 def build_parser() -> argparse.ArgumentParser:
     """The whole CLI surface, so docs and tests can read it without parsing anything."""
-    from . import __version__
-
     p = argparse.ArgumentParser(
         prog="onpar",
         description="Run open models properly on your own hardware — and prove they hold.",
@@ -2538,8 +2558,8 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument(
         "--version",
         "-V",
-        action="version",
-        version=f"onpar {__version__}",
+        action=_VersionAction,
+        help="show program's version number and exit",
     )
     # Not required: a bare `onpar` opens a conversation instead of printing
     # an argparse error over a list of twenty-six verbs, which is a bad first
@@ -2865,9 +2885,7 @@ def build_parser() -> argparse.ArgumentParser:
     dr.set_defaults(fn=cmd_doctor)
 
     le = sub.add_parser("learn", help="LLM inference curriculum grounded in this machine's numbers")
-    from .learn import TRACK_BLURBS
-
-    learn_tracks = tuple(TRACK_BLURBS)
+    learn_tracks = _LEARN_TRACKS
     le.add_argument(
         "track",
         nargs="?",
@@ -3089,8 +3107,6 @@ def build_parser() -> argparse.ArgumentParser:
     ad.add_argument("--json", action="store_true", help="machine-readable output")
     ad.set_defaults(fn=cmd_advise)
 
-    from .prove.noise import DEFAULT_MARGIN
-
     pv = sub.add_parser("prove", help="run the eval suite and print the verdict")
     pv.add_argument("evalset", help="path to an eval-set JSON file")
     pv.add_argument("--candidate", default="candidate", help="the open model under test")
@@ -3105,7 +3121,7 @@ def build_parser() -> argparse.ArgumentParser:
     pv.add_argument(
         "--margin",
         type=_margin_arg,
-        default=DEFAULT_MARGIN,
+        default=_DEFAULT_MARGIN,
         help=(
             "with --incumbent-endpoint: how far below the incumbent's own "
             "repeatability the candidate may fall and still read as non-inferior, "
