@@ -25,4 +25,10 @@ def _detect_version() -> str:
     return m.group(1) if m else "unknown"
 
 
-__version__ = _detect_version()
+def __getattr__(name: str) -> str:
+    # PEP 562: importlib.metadata costs ~15 ms, so resolve on first use, not at import.
+    if name == "__version__":
+        global __version__
+        __version__ = _detect_version()
+        return __version__
+    raise AttributeError(f"module {__name__!r} has no attribute {name!r}")
