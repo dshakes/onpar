@@ -702,7 +702,8 @@ def cmd_host(args: argparse.Namespace) -> int:
     chosen = host.find(s, args.provider) if args.provider else s.cheapest
     if chosen is None:
         known = ", ".join(sorted({o.provider.id for o in s.options}))
-        raise UsageError(f"no option at provider {args.provider!r} fits this model. Fits: {known}")
+        # Exit 1, not 2: the call is well-formed and the answer is no.
+        raise ValueError(f"no option at provider {args.provider!r} fits this model. Fits: {known}")
 
     print("  PICK")
     print(chosen.render())
@@ -1910,6 +1911,9 @@ def cmd_prove(args: argparse.Namespace) -> int:
         out_dir = pathlib.Path(args.out).resolve().parent
         if not out_dir.is_dir() or not os.access(out_dir, os.W_OK | os.X_OK):
             raise UsageError(f"--out {args.out}: {out_dir} is not a writable directory")
+        out_path = pathlib.Path(args.out)
+        if out_path.is_dir() or (out_path.exists() and not os.access(out_path, os.W_OK)):
+            raise UsageError(f"--out {args.out}: not a writable file")
     if getattr(args, "replay_sessions", False) and not args.candidate_endpoint:
         raise UsageError("--replay-sessions needs --candidate-endpoint to ask the candidate")
 

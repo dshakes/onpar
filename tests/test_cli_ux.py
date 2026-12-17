@@ -170,6 +170,19 @@ def test_an_unwritable_out_is_refused_before_collection(tmp_path, monkeypatch, c
         capsys,
     )
     assert rc == 2 and "--out" in err and "nodir" in err
+    # An --out that is itself a directory is caught just as early.
+    rc, _, err = _run(
+        ["prove", _evalset(tmp_path), "--candidate-endpoint", "http://127.0.0.1:1/v1"]
+        + ["--out", str(tmp_path)],
+        capsys,
+    )
+    assert rc == 2 and "not a writable file" in err
+
+
+def test_a_provider_with_no_fitting_option_is_an_answer_not_a_usage_error(capsys):
+    """Well-formed call, and the answer is no: exit 1 by the repo's convention."""
+    rc, _, err = _run(["host", "llama-3.1-8b", "--free-only", "--provider", "runpod"], capsys)
+    assert rc == 1 and "runpod" in err
 
 
 @pytest.mark.parametrize("flag", ["--incumbent-cost", "--candidate-cost"])
