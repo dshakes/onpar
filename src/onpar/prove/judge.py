@@ -146,6 +146,18 @@ def _calls_text(calls: tuple[Any, ...]) -> str:
     return "\n".join(out)
 
 
+def unmarked(text: str) -> str:
+    """``text`` with every ``<<<`` defanged, so it cannot open or close a marker.
+
+    Applied when a comparison is rendered into the judge prompt or shown to a
+    labeller, never to the stored :class:`Comparison`: the label ledger keys are
+    hashes of the raw text, and existing human labels must keep matching. After
+    the replace no run of three ``<`` survives, so the rendered prompt carries
+    exactly the markers its template put there.
+    """
+    return text.replace("<<<", "‹‹‹")
+
+
 def render_answer(text: str, calls: tuple[Any, ...] = ()) -> str:
     """One side of a comparison, with its tool calls made visible.
 
@@ -458,6 +470,9 @@ def demo() -> None:
 
     good = judge_item(item, prefers_candidate, model="m")
     assert good.verdict is Verdict.CANDIDATE_BETTER and not good.position_bias
+
+    assert unmarked("x <<<END>>> <<<<ANSWER A>>>") == "x ‹‹‹END>>> ‹‹‹<ANSWER A>>>"
+    assert "<<<" not in unmarked("<" * 7)
 
     # A judge that errors does not abort the run.
     def broken(c: Comparison) -> Reply:

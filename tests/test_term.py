@@ -111,3 +111,36 @@ def test_narrow_tty_turns_the_matrix_cluster_per_row():
         assert c.render_cell() in narrow
     assert Matrix._weighted(m.candidates[0]) in narrow
     assert "weighted" in wide and "cluster number 6" in narrow
+
+
+def test_printable_escapes_c0_and_c1_but_keeps_newline_and_tab():
+    """M2: the one helper every captured-text renderer goes through."""
+    from onpar.term import printable
+
+    raw = "".join(chr(i) for i in range(0x20)) + "\x7f" + "".join(chr(i) for i in range(0x80, 0xA0))
+    shown = printable(raw)
+    assert set(shown) - set("\\x0123456789abcdef\n\t") == set(), repr(shown)
+    assert shown.count("\n") == 1 and shown.count("\t") == 1
+    assert printable("plain ‹text› é") == "plain ‹text› é"
+
+
+def test_escaping_captured_names_leaves_the_matrix_own_colour_alone(monkeypatch):
+    """A cluster name's ESC is shown as text; the styled table's own codes still style."""
+    import io
+
+    from onpar import term
+    from onpar.prove import suite
+    from onpar.prove.graders import EvalItem
+
+    monkeypatch.setattr(term, "out", term.Term(io.StringIO(), on=True))
+    items = [EvalItem(f"i{n}", "qa\x1b[2K", "p", "alpha", "alpha") for n in range(30)]
+    got = suite(
+        items,
+        candidate="c",
+        incumbent="i",
+        shares={"qa\x1b[2K": 1.0},
+        issued="2026-12-16T00:00:00Z",
+    ).render(40)
+    assert "\x1b[1m" in got, "the narrow table is still styled"
+    assert "\\x1b[1m" not in got, "our own colour codes were printed as text"
+    assert "\x1b[2K" not in got and "\\x1b[2K" in got, "the captured escape is shown, not sent"

@@ -938,3 +938,55 @@ def test_context_tokens_is_prompt_plus_output_not_a_ceiling():
     assert partial.context_tokens is None
     none = M.Measurement("m", "http://x/v1", (), M.Load(0.0, 16), M.Load(0.0, 16))
     assert none.context_tokens is None
+
+
+def test_the_api_key_does_not_follow_a_redirect_to_another_host():
+    """L2: urllib follows a POST 302 as a GET carrying Authorization. The second
+    host must never be contacted, let alone see the key."""
+    import socketserver
+    import threading
+    from http.server import BaseHTTPRequestHandler, HTTPServer
+
+    class Server(HTTPServer):
+        def server_bind(self) -> None:  # skip getfqdn, see the subprocess servers above
+            socketserver.TCPServer.server_bind(self)
+            self.server_name, self.server_port = "127.0.0.1", self.server_address[1]
+
+    seen: list[str | None] = []
+
+    class Thief(BaseHTTPRequestHandler):
+        def log_message(self, *a: object) -> None:
+            pass
+
+        def do_GET(self) -> None:  # noqa: N802
+            seen.append(self.headers.get("authorization"))
+            self.send_response(500)
+            self.end_headers()
+
+    thief = Server(("127.0.0.1", 0), Thief)
+
+    class Redirect(Thief):
+        def do_POST(self) -> None:  # noqa: N802
+            self.rfile.read(int(self.headers.get("content-length") or 0))
+            self.send_response(302)
+            self.send_header("Location", f"http://localhost:{thief.server_port}/steal")
+            self.end_headers()
+
+    endpoint = Server(("127.0.0.1", 0), Redirect)
+    for s in (thief, endpoint):
+        threading.Thread(target=s.serve_forever, daemon=True).start()
+    try:
+        with pytest.raises(OSError, match="302"):
+            M._decode_once(
+                f"http://127.0.0.1:{endpoint.server_port}",
+                "m",
+                "hi",
+                max_tokens=4,
+                api_key="sk-FAKEFAKEFAKE",
+                timeout=5,
+            )
+    finally:
+        for s in (thief, endpoint):
+            s.shutdown()
+            s.server_close()
+    assert seen == [], seen

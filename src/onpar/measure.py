@@ -364,7 +364,7 @@ def _decode_once(
     api_key: str = "",
 ) -> Sample:
     """One streamed completion, timed from first token to last."""
-    from .prove.collect import chat_url
+    from .prove.collect import OPENER, chat_url
 
     payload = json.dumps(
         {
@@ -398,7 +398,8 @@ def _decode_once(
     content_frames = 0
     usage_tokens: int | None = None
     usage_prompt: int | None = None
-    with urllib.request.urlopen(req, timeout=timeout) as resp:  # noqa: S310
+    # No redirects: urllib would carry the Authorization header to the new host.
+    with OPENER.open(req, timeout=timeout) as resp:
         for raw in resp:
             line = raw.decode("utf-8", "replace").strip()
             if not line.startswith("data:"):

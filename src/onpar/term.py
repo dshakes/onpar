@@ -101,6 +101,21 @@ def strip(s: str) -> str:
     return ANSI.sub("", s)
 
 
+#: C0 and C1 controls other than newline and tab, plus DEL.
+_CONTROL = re.compile(r"[\x00-\x08\x0b-\x1f\x7f-\x9f]")
+
+
+def printable(s: str) -> str:
+    """Captured or model-produced text, made safe to print to a terminal.
+
+    Every control character but newline and tab becomes a visible escape
+    (``\\x1b``), so text from a request log cannot move the cursor, erase the
+    line a labeller is reading, or write the clipboard (OSC 52). Shows, never
+    drops: the human sees that the text carried an escape.
+    """
+    return _CONTROL.sub(lambda m: f"\\x{ord(m.group()):02x}", s)
+
+
 class Term:
     """Styling for one stream. ``Term(None)`` follows ``sys.stdout`` as it is
     *now*, so a test's ``redirect_stdout`` is honoured; ``on`` may be forced."""
@@ -367,6 +382,9 @@ def styled_stdout(command: str, purpose: str) -> Iterator[None]:
 def demo() -> None:
     """Render every component both ways; plain must equal the input."""
     import io
+
+    assert printable("a\x1b[2Ab\x9b\x07\r\tc\nd") == "a\\x1b[2Ab\\x9b\\x07\\x0d\tc\nd"
+    assert printable("café ‹›") == "café ‹›"
 
     off, on = Term(io.StringIO(), on=False), Term(io.StringIO(), on=True)
     text = "  ✓ hardware   M4 Max · 98% [95–99]"
