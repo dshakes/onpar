@@ -218,3 +218,9 @@ def test_the_prompt_asks_for_a_name_and_nothing_else():
     read as a legitimate one."""
     assert "No explanation" in PROMPT
     assert "noun phrase" in PROMPT
+
+
+@pytest.mark.parametrize("ctl", ["\x1b[2K", "\x00", "\x07", "\x7f", "\x9b2K", "\x85"])
+def test_a_name_carrying_a_control_character_is_refused(ctl: str):
+    """M2: a name is printed to terminals; ESC, BEL, DEL and C1 are not prose."""
+    assert acceptable(f"Refund{ctl} requests") == ""

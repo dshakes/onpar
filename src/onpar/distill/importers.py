@@ -237,41 +237,30 @@ def _anthropic_response_to_parts(
 
 
 def _redact_row(row: dict[str, Any]) -> dict[str, Any]:
-    """Apply core.redact() to every text field in a row."""
+    """Apply core.redact() to every string anywhere in a row, keys included.
+
+    One recursive walk, like ``store.rs::walk``: content-part arrays, history
+    tool calls, tool schemas and the response are all just strings somewhere in
+    the tree, so none can be missed by a field list going stale. JSON-encoded
+    ``arguments`` are strings and so are redacted as text. Object keys are
+    redacted too: a tool-schema property name or a metadata key is free text
+    from the trace, and structural keys never match a redaction pattern.
+
+    Raises:
+        ValueError: a string could not be scanned in full; :func:`load` drops the row.
+    """
     from onpar import core  # lazy — keeps importers importable without the extension
 
-    def r(s: str) -> str:
-        if not s:
-            return s
-        cleaned, _ = core.redact(s)
-        return cleaned
+    def walk(v: Any) -> Any:
+        if isinstance(v, str):
+            return core.redact(v)[0] if v else v
+        if isinstance(v, list):
+            return [walk(x) for x in v]
+        if isinstance(v, dict):
+            return {walk(k): walk(x) for k, x in v.items()}
+        return v
 
-    messages = []
-    for msg in row.get("messages") or []:
-        if not isinstance(msg, dict):
-            messages.append(msg)
-            continue
-        m = dict(msg)
-        if isinstance(m.get("content"), str):
-            m["content"] = r(m["content"])
-        messages.append(m)
-
-    tool_calls = []
-    for tc in row.get("tool_calls") or []:
-        if not isinstance(tc, dict):
-            tool_calls.append(tc)
-            continue
-        t = dict(tc)
-        if isinstance(t.get("arguments"), str):
-            t["arguments"] = r(t["arguments"])
-        tool_calls.append(t)
-
-    return {
-        **row,
-        "messages": messages,
-        "response": r(str(row.get("response") or "")),
-        "tool_calls": tool_calls,
-    }
+    return walk(row)
 
 
 # ── Format detection ───────────────────────────────────────────────────────────
@@ -588,7 +577,12 @@ def load(path: str | Path, *, unredacted: bool = False) -> tuple[list[dict[str, 
             continue
 
         if not unredacted:
-            row = _redact_row(row)
+            try:
+                row = _redact_row(row)
+            except ValueError:
+                # Fails closed (invariant 4): a row that cannot be redacted is dropped.
+                _bump(counts, "redaction failed")
+                continue
 
         rows.append(row)
 

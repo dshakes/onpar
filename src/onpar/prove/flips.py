@@ -17,6 +17,7 @@ from collections import defaultdict
 from dataclasses import dataclass, replace
 from pathlib import Path
 
+from ..term import printable
 from .collect import Collected, _load_resume
 from .graders import EvalItem, grade
 from .stats import McNemar, mcnemar
@@ -126,7 +127,7 @@ class Flips:
                 if ids:
                     more = f" (+{len(ids) - SHOWN_IDS} more)" if len(ids) > SHOWN_IDS else ""
                     lines.append(f"      only {who} passes: {', '.join(ids[:SHOWN_IDS])}{more}")
-        return "\n".join(lines)
+        return printable("\n".join(lines))  # ids come from captured request ids
 
 
 def _p(t: McNemar) -> str:

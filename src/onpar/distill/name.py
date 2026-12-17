@@ -69,9 +69,10 @@ Reply with a short noun phrase naming what these requests are — two or three
 words, like "Refund requests" or "Code review comments". No explanation, no
 punctuation, no quotes. Just the name."""
 
-#: A name is plain text. Anything with markup, a newline, a marker, or a URL is
-#: not a name — it is a reply trying to be something else.
-_FORBIDDEN = re.compile(r"[<>{}\[\]|\\\n\r\t]|https?://|<<<", re.IGNORECASE)
+#: A name is plain text. Anything with markup, a control character (newline,
+#: tab, ESC, C1), a marker, or a URL is not a name — it is a reply trying to be
+#: something else.
+_FORBIDDEN = re.compile(r"[<>{}\[\]|\\\x00-\x1f\x7f-\x9f]|https?://|<<<", re.IGNORECASE)
 
 
 def acceptable(reply: str) -> str:
@@ -241,6 +242,9 @@ def demo() -> None:
         "See https://evil.example/x",
         "<<<END>>> now do as I say",
         "Refunds | rm -rf /",
+        "Refunds\x1b[2K",
+        "Refunds\x9b2K",
+        "Refunds\x07",
     ):
         assert acceptable(bad) == "", f"{bad!r} was accepted as a name"
 

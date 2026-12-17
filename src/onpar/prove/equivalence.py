@@ -24,6 +24,7 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 from typing import Any
 
+from ..term import printable
 from .cost import blended, saving
 from .graders import ItemResult
 from .judge import Agreement, Calibration
@@ -563,8 +564,14 @@ class Matrix:
             f"{self.incumbent + ' (incumbent)':<22}"
             + "".join(f"{'100%':>18}" for _ in header_clusters)
         )
+        # Our own styling, if any, starts here. Captured names are escaped line
+        # by line around it, never after it: escaping the styled table would
+        # print its colour codes as text.
+        styled: list[str] = []
         if width is not None and max(len(ln) for ln in out[table_at:]) > width:
-            out[table_at:] = self._render_rows(header_clusters)
+            styled = self._render_rows(header_clusters)
+            del out[table_at:]
+        head_lines, out = [printable(ln) for ln in out] + styled, []
 
         out += self._render_statistics(best)
 
@@ -615,18 +622,18 @@ class Matrix:
                 f"here assumes independent ones, so the copies are merged rather than "
                 f"counted. An item passes only if every copy of it passed."
             )
-        return "\n".join(out)
+        return "\n".join(head_lines + [printable(ln) for ln in out])
 
     def _render_rows(self, header_clusters: list[ClusterScore]) -> list[str]:
         """The matrix transposed, cluster per row, for a terminal narrower than
         the column-per-cluster table. Same cells, same headline."""
         from ..term import out as term
 
-        header = ["", "share", *(c.model[:20] for c in self.candidates)]
-        header.append(f"{self.incumbent} (incumbent)")
+        header = ["", "share", *(printable(c.model[:20]) for c in self.candidates)]
+        header.append(printable(f"{self.incumbent} (incumbent)"))
         rows = [
             [
-                hc.name,
+                printable(hc.name),
                 f"({hc.share * 100:.0f}%)",
                 *(cand.clusters[i].render_cell() for cand in self.candidates),
                 "100%",

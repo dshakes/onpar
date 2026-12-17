@@ -43,10 +43,21 @@ fn naming(who: &'static str) -> AxumRouter {
     )
 }
 
+/// The admin token every test gateway is started with.
+const TOKEN: &str = "test-admin-token";
+
 async fn gateway(phase: Phase) -> (SocketAddr, Arc<AppState>) {
+    gateway_with(phase, Some(TOKEN)).await
+}
+
+/// A gateway that knows its own port, as the binary does, so the Host check
+/// runs exactly as it does in production.
+async fn gateway_with(phase: Phase, token: Option<&str>) -> (SocketAddr, Arc<AppState>) {
     let inc = spawn(naming("incumbent")).await;
     let cand = spawn(naming("candidate")).await;
-    let state = Arc::new(AppState::new(
+    let l = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let addr = l.local_addr().unwrap();
+    let mut state = AppState::new(
         Router::new(Route {
             phase,
             incumbent: Backend {
@@ -62,8 +73,16 @@ async fn gateway(phase: Phase) -> (SocketAddr, Arc<AppState>) {
             failover: false,
         }),
         reqwest::Client::new(),
-    ));
-    let addr = spawn(app(Arc::clone(&state))).await;
+    )
+    .with_listen_port(addr.port());
+    // Explicit either way, so an ONPAR_ADMIN_TOKEN in the developer's shell
+    // cannot change what these tests exercise.
+    state.admin_token = token.map(str::to_owned);
+    let state = Arc::new(state);
+    let router = app(Arc::clone(&state));
+    tokio::spawn(async move {
+        let _ = axum::serve(l, router).await;
+    });
     (addr, state)
 }
 
@@ -86,6 +105,7 @@ async fn who_answered(addr: SocketAddr) -> String {
 async fn change(addr: SocketAddr, body: serde_json::Value) -> reqwest::Response {
     reqwest::Client::new()
         .post(format!("http://{addr}/control/phase"))
+        .bearer_auth(TOKEN)
         .json(&body)
         .send()
         .await
@@ -283,5 +303,126 @@ async fn traffic_keeps_flowing_while_the_phase_changes_underneath_it() {
     for t in tasks {
         let who = t.await.unwrap();
         assert!(who == "incumbent" || who == "candidate", "{who}");
+    }
+}
+
+// ── H3: who may move traffic (ADR-0023) ─────────────────────────────────────
+
+fn escalate_to_cut() -> serde_json::Value {
+    serde_json::json!({"phase": {"phase": "cut"}, "reason": "x", "confirmed": true})
+}
+
+#[tokio::test]
+async fn a_control_post_without_the_token_is_refused_and_moves_nothing() {
+    // The audit's proof: no token, `confirmed: true`, shadow → cut, 200.
+    let (addr, _st) = gateway(Phase::Shadow).await;
+    let c = reqwest::Client::new();
+    let url = format!("http://{addr}/control/phase");
+    let r = c.post(&url).json(&escalate_to_cut()).send().await.unwrap();
+    assert_eq!(r.status(), 401);
+    let r = c
+        .post(&url)
+        .bearer_auth("wrong")
+        .json(&escalate_to_cut())
+        .send()
+        .await
+        .unwrap();
+    assert_eq!(r.status(), 401);
+    assert_eq!(who_answered(addr).await, "incumbent");
+
+    // And no configured token is not an open endpoint: nothing is accepted.
+    let (open, _st) = gateway_with(Phase::Shadow, None).await;
+    let r = c
+        .post(format!("http://{open}/control/phase"))
+        .json(&escalate_to_cut())
+        .send()
+        .await
+        .unwrap();
+    assert_eq!(r.status(), 401, "an unset token must refuse, not allow");
+    assert_eq!(who_answered(open).await, "incumbent");
+}
+
+#[tokio::test]
+async fn a_foreign_host_is_refused_on_every_route_even_with_the_token() {
+    // DNS rebinding: the page's own hostname arrives in Host. Refused before
+    // any handler runs, so neither control nor metrics are reachable.
+    let (addr, _st) = gateway(Phase::Shadow).await;
+    let c = reqwest::Client::new();
+    let r = c
+        .post(format!("http://{addr}/control/phase"))
+        .header("host", "attacker.example")
+        .header("origin", "http://attacker.example")
+        .bearer_auth(TOKEN)
+        .json(&escalate_to_cut())
+        .send()
+        .await
+        .unwrap();
+    assert_eq!(r.status(), 421);
+    for path in [
+        "/metrics/requests",
+        "/control/history",
+        "/v1/chat/completions",
+    ] {
+        let r = c
+            .get(format!("http://{addr}{path}"))
+            .header("host", format!("attacker.example:{}", addr.port()))
+            .send()
+            .await
+            .unwrap();
+        assert_eq!(r.status(), 421, "{path}");
+    }
+    // Loopback on the wrong port is not this gateway either.
+    let r = c
+        .get(format!("http://{addr}/healthz"))
+        .header("host", "127.0.0.1:1")
+        .send()
+        .await
+        .unwrap();
+    assert_eq!(r.status(), 421);
+    assert_eq!(who_answered(addr).await, "incumbent");
+}
+
+#[tokio::test]
+async fn a_cross_origin_control_post_is_refused_and_same_origin_is_not() {
+    let (addr, _st) = gateway(Phase::Shadow).await;
+    let c = reqwest::Client::new();
+    let post = |origin: String| {
+        c.post(format!("http://{addr}/control/phase"))
+            .header("origin", origin)
+            .bearer_auth(TOKEN)
+            .json(&escalate_to_cut())
+            .send()
+    };
+    for bad in [
+        "http://attacker.example".to_owned(),
+        "null".to_owned(),
+        format!("https://127.0.0.1:{}", addr.port()),
+        format!("http://localhost:{}", addr.port()),
+    ] {
+        assert_eq!(post(bad.clone()).await.unwrap().status(), 403, "{bad}");
+    }
+    assert_eq!(who_answered(addr).await, "incumbent");
+    // The console's own origin, as a browser on it would send it.
+    let r = post(format!("http://{addr}")).await.unwrap();
+    assert_eq!(r.status(), 200);
+    assert_eq!(who_answered(addr).await, "candidate");
+}
+
+#[tokio::test]
+async fn loopback_names_reach_the_gateway() {
+    // The control: a guard that refused everything would pass every test above.
+    let (addr, _st) = gateway(Phase::Off).await;
+    for host in [
+        format!("127.0.0.1:{}", addr.port()),
+        format!("localhost:{}", addr.port()),
+        format!("[::1]:{}", addr.port()),
+    ] {
+        let r = reqwest::Client::new()
+            .get(format!("http://{addr}/healthz"))
+            .header("host", &host)
+            .send()
+            .await
+            .unwrap();
+        assert_eq!(r.status(), 200, "{host}");
     }
 }

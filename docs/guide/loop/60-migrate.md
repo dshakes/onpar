@@ -35,8 +35,11 @@ when they are wrong.
   signals without asking `migrate`. Its control surface accepts any change that
   lowers or keeps the candidate's share, so it works at 3am with nobody watching.
 - **Advancing needs a human.** The control surface refuses any increase in the
-  candidate's share unless the request says a human confirmed it. When
-  `ONPAR_ADMIN_TOKEN` is set, that token is required too.
+  candidate's share unless the request says a human confirmed it, and every
+  change needs the admin token: `ONPAR_ADMIN_TOKEN` if you set one, otherwise
+  the owner-only file the gateway names at startup (`<capture log>.admin-token`).
+  Requests for any host but the gateway's own loopback address are refused
+  ([ADR-0023](../../adr/0023-credentials-stay-in-their-trust-domain.md)).
 - **A judge alone never advances.** A shape whose whole case rests on LLM judge
   scores cannot support an advance.
 - **Underpowered never advances.** A shape with fewer than 8 graded items is not

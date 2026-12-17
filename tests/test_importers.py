@@ -427,6 +427,96 @@ def test_load_skips_non_generation_langfuse_records(monkeypatch, tmp_path: Path)
     assert counts.get("unrecognised format") == 1
 
 
+def test_load_redacts_every_string_in_the_row(monkeypatch, tmp_path: Path):
+    """Invariant 4: content-part arrays, history tool calls, tool schemas and keys.
+
+    The stub redactor wipes whatever it is given, so any secret that survives
+    was never passed to it.
+    """
+    from onpar import core
+
+    secret = "ada@example.com"
+    monkeypatch.setattr(core, "available", lambda: True)
+    monkeypatch.setattr(core, "redact", lambda s: (s.replace(secret, "<R>"), {}))
+    pair = {
+        "request": {
+            "model": "gpt-4o",
+            "messages": [
+                {"role": "user", "content": [{"type": "text", "text": f"email {secret}"}]},
+                {
+                    "role": "assistant",
+                    "content": None,
+                    "tool_calls": [
+                        {
+                            "id": "c1",
+                            "type": "function",
+                            "function": {"name": "lookup", "arguments": json.dumps({"to": secret})},
+                        }
+                    ],
+                },
+                {"role": "tool", "tool_call_id": "c1", "content": "ok"},
+            ],
+            "tools": [
+                {
+                    "type": "function",
+                    "function": {
+                        "name": "lookup",
+                        "description": f"default {secret}",
+                        "parameters": {"properties": {secret: {"type": "string"}}},
+                    },
+                }
+            ],
+        },
+        "response": {"choices": [{"message": {"content": f"sent to {secret}"}}]},
+    }
+    langfuse = {
+        "type": "GENERATION",
+        "id": "g1",
+        "model": "claude",
+        "input": {
+            "messages": [
+                {
+                    "role": "assistant",
+                    "content": [
+                        {"type": "tool_use", "id": "t1", "name": "send", "input": {"to": secret}}
+                    ],
+                }
+            ]
+        },
+        "output": "ok",
+    }
+    p = tmp_path / "x.jsonl"
+    p.write_text(json.dumps(pair) + "\n" + json.dumps(langfuse) + "\n")
+
+    rows, counts = load(p)
+    assert len(rows) == 2 and not counts
+    for row in rows:
+        assert secret not in json.dumps(row), row
+    # structure survives: the walk rewrites strings, not shapes
+    assert rows[0]["messages"][0]["content"] == [{"type": "text", "text": "email <R>"}]
+    assert rows[0]["messages"][1]["tool_calls"][0]["function"]["name"] == "lookup"
+
+
+def test_load_drops_a_row_whose_redaction_fails(monkeypatch, tmp_path: Path):
+    """Fails closed: a string too large to scan drops its row, not the import."""
+    from onpar import core
+
+    def redact(s: str) -> tuple[str, dict[str, int]]:
+        if "huge" in s:
+            raise ValueError("too large to scan")
+        return s, {}
+
+    monkeypatch.setattr(core, "available", lambda: True)
+    monkeypatch.setattr(core, "redact", redact)
+    bad = {**_LANGFUSE_GENERATION, "output": "huge"}
+    p = tmp_path / "x.jsonl"
+    p.write_text(json.dumps(bad) + "\n" + json.dumps(_LANGFUSE_GENERATION) + "\n")
+
+    rows, counts = load(p)
+    assert len(rows) == 1 and "huge" not in json.dumps(rows)
+    assert counts == {"redaction failed": 1}
+
+
 # ── CLI integration test ──────────────────────────────────────────────────────
 
 

@@ -54,6 +54,7 @@ from onpar.prove.equivalence import (
 from onpar.prove.graders import EvalItem
 from onpar.prove.judge import Agreement, Calibration
 from onpar.prove.stats import samples_needed, wilson
+from onpar.term import printable
 
 __all__ = [
     "FORMAT",
@@ -724,7 +725,8 @@ class Receipt:
         if self.redacted:
             kinds = ", ".join(f"{k}×{v}" for k, v in sorted(self.redacted.items()))
             out.append(f"Redacted before storage: {kinds}")
-        return "\n".join(out)
+        # A receipt is a file someone handed you; its names reach a terminal.
+        return printable("\n".join(out))
 
 
 def issue(

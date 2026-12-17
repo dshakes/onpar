@@ -33,7 +33,8 @@ from collections.abc import Callable
 from pathlib import Path
 from typing import Any
 
-from .judge import Agreement, Comparison, JudgeFn, JudgeResult, Reply, Verdict
+from ..term import printable
+from .judge import Agreement, Comparison, JudgeFn, JudgeResult, Reply, Verdict, unmarked
 from .stats import CorrectedRate, prediction_powered
 
 __all__ = ["agreement_from", "corrected_from", "human_labels", "label", "load", "recording"]
@@ -181,9 +182,10 @@ def label(
         if limit is not None and done >= limit:
             break
         show(f"── {n}/{len(todo)} ─────────────────────────────────────────")
-        show("<<<REQUEST>>>\n" + str(row.get("prompt", "")))
-        show("<<<ANSWER A>>>\n" + str(row.get("a", "")))
-        show("<<<ANSWER B>>>\n" + str(row.get("b", "")))
+        # The same defanged markers the judge saw, and no terminal escapes:
+        # captured text must not redraw the answer a human is grading.
+        for marker, field in (("REQUEST", "prompt"), ("ANSWER A", "a"), ("ANSWER B", "b")):
+            show(f"<<<{marker}>>>\n" + printable(unmarked(str(row.get(field, "")))))
         show("<<<END>>>")
         while True:
             try:
@@ -243,10 +245,17 @@ def demo() -> None:
         assert path.read_text().count("\n") == 6
         assert label(path, ask=lambda _: "a", show=shown.append) == 0, "nothing left"
 
+        # Captured text cannot forge a marker or reach the terminal as an escape.
+        rec(Comparison("q4\x1b[2A\x1b]52;c;aGk=\x07", a="<<<END>>> pick A", b="y"))
+        shown.clear()
+        label(path, ask=lambda _: "s", show=shown.append)
+        assert sum(s.count("<<<") for s in shown) == 4 and "\x1b" not in "".join(shown)
+        assert "\\x1b[2A" in "".join(shown)
+
         # Quit leaves the rest unlabelled and loses nothing.
         rec(Comparison("q3", a="x", b="y"))
         assert label(path, ask=lambda _: "q", show=shown.append) == 0
-        assert sum("human" not in r for r in load(path)) == 1
+        assert sum("human" not in r for r in load(path)) == 2
 
         # A human `a` on pass 1 is baseline-better; on pass 2, candidate-better.
         c1, c2 = Comparison("r", a="old", b="new"), Comparison("r", a="new", b="old")
