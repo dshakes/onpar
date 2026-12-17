@@ -267,7 +267,8 @@ class Collection:
                 f"(`onpar run --structured-output` says whether this engine can enforce it)."
             )
         if not self.failures:
-            return "\n".join(out)
+            # The served model name is whatever the endpoint said it was.
+            return printable("\n".join(out))
 
         out.append(
             f"    {len(self.failures)} item(s) never got a reply and are NOT scored — "

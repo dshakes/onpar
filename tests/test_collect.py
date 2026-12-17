@@ -1042,6 +1042,9 @@ def test_collection_render_escapes_terminal_controls_from_the_endpoint():
     got = Collection("http://x/v1", "m", "candidate", (bad,), (), 0.1).render()
     assert not any(ch in got for ch in "\x1b\x07\x9b"), repr(got)
     assert "\\x1b[2A" in got and "req\\x1b]52;" in got
+    # With no failures the summary still names what the endpoint said it served.
+    ok = Collection("http://x\x1b[2K/v1", "m", "candidate", (), (), 0.1).render()
+    assert "\x1b" not in ok and "\\x1b[2K" in ok, repr(ok)
 
 
 def test_a_redirecting_endpoint_is_a_failure_and_caller_headers_do_not_follow():
