@@ -257,3 +257,9 @@ def test_matrix_width_follows_the_tty_not_the_colour(tmp_path, monkeypatch):
     column_header = "free te…ntext #0"  # only the column-per-cluster form has it
     assert any(column_header in ln for ln in wide)
     assert not any(column_header in ln for ln in narrow), "the narrow terminal got the wide table"
+
+
+@pytest.mark.parametrize("size", ["infk", "nank", "1e999", "abc"])
+def test_a_context_size_that_is_not_a_number_is_a_usage_error_not_a_traceback(size, capsys):
+    rc, _, err = _run(["fit", "--context", size], capsys)
+    assert rc == 2 and "--context" in err and "Traceback" not in err

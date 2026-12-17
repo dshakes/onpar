@@ -70,8 +70,8 @@ def _size_arg(s: str) -> str:
     """
     try:
         n = _parse_size(s)
-    except ValueError as e:
-        raise argparse.ArgumentTypeError(str(e)) from e
+    except (ValueError, OverflowError) as e:  # `infk` overflows, `nank` is a ValueError
+        raise argparse.ArgumentTypeError(f"not a context size: {s!r} ({e})") from e
     if n < 1:
         raise argparse.ArgumentTypeError(f"context must be >= 1, got {s}")
     return s
