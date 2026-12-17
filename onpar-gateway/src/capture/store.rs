@@ -11,7 +11,8 @@
 //! local-first tool with no key server, so there is nowhere else to put it. The
 //! honest summary: this raises the cost of a cold disk from *trivial* to
 //! *needs the key file*, and does nothing against a warm host. Anyone who needs
-//! more should point `ONPAR_CAPTURE_KEY` at a key their own KMS issues.
+//! more can write a 32-byte key their own KMS issues to the `--key` path before
+//! first start; it is used as-is and never replaced.
 //!
 //! Claiming more than that would be worse than claiming nothing, because it
 //! would let someone put this on a shared box and believe they were covered.
@@ -136,6 +137,21 @@ pub enum StoreError {
         op: &'static str,
     },
 
+    /// A key file exists but is not a key this store can use.
+    ///
+    /// Refused rather than replaced: overwriting it would destroy key material
+    /// the operator chose and orphan every record already encrypted under it.
+    #[error(
+        "the key file {path} is {len} bytes; expected exactly 32 raw bytes \
+         (not base64 or hex). Fix or move it — it is never overwritten."
+    )]
+    BadKey {
+        /// The offending key file.
+        path: PathBuf,
+        /// Its actual length.
+        len: usize,
+    },
+
     /// Filesystem failure, with the path that caused it.
     #[error("{op} failed for {path}")]
     Io {
@@ -200,30 +216,42 @@ impl CaptureStore {
         })
     }
 
-    /// Load a key from `path`, generating one if absent.
+    /// Load a key from `path`, generating one only if the file does not exist.
     ///
-    /// The file is created with owner-only permissions. That is the entire
-    /// access control — see the module's threat model.
+    /// The file is created with owner-only permissions, atomically: it never
+    /// exists with looser ones, even briefly. That is the entire access control
+    /// — see the module's threat model.
+    ///
+    /// An existing file of any length other than 32 is refused, never replaced:
+    /// a KMS-issued key in base64, or a truncated file, is key material someone
+    /// chose and records may already be encrypted under it.
     ///
     /// # Errors
-    /// [`StoreError::Io`] on any filesystem failure.
+    /// [`StoreError::BadKey`] for a file that is not 32 raw bytes;
+    /// [`StoreError::Io`] on any other filesystem failure, including a read
+    /// error on a file that exists.
     pub fn load_or_create_key(path: &Path) -> Result<[u8; 32]> {
-        if let Ok(existing) = std::fs::read(path)
-            && existing.len() == 32
-        {
-            let mut k = [0u8; 32];
-            k.copy_from_slice(&existing);
-            return Ok(k);
+        let _span = tracing::info_span!("capture_key", path = %path.display()).entered();
+        match std::fs::read(path) {
+            Ok(existing) => {
+                return <[u8; 32]>::try_from(existing.as_slice()).map_err(|_| StoreError::BadKey {
+                    path: path.to_path_buf(),
+                    len: existing.len(),
+                });
+            }
+            Err(e) if e.kind() == std::io::ErrorKind::NotFound => {}
+            Err(e) => return Err(StoreError::io("read key", path, e)),
         }
 
         let mut key = [0u8; 32];
         OsRng.fill_bytes(&mut key);
-        if let Some(parent) = path.parent() {
+        if let Some(parent) = path.parent()
+            && !parent.as_os_str().is_empty()
+        {
             std::fs::create_dir_all(parent)
                 .map_err(|e| StoreError::io("create key dir", parent, e))?;
         }
-        std::fs::write(path, key).map_err(|e| StoreError::io("write key", path, e))?;
-        restrict(path)?;
+        create_private(path, &key).map_err(|e| StoreError::io("write key", path, e))?;
         tracing::info!(path = %path.display(), "generated a capture key");
         Ok(key)
     }
@@ -282,6 +310,14 @@ impl CaptureStore {
     /// [`StoreError::Crypto`] or [`StoreError::Io`] on failure to persist.
     pub fn append(&self, mut c: Capture) -> Result<Report> {
         let (messages, mut report) = redact_json(&c.messages)?;
+        // Client-supplied identifiers are text like any other: an `x-request-id`
+        // of `ticket-<email>` or a model alias carrying a customer name reaches
+        // disk unless it goes through the same pass.
+        for field in [&mut c.request_id, &mut c.model] {
+            let (clean, r) = redact::redact(field)?;
+            merge(&mut report, r);
+            *field = clean;
+        }
         let (response, response_report) = redact::redact(&c.response)?;
         // Tool schemas are developer-authored, but they carry descriptions and
         // enum values that get pasted from real data often enough. Redacting
@@ -296,10 +332,11 @@ impl CaptureStore {
         // RedactionRefused so no partial record is ever written).
         for call in &mut c.tool_calls {
             let (args, args_report) = redact::redact(&call.arguments)?;
-            for (k, v) in args_report.counts {
-                *report.counts.entry(k).or_insert(0) += v;
-            }
+            merge(&mut report, args_report);
             call.arguments = args;
+            let (name, name_report) = redact::redact(&call.name)?;
+            merge(&mut report, name_report);
+            call.name = name;
         }
         c.messages = messages;
         c.response = response;
@@ -545,12 +582,46 @@ fn walk(v: &serde_json::Value, report: &mut Report) -> Result<serde_json::Value>
         Value::Object(o) => {
             let mut m = serde_json::Map::new();
             for (k, val) in o {
-                m.insert(k.clone(), walk(val, report)?);
+                // Keys too: a metadata map keyed by email, or a tool schema
+                // whose property names were pasted from real data. Two keys that
+                // redact to the same placeholder collapse into one entry — a
+                // lost value, never a leaked one.
+                let (key, r) = redact::redact(k)?;
+                merge(report, r);
+                m.insert(key, walk(val, report)?);
             }
             Value::Object(m)
         }
         other => other.clone(),
     })
+}
+
+fn merge(into: &mut Report, from: Report) {
+    for (k, n) in from.counts {
+        *into.counts.entry(k).or_insert(0) += n;
+    }
+}
+
+/// Create `path` with owner-only permissions and write `contents`.
+///
+/// `create_new` with the mode set at `open`, so the file never exists with
+/// looser permissions — `write` then `chmod` leaves a window where it is
+/// world-readable under a default umask. Fails if the file already exists, and
+/// does not follow a symlink planted at `path`.
+///
+/// # Errors
+/// Any filesystem error, including `AlreadyExists`.
+pub fn create_private(path: &Path, contents: &[u8]) -> std::io::Result<()> {
+    let mut opts = std::fs::OpenOptions::new();
+    opts.write(true).create_new(true);
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::OpenOptionsExt;
+        opts.mode(0o600);
+    }
+    let mut f = opts.open(path)?;
+    f.write_all(contents)?;
+    f.sync_all()
 }
 
 /// Owner-only permissions. Best effort on platforms without POSIX modes.
@@ -576,6 +647,7 @@ fn restrict(path: &Path) -> Result<()> {
 )]
 mod tests {
     use super::*;
+    use crate::capture::redact::Kind;
     use serde_json::json;
 
     fn key() -> [u8; 32] {
@@ -784,6 +856,72 @@ mod tests {
         let b = CaptureStore::load_or_create_key(&kp).unwrap();
         assert_eq!(a, b, "a regenerated key would orphan the existing log");
         assert_ne!(a, [0u8; 32]);
+    }
+
+    #[test]
+    fn a_key_file_that_is_not_32_raw_bytes_is_refused_and_left_alone() {
+        // A KMS key in base64 is 44-45 bytes; a truncated file is anything. Both
+        // used to be silently replaced, destroying the operator's key material
+        // and orphaning every record encrypted under it.
+        let d = tempfile::tempdir().unwrap();
+        for bad in [
+            &b"c2VjcmV0LWtleS1tYXRlcmlhbC1mcm9tLWEta21zLTEyMw==\n"[..],
+            b"",
+            &[1u8; 31],
+            &[1u8; 33],
+        ] {
+            let kp = d.path().join("kms.key");
+            std::fs::write(&kp, bad).unwrap();
+            let e = CaptureStore::load_or_create_key(&kp).expect_err("must refuse");
+            let msg = e.to_string();
+            assert!(
+                matches!(e, StoreError::BadKey { len, .. } if len == bad.len()),
+                "{msg}"
+            );
+            assert!(
+                msg.contains("kms.key") && msg.contains("32 raw bytes"),
+                "{msg}"
+            );
+            assert_eq!(
+                std::fs::read(&kp).unwrap(),
+                bad,
+                "the key file was modified"
+            );
+        }
+    }
+
+    #[test]
+    fn an_unreadable_key_path_is_an_error_not_a_reason_to_generate() {
+        // Only NotFound means "no key yet". A directory, a permission error, an
+        // I/O fault — each is a key that may exist and must not be replaced.
+        let d = tempfile::tempdir().unwrap();
+        let e = CaptureStore::load_or_create_key(d.path()).expect_err("must refuse");
+        assert!(matches!(e, StoreError::Io { op: "read key", .. }), "{e}");
+    }
+
+    #[test]
+    fn identifiers_object_keys_and_tool_names_are_redacted() {
+        // L1: everything that reaches disk goes through the redactor, not only
+        // the string *values* of messages and tools.
+        let d = tempfile::tempdir().unwrap();
+        let s = CaptureStore::open(d.path().join("log"), &key()).unwrap();
+        let e = "ada@example.com";
+        let mut c = capture("hi", "ok");
+        c.request_id = format!("ticket:{e}");
+        c.model = format!("gpt-5 {e}");
+        c.messages = json!([{"role": "user", "content": "hi", "metadata": {e: "x"}}]);
+        c.tools = json!([{"function": {"name": "f", "parameters": {"properties": {e: {}}}}}]);
+        c.tool_calls = vec![ToolCall {
+            name: format!("notify:{e}"),
+            arguments: "{}".into(),
+        }];
+        let report = s.append(c).unwrap();
+        let back = &s.read_all().unwrap()[0];
+        let all = serde_json::to_string(back).unwrap();
+        assert!(!all.contains(e), "an email survived: {all}");
+        assert_eq!(back.request_id, "ticket:<EMAIL>");
+        assert_eq!(back.tool_calls[0].name, "notify:<EMAIL>");
+        assert_eq!(report.counts[&Kind::Email], 5);
     }
 
     #[cfg(unix)]

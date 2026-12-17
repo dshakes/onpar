@@ -443,6 +443,117 @@ def test_the_whole_chain_runs_on_one_machine(tmp_path):
                 p.kill()
 
 
+@pytest.mark.skipif(not _extension_available(), reason="needs the compiled extension")
+@pytest.mark.skipif(_gateway_binary() is None, reason="needs a built gateway binary")
+def test_migrate_runs_against_a_locally_started_gateway(tmp_path):
+    """ADR-0023 hardened the gateway: a Host check on every route and a token on
+    every control POST. `onpar migrate` never calls `/control` — it stops at the
+    gate — but it does read what the gateway captured and, here, collects the
+    candidate's replies *through* the same gateway. Both must still work, and
+    the control surface must answer a token read from the file it wrote."""
+    import os
+    import socket
+    import stat
+    import urllib.error
+    import urllib.request
+
+    from onpar import cli
+
+    with socket.socket() as a, socket.socket() as b:
+        a.bind(("127.0.0.1", 0))
+        b.bind(("127.0.0.1", 0))
+        up_port, gw_port = int(a.getsockname()[1]), int(b.getsockname()[1])
+    up_src = tmp_path / "upstream.py"
+    up_src.write_text(UPSTREAM.replace("PORT", str(up_port)))
+    upstream = subprocess.Popen(
+        [sys.executable, str(up_src)], stdout=subprocess.PIPE, stderr=subprocess.PIPE
+    )
+    log, key = tmp_path / "captures.log", tmp_path / "capture.key"
+    env = {k: v for k, v in os.environ.items() if k != "ONPAR_ADMIN_TOKEN"}
+    gateway = subprocess.Popen(
+        observe.gateway_argv(
+            _gateway_binary(), f"http://127.0.0.1:{up_port}", port=gw_port, capture=log, key=key
+        ),
+        stdout=subprocess.DEVNULL,
+        stderr=subprocess.PIPE,
+        env=env,
+    )
+    base = f"http://127.0.0.1:{gw_port}"
+
+    def post(path: str, body: dict, token: str | None = None) -> int:
+        headers = {"content-type": "application/json"}
+        if token is not None:
+            headers["authorization"] = f"Bearer {token}"
+        req = urllib.request.Request(base + path, data=json.dumps(body).encode(), headers=headers)
+        try:
+            with urllib.request.urlopen(req, timeout=10) as r:
+                return r.status
+        except urllib.error.HTTPError as e:
+            return e.code
+
+    try:
+        deadline = time.time() + 30
+        for port, proc in ((up_port, upstream), (gw_port, gateway)):
+            while True:
+                try:
+                    with socket.create_connection(("127.0.0.1", port), timeout=0.2):
+                        break
+                except OSError:
+                    if proc.poll() is not None or time.time() > deadline:
+                        pytest.fail(f"{port} never listened: {proc.stderr.read()[-800:]!r}")
+                    time.sleep(0.1)
+
+        for i in range(8):
+            msg = {"role": "user", "content": f"summarise document {i}"}
+            assert post("/v1/chat/completions", {"model": "gpt-5", "messages": [msg]}) == 200
+
+        # The token the gateway generated, read the way a script would: from the
+        # owner-only file beside the capture log.
+        token_file = log.with_suffix(".admin-token")
+        assert stat.S_IMODE(token_file.stat().st_mode) == 0o600
+        token = token_file.read_text().strip()
+        rollback = {"phase": {"phase": "off"}, "reason": "test"}
+        assert post("/control/phase", rollback) == 401, "a control POST needs the token"
+        assert post("/control/phase", rollback, token) == 200
+
+        from onpar import core
+
+        for _ in range(100):
+            if log.exists() and len(core.read_captures(str(log), key.read_bytes())) >= 8:
+                break
+            time.sleep(0.1)
+
+        state = tmp_path / "migration.json"
+        code = cli.main(
+            [
+                "migrate",
+                "--candidate",
+                "cand",
+                "--candidate-endpoint",
+                f"{base}/v1",
+                "--capture",
+                str(log),
+                "--key",
+                str(key),
+                "--state",
+                str(state),
+                "--budget",
+                "8",
+                "--min-per-cluster",
+                "1",
+            ]
+        )
+        assert code == 0
+        assert json.loads(state.read_text())["runs"], "the pass was not recorded"
+    finally:
+        for p in (gateway, upstream):
+            p.terminate()
+            try:
+                p.wait(timeout=5)
+            except subprocess.TimeoutExpired:
+                p.kill()
+
+
 def test_the_cli_exposes_both_halves_and_neither_can_promote():
     """The read-only boundary the MCP surface already enforces, applied to the
     two commands that touch the datapath."""

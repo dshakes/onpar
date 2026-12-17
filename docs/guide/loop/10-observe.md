@@ -14,8 +14,7 @@ Redaction runs inside the gateway before anything touches disk, so unredacted
 prompt text never reaches the log. If redaction fails, the record is dropped
 rather than stored. What does reach disk is encrypted with XChaCha20-Poly1305.
 The key sits beside the log, so this protects a stolen laptop or a copied
-backup, not a host someone is already on. Point `ONPAR_CAPTURE_KEY` at a key
-your own KMS issues if you need more.
+backup, not a host someone is already on.
 
 The gateway speaks the three API shapes teams actually use: OpenAI chat
 completions, OpenAI Responses and Anthropic Messages. All three land as one
