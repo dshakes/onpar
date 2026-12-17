@@ -892,6 +892,8 @@ def _run(
         answered = False
         refused = 0  # consecutive connection failures; only counted until `answered`
         for future in as_completed(futures):
+            if future.cancelled():
+                continue  # never started: the abort below got to it first
             i = futures[future]
             reply = future.result()
             ordered[i] = reply
@@ -911,7 +913,7 @@ def _run(
                 ledger.flush()
             _emit(on_progress, done=done, total=total, failed=failed, started=started)
             answered = answered or reply.ok
-            if answered:
+            if answered or stopped:
                 continue
             refused = refused + 1 if reply.reason.startswith(UNREACHABLE) else 0
             if refused >= ABORT_AFTER_UNREACHABLE:
@@ -921,10 +923,11 @@ def _run(
                     f"{reply.reason} — stopped after {refused} consecutive connection "
                     "failures; is the endpoint up? The remaining items were not asked"
                 )
-                break
-    # Out of the pool (its in-flight requests have finished): every item the
-    # abort skipped gets a failure carrying the reason, so the result stays
-    # one reply per item and the report names why.
+                # No `break`: requests already in flight are paid for, so the
+                # loop keeps draining them and a reply that does arrive is kept
+                # and written to the ledger like any other.
+    # Every item the abort cancelled before it started gets a failure carrying
+    # the reason, so the result stays one reply per item and the report names why.
     for i, item in todo:
         if ordered[i] is None:
             ordered[i] = Collected(item.item_id, reason=stopped)

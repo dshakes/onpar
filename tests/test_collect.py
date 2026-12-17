@@ -1039,6 +1039,37 @@ def test_an_endpoint_that_refuses_every_connection_stops_after_a_handful(monkeyp
     assert "not asked" in got.replies[-1].reason
 
 
+def test_replies_in_flight_when_collection_gives_up_are_kept(monkeypatch):
+    """Five refusals trip the abort while slower requests are still out. Those
+    were paid for: an answer that lands is kept, never relabelled "not asked"."""
+    import threading
+    import time
+
+    import onpar.prove.collect as C
+
+    lock = threading.Lock()
+    calls: list[int] = []
+    answers: list[int] = []
+
+    def once(url, payload, headers, timeout):
+        with lock:
+            calls.append(1)
+            n = len(calls)
+        if n <= C.ABORT_AFTER_UNREACHABLE:
+            raise C._Failed(f"{C.UNREACHABLE} {url} — refused")
+        time.sleep(0.3)  # still out when the fifth refusal is counted
+        with lock:
+            answers.append(n)
+        return ok("hi")[1]
+
+    monkeypatch.setattr(C, "_once", once)
+    got = gather(items(60), "http://x/v1", workers=8)
+
+    assert answers, "some request was in flight when the abort fired"
+    assert len(got.items) == len(answers), "every answer that arrived was kept"
+    assert len(got.replies) == 60 and len(calls) < 60, "the rest were never asked"
+
+
 def test_an_endpoint_that_fails_intermittently_is_collected_in_full(monkeypatch):
     # Three refusals then answers: under the limit, so nothing is skipped.
     import onpar.prove.collect as C
