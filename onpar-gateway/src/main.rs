@@ -20,9 +20,22 @@
 use std::net::SocketAddr;
 use std::path::PathBuf;
 use std::sync::Arc;
+use std::time::Duration;
 
 use onpar_gateway::capture::store::CaptureStore;
+use onpar_gateway::proxy::MAX_MIRRORS_IN_FLIGHT;
 use onpar_gateway::{AppState, Backend, Phase, Route, Router, app};
+
+/// The candidate's own credential. Read once at startup; never logged.
+const CANDIDATE_KEY_ENV: &str = "ONPAR_CANDIDATE_API_KEY";
+
+/// How long to wait for a TCP/TLS connection to any backend.
+///
+/// Calibration knob. A connect, not a response: it cannot cut off a long
+/// stream, so it is safe on the incumbent path too. Ten seconds covers a cold
+/// TLS handshake across an ocean several times over; a backend that has not
+/// accepted by then is down, and a hung connect was holding a socket forever.
+const CONNECT_TIMEOUT: Duration = Duration::from_secs(10);
 
 /// What the flags parsed into. Deliberately small — the library owns the model.
 #[cfg_attr(test, derive(Debug))]
@@ -35,6 +48,7 @@ struct Args {
     capture: Option<PathBuf>,
     key: Option<PathBuf>,
     percent: u8,
+    mirror_timeout_secs: u64,
 }
 
 const USAGE: &str = "\
@@ -53,9 +67,19 @@ OPTIONS:
     --candidate-model <NAME>
     --percent <0-100>       Serve this share from the candidate (default 0 = shadow)
     --capture <PATH>        Capture log (default ./onpar-captures.log)
-    --key <PATH>            Encryption key (default alongside the capture log)
+    --key <PATH>            Encryption key, exactly 32 raw bytes (default alongside
+                            the capture log; generated only if the file is absent)
+    --mirror-timeout-secs <N>
+                            Give up on one mirrored request after N seconds (default 60)
     --no-capture            Run as a plain proxy, recording nothing
     -h, --help
+
+ENVIRONMENT:
+    ONPAR_CANDIDATE_API_KEY Sent to the candidate as a bearer token. The client's own
+                            credentials go to the upstream only, never the candidate.
+    ONPAR_ADMIN_TOKEN       Required on POST /control/*. If unset, a fresh token is
+                            written to an owner-only file beside the capture log
+                            (<log>.admin-token, or ./onpar-gateway.admin-token).
 
 Capture is on by default. Redaction runs inside the write path, so unredacted
 prompt text never reaches disk; a redaction failure drops the capture rather
@@ -76,6 +100,7 @@ fn parse_from(args: impl Iterator<Item = String>) -> Result<Args, String> {
         capture: Some(PathBuf::from("onpar-captures.log")),
         key: None,
         percent: 0,
+        mirror_timeout_secs: 60,
     };
     let mut it = args;
     while let Some(flag) = it.next() {
@@ -93,6 +118,13 @@ fn parse_from(args: impl Iterator<Item = String>) -> Result<Args, String> {
             "--key" => a.key = Some(PathBuf::from(value()?)),
             "--no-capture" => a.capture = None,
             "--port" => a.port = value()?.parse().map_err(|_| "--port must be a number")?,
+            "--mirror-timeout-secs" => {
+                a.mirror_timeout_secs = value()?
+                    .parse()
+                    .ok()
+                    .filter(|n| *n > 0)
+                    .ok_or("--mirror-timeout-secs must be a whole number of seconds above 0")?;
+            }
             "--percent" => {
                 // Parsed as u8 directly: `as u8` on a u16 would silently turn
                 // 256 into 0 — "serve none of it" from a flag that asked for
@@ -185,7 +217,40 @@ async fn main() {
 
     // Described before the route is consumed by the router.
     let phase_desc = describe(&route.phase);
-    let mut state = AppState::new(Router::new(route), reqwest::Client::new());
+    // A connect timeout and nothing else on the shared client. A total timeout
+    // here would also bound the incumbent, and a long streamed answer is
+    // legitimate there: its lifetime belongs to the client, whose disconnect
+    // drops the stream and the upstream request with it. Mirrors have no client
+    // to hang up, so they get a total timeout of their own (proxy.rs).
+    let client = match reqwest::Client::builder()
+        .connect_timeout(CONNECT_TIMEOUT)
+        .build()
+    {
+        Ok(c) => c,
+        Err(e) => {
+            eprintln!("error: cannot build the HTTP client: {e}");
+            std::process::exit(1);
+        }
+    };
+    let mut state = AppState::new(Router::new(route), client).with_mirror_limits(
+        MAX_MIRRORS_IN_FLIGHT,
+        Duration::from_secs(args.mirror_timeout_secs),
+    );
+
+    // The candidate's credential is its own. The client's key goes to the
+    // upstream it was issued for and nowhere else (ADR-0023).
+    if let Some(k) = std::env::var(CANDIDATE_KEY_ENV)
+        .ok()
+        .filter(|k| !k.is_empty())
+    {
+        state = match state.with_candidate_key(&k) {
+            Ok(s) => s,
+            Err(_) => {
+                eprintln!("error: {CANDIDATE_KEY_ENV} is not a valid header value");
+                std::process::exit(2);
+            }
+        };
+    }
 
     if let Some(log) = args.capture.clone() {
         let key_path = args.key.unwrap_or_else(|| log.with_extension("key"));
@@ -227,6 +292,34 @@ async fn main() {
         println!("  capture   off (--no-capture)");
     }
 
+    // No open control surface. Without ONPAR_ADMIN_TOKEN a fresh token goes to
+    // an owner-only file beside the gateway's other state; its path is printed,
+    // the token never is. After the capture setup, which has created the log's
+    // directory by now.
+    let admin_note = if state.admin_token.is_some() {
+        format!("token from {}", onpar_gateway::control::TOKEN_ENV)
+    } else {
+        let path = args.capture.as_ref().map_or_else(
+            || PathBuf::from("onpar-gateway.admin-token"),
+            |log| log.with_extension("admin-token"),
+        );
+        match onpar_gateway::control::create_token_file(&path) {
+            Ok(t) => {
+                state = state.with_admin_token(t);
+                format!("token in {} (owner-only)", path.display())
+            }
+            Err(e) => {
+                eprintln!("error: cannot write the admin token to {path:?}: {e}");
+                eprintln!(
+                    "       set {} to choose one instead.",
+                    onpar_gateway::control::TOKEN_ENV
+                );
+                std::process::exit(1);
+            }
+        }
+    };
+
+    println!("  control   POST /control/* needs the admin {admin_note}");
     println!("  upstream  {}", args.incumbent);
     if let Some(c) = args.candidate.as_deref() {
         println!("  candidate {c}  [{phase_desc}]");
@@ -248,6 +341,11 @@ async fn main() {
             std::process::exit(2);
         }
     };
+    // The port actually bound, not the flag: `--port 0` picks one, and a Host
+    // check against 0 would refuse every request.
+    if let Ok(bound) = listener.local_addr() {
+        state = state.with_listen_port(bound.port());
+    }
     if let Err(e) = axum::serve(listener, app(Arc::new(state))).await {
         eprintln!("error: {e}");
         std::process::exit(1);
@@ -381,6 +479,23 @@ mod tests {
                 .capture
                 .is_none()
         );
+    }
+
+    #[test]
+    fn the_mirror_timeout_is_a_positive_number_of_seconds() {
+        assert_eq!(
+            parse(&["--upstream", "http://x"])
+                .unwrap()
+                .mirror_timeout_secs,
+            60
+        );
+        let a = parse(&["--upstream", "http://x", "--mirror-timeout-secs", "5"]).unwrap();
+        assert_eq!(a.mirror_timeout_secs, 5);
+        for bad in ["0", "-1", "1.5", "soon"] {
+            let e = parse(&["--upstream", "http://x", "--mirror-timeout-secs", bad])
+                .expect_err("should refuse");
+            assert!(e.contains("--mirror-timeout-secs"), "{bad}: {e}");
+        }
     }
 
     #[test]

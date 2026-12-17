@@ -13,7 +13,7 @@
 
 use std::sync::Arc;
 use std::sync::atomic::{AtomicU64, Ordering};
-use std::time::Instant;
+use std::time::{Duration, Instant};
 
 use axum::body::{Body, Bytes};
 use axum::extract::State;
@@ -27,7 +27,7 @@ use parking_lot::Mutex;
 use crate::capture::normalize;
 use crate::capture::store::{self, Capture, CaptureStore, ToolCall};
 use crate::meter::{Meter, Metered};
-use crate::router::{Decision, Router};
+use crate::router::Router;
 use crate::sse::{Decoder, Event};
 
 /// Per-process random prefix for generated request IDs.
@@ -129,10 +129,37 @@ pub struct AppState {
     /// Ring-buffer capacity for the in-memory record log.
     pub max_records: usize,
     transitions: Mutex<Vec<crate::control::Transition>>,
-    /// Bearer token required for admin endpoints; `None` disables auth.
+    /// Bearer token required for state-changing `/control` requests. `None`
+    /// refuses every one of them — there is no open mode (ADR-0023).
     pub admin_token: Option<String>,
+    /// Port the gateway is bound to. When set, a request whose `Host` names any
+    /// other port is refused; see [`crate::control::guard`].
+    pub listen_port: Option<u16>,
+    /// `Authorization` value sent to the candidate, from its own credential —
+    /// never the client's (ADR-0023). Marked sensitive so it is not logged.
+    candidate_auth: Option<HeaderValue>,
+    /// Bounds the mirrors in flight. A full semaphore sheds the mirror.
+    mirror_slots: Arc<tokio::sync::Semaphore>,
+    /// Total time one mirror may take, connect to last byte.
+    mirror_timeout: Duration,
     capture: Option<Arc<CaptureStore>>,
 }
+
+/// Mirrors allowed in flight at once before new ones are shed.
+///
+/// Calibration knob, not a truth. Each in-flight mirror holds a task, a socket
+/// and a copy of the parsed request (bodies up to axum's 2 MB limit), so this
+/// caps the worst case near 64 × 2 MB of memory against a hung candidate. Raise
+/// it if a healthy candidate's latency × request rate exceeds it and the mirror
+/// log fills with `shed`; the upgrade path is a flag.
+pub const MAX_MIRRORS_IN_FLIGHT: usize = 64;
+
+/// Default total timeout for one mirrored request.
+///
+/// Calibration knob: long enough for a long non-streamed generation from a
+/// slow local model, short enough that a black-holed candidate releases its
+/// socket in about a minute. Overridden by `--mirror-timeout-secs`.
+pub const DEFAULT_MIRROR_TIMEOUT: Duration = Duration::from_secs(60);
 
 /// What one request cost and where it went.
 #[derive(Debug, Clone, serde::Serialize)]
@@ -186,8 +213,50 @@ impl AppState {
             max_records: 10_000,
             transitions: Mutex::new(Vec::new()),
             admin_token: crate::control::token_from_env(),
+            listen_port: None,
+            candidate_auth: None,
+            mirror_slots: Arc::new(tokio::sync::Semaphore::new(MAX_MIRRORS_IN_FLIGHT)),
+            mirror_timeout: DEFAULT_MIRROR_TIMEOUT,
             capture: None,
         }
+    }
+
+    /// Require `token` on state-changing `/control` requests.
+    #[must_use]
+    pub fn with_admin_token(mut self, token: String) -> Self {
+        self.admin_token = Some(token);
+        self
+    }
+
+    /// Refuse requests whose `Host` names a port other than `port`.
+    #[must_use]
+    pub fn with_listen_port(mut self, port: u16) -> Self {
+        self.listen_port = Some(port);
+        self
+    }
+
+    /// Send `key` to the candidate as a bearer token. Without this the
+    /// candidate gets no credential at all; it never gets the client's.
+    ///
+    /// # Errors
+    /// When `key` cannot be a header value (control characters, newlines).
+    pub fn with_candidate_key(
+        mut self,
+        key: &str,
+    ) -> Result<Self, axum::http::header::InvalidHeaderValue> {
+        let mut v = HeaderValue::from_str(&format!("Bearer {key}"))?;
+        v.set_sensitive(true);
+        self.candidate_auth = Some(v);
+        Ok(self)
+    }
+
+    /// Bound mirroring: at most `max_in_flight` at once, each cut off after
+    /// `timeout`. See [`MAX_MIRRORS_IN_FLIGHT`] and [`DEFAULT_MIRROR_TIMEOUT`].
+    #[must_use]
+    pub fn with_mirror_limits(mut self, max_in_flight: usize, timeout: Duration) -> Self {
+        self.mirror_slots = Arc::new(tokio::sync::Semaphore::new(max_in_flight));
+        self.mirror_timeout = timeout;
+        self
     }
 
     /// Persist redacted traffic to `store`.
@@ -271,64 +340,79 @@ impl AppState {
     }
 }
 
+/// Mirror one request to the candidate, off the client's path.
+///
+/// Bounded twice, because a hung candidate must cost production nothing: a
+/// semaphore caps mirrors in flight (a full one sheds this mirror, recorded as
+/// `error: "shed"`, before anything is cloned), and each mirror has a total
+/// timeout covering connect, headers and the whole body.
 fn dispatch_mirror(
-    st: Arc<AppState>,
-    backend: crate::router::Backend,
-    parsed: serde_json::Value,
-    headers: HeaderMap,
-    body: Bytes,
-    model: String,
+    st: &Arc<AppState>,
+    backend: &crate::router::Backend,
+    parsed: &serde_json::Value,
+    body: &Bytes,
+    model: &str,
     upstream_path: &'static str,
 ) {
+    let mut rec = MirrorRecord {
+        backend: backend.name.clone(),
+        model: model.to_owned(),
+        status: None,
+        duration_ms: 0,
+        metered: Metered::Unreported { deltas: 0 },
+        error: None,
+    };
+    let Ok(permit) = Arc::clone(&st.mirror_slots).try_acquire_owned() else {
+        rec.error = Some("shed".into());
+        st.record_mirror(rec);
+        return;
+    };
+    let (st, backend, parsed, body) = (
+        Arc::clone(st),
+        backend.clone(),
+        parsed.clone(),
+        body.clone(),
+    );
     tokio::spawn(async move {
+        let _permit = permit;
         let started = Instant::now();
-        let decision = Decision {
-            serve: backend.clone(),
-            mirror: None,
-            fallback: None,
-            reason: "mirror",
-        };
-        let mut rec = MirrorRecord {
-            backend: backend.name.clone(),
-            model,
-            status: None,
-            duration_ms: 0,
-            metered: Metered::Unreported { deltas: 0 },
-            error: None,
-        };
-
-        match send(
-            &st,
-            &decision.serve,
-            upstream_path,
-            &parsed,
-            &headers,
-            &body,
-        )
-        .await
-        {
-            Ok(resp) => {
-                rec.status = Some(resp.status().as_u16());
-                let mut meter = Meter::new();
-                let mut decoder = Decoder::new();
-                let mut stream = resp.bytes_stream();
-                while let Some(chunk) = stream.next().await {
-                    match chunk {
-                        Ok(b) => {
-                            for ev in decoder.push(&b) {
-                                meter.observe(&ev);
-                            }
-                            meter.observe_body(&b);
+        let run = async {
+            let resp = send(
+                &st,
+                &backend,
+                Credential::Candidate,
+                upstream_path,
+                &parsed,
+                &body,
+            )
+            .await?;
+            rec.status = Some(resp.status().as_u16());
+            let mut meter = Meter::new();
+            let mut decoder = Decoder::new();
+            let mut stream = resp.bytes_stream();
+            while let Some(chunk) = stream.next().await {
+                match chunk {
+                    Ok(b) => {
+                        for ev in decoder.push(&b) {
+                            meter.observe(&ev);
                         }
-                        Err(e) => {
-                            rec.error = Some(e.to_string());
-                            break;
-                        }
+                        meter.observe_body(&b);
+                    }
+                    Err(e) => {
+                        rec.error = Some(e.to_string());
+                        break;
                     }
                 }
-                rec.metered = meter.finish();
             }
-            Err(e) => rec.error = Some(e.to_string()),
+            rec.metered = meter.finish();
+            Ok::<(), ProxyError>(())
+        };
+        match tokio::time::timeout(st.mirror_timeout, run).await {
+            Ok(Ok(())) => {}
+            Ok(Err(e)) => rec.error = Some(e.to_string()),
+            Err(_) => {
+                rec.error = Some(format!("timeout after {}ms", st.mirror_timeout.as_millis()));
+            }
         }
         rec.duration_ms = elapsed_ms(started);
         st.record_mirror(rec);
@@ -353,6 +437,10 @@ pub fn app(state: Arc<AppState>) -> AxumRouter {
         .route("/control/history", get(crate::control::history))
         .route("/metrics/engine", get(engine_telemetry))
         .route("/", get(console))
+        .layer(axum::middleware::from_fn_with_state(
+            Arc::clone(&state),
+            crate::control::guard,
+        ))
         .with_state(state)
 }
 
@@ -513,7 +601,15 @@ async fn handle_route(
         .and_then(|v| v.to_str().ok())
         .unwrap_or(&model);
 
-    let decision = st.router.read().decide(cluster, key);
+    // Which backend is the incumbent is decided under the same read lock as
+    // the routing decision, so a concurrent phase change cannot make the two
+    // disagree. Only the incumbent may see the client's credentials.
+    let (decision, serving_incumbent) = {
+        let r = st.router.read();
+        let d = r.decide(cluster, key);
+        let inc = d.serve == r.route_for(cluster).incumbent;
+        (d, inc)
+    };
     let span = tracing::info_span!(
         "proxy",
         route = ops.upstream_path,
@@ -523,26 +619,23 @@ async fn handle_route(
     );
     let _e = span.enter();
 
-    if let Some(candidate) = decision.mirror.clone() {
-        dispatch_mirror(
-            Arc::clone(&st),
-            candidate,
-            parsed.clone(),
-            headers.clone(),
-            body.clone(),
-            model.clone(),
-            ops.upstream_path,
-        );
+    if let Some(candidate) = &decision.mirror {
+        dispatch_mirror(&st, candidate, &parsed, &body, &model, ops.upstream_path);
     }
 
     let mut served_by = decision.serve.name.clone();
     let mut failed_over = false;
+    let serve_cred = if serving_incumbent {
+        Credential::Client(&headers)
+    } else {
+        Credential::Candidate
+    };
     let upstream = match send(
         &st,
         &decision.serve,
+        serve_cred,
         ops.upstream_path,
         &parsed,
-        &headers,
         &body,
     )
     .await
@@ -558,7 +651,16 @@ async fn handle_route(
                 );
                 failed_over = true;
                 served_by = alt.name.clone();
-                send(&st, alt, ops.upstream_path, &parsed, &headers, &body).await?
+                // The router only ever falls back to the incumbent.
+                send(
+                    &st,
+                    alt,
+                    Credential::Client(&headers),
+                    ops.upstream_path,
+                    &parsed,
+                    &body,
+                )
+                .await?
             }
             None => return Err(primary_err),
         },
@@ -781,12 +883,30 @@ fn elapsed_ms(started: Instant) -> u64 {
     u64::try_from(started.elapsed().as_millis()).unwrap_or(u64::MAX)
 }
 
+/// Whose credential a backend gets. The client's headers travel inside the
+/// `Client` variant, so a candidate send has no way to reach them.
+#[derive(Clone, Copy)]
+enum Credential<'a> {
+    /// The incumbent: the client's own `Authorization`, `x-api-key` and
+    /// `anthropic-version`, forwarded as sent. The client chose that trust
+    /// domain; it is the only one that sees its key.
+    Client(&'a HeaderMap),
+    /// Anything else: the candidate's own key from `ONPAR_CANDIDATE_API_KEY`,
+    /// or nothing. Never the client's (ADR-0023).
+    Candidate,
+}
+
+/// Client headers the incumbent needs and nobody else gets. `x-api-key` and
+/// `anthropic-version` are how the Anthropic Messages API authenticates;
+/// forwarding only `Authorization` made every `/v1/messages` call a 401.
+const CLIENT_AUTH_HEADERS: [&str; 3] = ["authorization", "x-api-key", "anthropic-version"];
+
 async fn send(
     st: &AppState,
     backend: &crate::router::Backend,
+    cred: Credential<'_>,
     upstream_path: &str,
     parsed: &serde_json::Value,
-    headers: &HeaderMap,
     body: &Bytes,
 ) -> Result<reqwest::Response, ProxyError> {
     let payload = match &backend.model {
@@ -809,8 +929,19 @@ async fn send(
         .header(header::CONTENT_TYPE, "application/json")
         .body(payload);
 
-    if let Some(auth) = headers.get(header::AUTHORIZATION) {
-        req = req.header(header::AUTHORIZATION, auth.clone());
+    match cred {
+        Credential::Client(headers) => {
+            for name in CLIENT_AUTH_HEADERS {
+                if let Some(v) = headers.get(name) {
+                    req = req.header(name, v.clone());
+                }
+            }
+        }
+        Credential::Candidate => {
+            if let Some(auth) = &st.candidate_auth {
+                req = req.header(header::AUTHORIZATION, auth.clone());
+            }
+        }
     }
 
     req.send().await.map_err(|e| ProxyError::Upstream {
@@ -859,5 +990,21 @@ mod tests {
         assert_eq!(calls[0].arguments, r#"{"q":"hello"}"#);
         assert_eq!(calls[1].name, "store");
         assert_eq!(calls[1].arguments, r#"{"v":1}"#);
+    }
+
+    #[test]
+    fn engine_telemetry_strings_are_escaped_in_the_console() {
+        // L3: backend names come from configured URLs, errors from reqwest and
+        // contradictions from nvidia-smi — all rendered with innerHTML. Each
+        // must pass through esc() like the request table's fields do.
+        for raw in ["${b.backend}", "${t.error}", "${c}"] {
+            assert!(
+                !CONSOLE_HTML.contains(raw),
+                "console interpolates {raw} unescaped"
+            );
+        }
+        for escaped in ["${esc(b.backend)}", "${esc(t.error)}", "${esc(c)}"] {
+            assert!(CONSOLE_HTML.contains(escaped), "{escaped} missing");
+        }
     }
 }

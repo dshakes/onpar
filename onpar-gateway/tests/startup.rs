@@ -107,3 +107,85 @@ fn help_is_help_and_not_an_error() {
     assert_eq!(code, 0, "{out}");
     assert!(out.contains("--upstream"), "{out}");
 }
+
+#[test]
+fn a_key_file_that_is_not_32_raw_bytes_stops_startup_and_survives() {
+    // M4, at the binary: a KMS key written as base64 used to be replaced by a
+    // fresh random key, silently, and the gateway served under it.
+    let dir = tempfile::tempdir().expect("tempdir");
+    let key = dir.path().join("kms.key");
+    let b64 = b"c2VjcmV0LWtleS1tYXRlcmlhbC1mcm9tLWEta21zLTEyMw==\n";
+    std::fs::write(&key, b64).expect("write key");
+    let (code, out) = run(&[
+        "--upstream",
+        "http://127.0.0.1:1",
+        "--capture",
+        dir.path().join("c.log").to_str().expect("utf8"),
+        "--key",
+        key.to_str().expect("utf8"),
+    ]);
+    assert_eq!(code, 2, "{out}");
+    assert!(
+        out.contains("kms.key") && out.contains("32 raw bytes"),
+        "{out}"
+    );
+    assert!(!out.contains("listening"), "{out}");
+    assert_eq!(
+        std::fs::read(&key).expect("read"),
+        b64,
+        "the key was replaced"
+    );
+}
+
+#[cfg(unix)]
+#[test]
+fn without_a_configured_token_one_is_written_owner_only_and_never_printed() {
+    // H3: there is no open control surface. The binary must write the token
+    // where the operator can read it and nobody else can, and print the path.
+    use std::os::unix::fs::PermissionsExt;
+    use std::process::Stdio;
+
+    let dir = tempfile::tempdir().expect("tempdir");
+    let log = dir.path().join("c.log");
+    let token_file = dir.path().join("c.admin-token");
+    let mut child = Command::new(bin())
+        .args([
+            "--upstream",
+            "http://127.0.0.1:1",
+            "--port",
+            "0",
+            "--capture",
+        ])
+        .arg(&log)
+        .env_remove("ONPAR_ADMIN_TOKEN")
+        .stdout(Stdio::piped())
+        .stderr(Stdio::piped())
+        .spawn()
+        .expect("spawn gateway");
+    let deadline = std::time::Instant::now() + std::time::Duration::from_secs(10);
+    while std::fs::read_to_string(&token_file).map_or(true, |t| t.len() < 64) {
+        if std::time::Instant::now() > deadline || child.try_wait().expect("wait").is_some() {
+            let _ = child.kill();
+            let out = child.wait_with_output().expect("output");
+            panic!("no token file: {}", String::from_utf8_lossy(&out.stderr));
+        }
+        std::thread::sleep(std::time::Duration::from_millis(20));
+    }
+    std::thread::sleep(std::time::Duration::from_millis(200));
+    let _ = child.kill();
+    let out = child.wait_with_output().expect("output");
+    let text =
+        String::from_utf8_lossy(&out.stdout).to_string() + &String::from_utf8_lossy(&out.stderr);
+
+    let token = std::fs::read_to_string(&token_file).expect("token");
+    let mode = std::fs::metadata(&token_file)
+        .expect("meta")
+        .permissions()
+        .mode();
+    assert_eq!(mode & 0o777, 0o600, "the token file must be owner-only");
+    assert!(
+        text.contains("c.admin-token"),
+        "the path is printed: {text}"
+    );
+    assert!(!text.contains(token.trim()), "the token itself was printed");
+}
