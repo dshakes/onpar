@@ -3364,7 +3364,8 @@ def main(argv: list[str] | None = None) -> int:
     # unsupported platform, and it was not in this tuple — so `onpar desktop`
     # on Linux printed a traceback, breaking the convention stated two lines
     # down. The modules raise it deliberately as "this environment cannot do
-    # what you asked", which is a sentence-and-exit-2, not a crash.
+    # what you asked", which is a sentence-and-exit-1, not a crash: the
+    # invocation was fine, the answer is no.
     except (KeyError, ValueError, OSError, RuntimeError) as e:
         # Convention: a bad path, an altered receipt or an unparseable date is a
         # nonzero exit with a sentence, never a traceback. `json.JSONDecodeError`
