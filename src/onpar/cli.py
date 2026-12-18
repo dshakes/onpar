@@ -120,6 +120,9 @@ def _bar_arg(s: str) -> float:
 
     try:
         value = float(s)
+    except ValueError as e:
+        raise argparse.ArgumentTypeError(str(e)) from e
+    try:
         check_bar(value)
     except ValueError as e:
         msg = str(e)
