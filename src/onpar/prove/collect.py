@@ -71,6 +71,7 @@ from __future__ import annotations
 import contextlib
 import hashlib
 import json
+import threading
 import time
 import urllib.error
 import urllib.request
@@ -895,34 +896,56 @@ def _run(
 ) -> None:
     """Ask for everything not already in hand, filling `ordered` in place."""
     failed = 0
-    stopped = ""
+    # The give-up decision lives in the worker, under a lock, not in the loop
+    # below. Every item is queued up front, and a refused connection returns at
+    # once, so workers could drain the whole queue before this thread had read
+    # five results. Deciding where the request is made bounds the attempts at
+    # ABORT_AFTER_UNREACHABLE plus the requests already in flight.
+    gate = threading.Lock()
+    watch = {"answered": False, "refused": 0, "stopped": ""}
+
+    def ask(item_id: str, payload: bytes) -> Collected | None:
+        if watch["stopped"]:
+            return None  # never asked
+        reply = _ask(
+            item_id,
+            payload,
+            url=url,
+            headers=request_headers,
+            timeout=timeout,
+            retries=retries,
+            backoff=backoff,
+            sleep=sleep,
+        )
+        with gate:
+            if reply.ok:
+                watch["answered"] = True
+            elif not watch["answered"]:
+                # Consecutive connection failures, counted only until something answers.
+                unreachable = reply.reason.startswith(UNREACHABLE)
+                watch["refused"] = watch["refused"] + 1 if unreachable else 0
+                if watch["refused"] >= ABORT_AFTER_UNREACHABLE and not watch["stopped"]:
+                    watch["stopped"] = (
+                        f"{reply.reason} — stopped after {watch['refused']} consecutive "
+                        "connection failures; is the endpoint up? The remaining items "
+                        "were not asked"
+                    )
+        return reply
+
     with ThreadPoolExecutor(max_workers=min(workers, len(todo))) as pool:
-        futures = {
-            pool.submit(
-                _ask,
-                item.item_id,
-                payload_of(item),
-                url=url,
-                headers=request_headers,
-                timeout=timeout,
-                retries=retries,
-                backoff=backoff,
-                sleep=sleep,
-            ): i
-            for i, item in todo
-        }
+        futures = {pool.submit(ask, item.item_id, payload_of(item)): i for i, item in todo}
         # `as_completed` rather than `pool.map`, so a caller can see replies land
         # instead of waiting for all of them. Results are then put back in the
         # order they were asked: a `Collection` whose replies came back in
         # whatever order the server finished them would make two runs of the
         # same eval set diff against each other for no reason.
-        answered = False
-        refused = 0  # consecutive connection failures; only counted until `answered`
         for future in as_completed(futures):
-            if future.cancelled():
-                continue  # never started: the abort below got to it first
             i = futures[future]
             reply = future.result()
+            if reply is None:
+                continue
+            # A request already in flight when the run gave up is paid for: a
+            # reply that does arrive is kept and written like any other.
             ordered[i] = reply
             done += 1
             if not reply.ok:
@@ -939,21 +962,8 @@ def _run(
                 ledger.write(json.dumps({"key": keys[i], **asdict(reply)}) + "\n")
                 ledger.flush()
             _emit(on_progress, done=done, total=total, failed=failed, started=started)
-            answered = answered or reply.ok
-            if answered or stopped:
-                continue
-            refused = refused + 1 if reply.reason.startswith(UNREACHABLE) else 0
-            if refused >= ABORT_AFTER_UNREACHABLE:
-                for f in futures:
-                    f.cancel()
-                stopped = (
-                    f"{reply.reason} — stopped after {refused} consecutive connection "
-                    "failures; is the endpoint up? The remaining items were not asked"
-                )
-                # No `break`: requests already in flight are paid for, so the
-                # loop keeps draining them and a reply that does arrive is kept
-                # and written to the ledger like any other.
-    # Every item the abort cancelled before it started gets a failure carrying
+    stopped = str(watch["stopped"])
+    # Every item never asked gets a failure carrying
     # the reason, so the result stays one reply per item and the report names why.
     for i, item in todo:
         if ordered[i] is None:

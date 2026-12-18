@@ -1061,6 +1061,13 @@ def test_an_endpoint_that_refuses_every_connection_stops_after_a_handful(monkeyp
 
     assert len(calls) <= C.ABORT_AFTER_UNREACHABLE + 3, "in-flight requests may finish"
     assert len(got.replies) == 60, "still one reply per item"
+    # Not a race: refusals return at once, so eight workers could drain the
+    # queue before the collecting thread reads five results. The decision is
+    # made where the request is, which bounds the attempts whatever the timing.
+    calls.clear()
+    again = gather(items(400), "http://x/v1", workers=8)
+    assert len(calls) <= C.ABORT_AFTER_UNREACHABLE + 8 - 1, len(calls)
+    assert len(again.replies) == 400
     assert not got.items and all(not r.ok for r in got.replies)
     assert "could not reach" in got.replies[-1].reason
     assert "not asked" in got.replies[-1].reason
@@ -1075,6 +1082,7 @@ def test_replies_in_flight_when_collection_gives_up_are_kept(monkeypatch):
     import onpar.prove.collect as C
 
     lock = threading.Lock()
+    out = threading.Event()
     calls: list[int] = []
     answers: list[int] = []
 
@@ -1083,7 +1091,9 @@ def test_replies_in_flight_when_collection_gives_up_are_kept(monkeypatch):
             calls.append(1)
             n = len(calls)
         if n <= C.ABORT_AFTER_UNREACHABLE:
+            out.wait(2)  # refuse only once a slower request is already out
             raise C._Failed(f"{C.UNREACHABLE} {url} — refused")
+        out.set()
         time.sleep(0.3)  # still out when the fifth refusal is counted
         with lock:
             answers.append(n)
