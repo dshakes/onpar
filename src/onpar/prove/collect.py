@@ -932,36 +932,45 @@ def _run(
                     )
         return reply
 
-    with ThreadPoolExecutor(max_workers=min(workers, len(todo))) as pool:
-        futures = {pool.submit(ask, item.item_id, payload_of(item)): i for i, item in todo}
-        # `as_completed` rather than `pool.map`, so a caller can see replies land
-        # instead of waiting for all of them. Results are then put back in the
-        # order they were asked: a `Collection` whose replies came back in
-        # whatever order the server finished them would make two runs of the
-        # same eval set diff against each other for no reason.
-        for future in as_completed(futures):
-            i = futures[future]
-            reply = future.result()
-            if reply is None:
-                continue
-            # A request already in flight when the run gave up is paid for: a
-            # reply that does arrive is kept and written like any other.
-            ordered[i] = reply
-            done += 1
-            if not reply.ok:
-                failed += 1
-            elif ledger is not None:
-                # Written as it lands, not at the end: a ledger flushed only on
-                # success would be empty in exactly the case it exists for. One
-                # line per reply, appended from this thread alone, so no lock is
-                # needed and a torn tail costs one item.
-                #
-                # ponytail: flush, not fsync. This survives the process being
-                # killed, which is the failure that happens; surviving a power
-                # cut would cost an fsync per item and buy a rarer case.
-                ledger.write(json.dumps({"key": keys[i], **asdict(reply)}) + "\n")
-                ledger.flush()
-            _emit(on_progress, done=done, total=total, failed=failed, started=started)
+    pending = todo
+    while pending:
+        with ThreadPoolExecutor(max_workers=min(workers, len(pending))) as pool:
+            futures = {pool.submit(ask, item.item_id, payload_of(item)): i for i, item in pending}
+            # `as_completed` rather than `pool.map`, so a caller can see replies land
+            # instead of waiting for all of them. Results are then put back in the
+            # order they were asked: a `Collection` whose replies came back in
+            # whatever order the server finished them would make two runs of the
+            # same eval set diff against each other for no reason.
+            for future in as_completed(futures):
+                i = futures[future]
+                reply = future.result()
+                if reply is None:
+                    continue
+                # A request already in flight when the run gave up is paid for: a
+                # reply that does arrive is kept and written like any other.
+                ordered[i] = reply
+                done += 1
+                if not reply.ok:
+                    failed += 1
+                elif ledger is not None:
+                    # Written as it lands, not at the end: a ledger flushed only on
+                    # success would be empty in exactly the case it exists for. One
+                    # line per reply, appended from this thread alone, so no lock is
+                    # needed and a torn tail costs one item.
+                    #
+                    # ponytail: flush, not fsync. This survives the process being
+                    # killed, which is the failure that happens; surviving a power
+                    # cut would cost an fsync per item and buy a rarer case.
+                    ledger.write(json.dumps({"key": keys[i], **asdict(reply)}) + "\n")
+                    ledger.flush()
+                _emit(on_progress, done=done, total=total, failed=failed, started=started)
+        # A reply that landed after the run gave up means the endpoint is alive
+        # (warming up, or briefly overloaded), not dead: ask what was skipped.
+        # `answered` is now set, so this second pass can never give up again.
+        pending = [(i, item) for i, item in pending if ordered[i] is None]
+        if not watch["answered"]:
+            break
+        watch["stopped"] = ""
     stopped = str(watch["stopped"])
     # Every item never asked gets a failure carrying
     # the reason, so the result stays one reply per item and the report names why.

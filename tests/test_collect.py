@@ -1073,7 +1073,7 @@ def test_an_endpoint_that_refuses_every_connection_stops_after_a_handful(monkeyp
     assert "not asked" in got.replies[-1].reason
 
 
-def test_replies_in_flight_when_collection_gives_up_are_kept(monkeypatch):
+def test_an_answer_after_giving_up_resumes_the_skipped_items(monkeypatch):
     """Five refusals trip the abort while slower requests are still out. Those
     were paid for: an answer that lands is kept, never relabelled "not asked"."""
     import threading
@@ -1103,8 +1103,10 @@ def test_replies_in_flight_when_collection_gives_up_are_kept(monkeypatch):
     got = gather(items(60), "http://x/v1", workers=8)
 
     assert answers, "some request was in flight when the abort fired"
-    assert len(got.items) == len(answers), "every answer that arrived was kept"
-    assert len(got.replies) == 60 and len(calls) < 60, "the rest were never asked"
+    # An answer after giving up proves the endpoint is alive, so the items
+    # skipped in between are asked after all: five refusals, the rest answered.
+    assert len(got.replies) == 60 and len(calls) == 60
+    assert len(got.items) == len(answers) == 60 - C.ABORT_AFTER_UNREACHABLE
 
 
 def test_an_endpoint_that_fails_intermittently_is_collected_in_full(monkeypatch):
