@@ -1190,8 +1190,12 @@ def prompt(name: str, arguments: dict[str, Any] | None = None) -> dict[str, Any]
     for arg in spec["arguments"]:
         if arg.get("required") and not given.get(arg["name"]):
             raise ValueError(f"{name} needs {arg['name']!r}")
+    # Defanged as well as marked: an argument carrying its own `<<<END>>>`
+    # would otherwise close the data block and speak as the template.
+    from .prove.judge import unmarked
+
     filled = spec["template"].format(
-        **{a["name"]: given.get(a["name"], "(not given)") for a in spec["arguments"]}
+        **{a["name"]: unmarked(str(given.get(a["name"], "(not given)"))) for a in spec["arguments"]}
     )
     return {
         "description": spec["description"],
