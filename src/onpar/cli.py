@@ -6,6 +6,7 @@ import argparse
 import contextlib
 import dataclasses
 import json
+import math
 import os
 import pathlib
 import sys
@@ -25,6 +26,40 @@ if TYPE_CHECKING:  # imported lazily at the call sites — `onpar fit` must stay
 GB = 1024**3
 
 
+class UsageError(ValueError):
+    """The invocation itself is wrong (exit 2: fix it, do not retry).
+
+    A `ValueError` so every existing `except ValueError` still catches it;
+    `main()` maps it, and `KeyError` (an unknown catalogue id), to 2.
+    """
+
+
+def _say(args: argparse.Namespace, prose: str, *, to_err: bool = False, **fields: Any) -> None:
+    """Print a notice that is not the command's result.
+
+    Under `--json`, stdout must be JSON and only JSON: an `{"error": ...}`
+    object goes there and the prose goes to stderr for a human. Otherwise the
+    prose goes to stdout, or to stderr when `to_err` (a diagnostic, not output).
+    """
+    if getattr(args, "json", False):
+        print(json.dumps({"error": " ".join(prose.split()), **fields}))
+        to_err = True
+    print(prose, file=sys.stderr if to_err else sys.stdout)
+
+
+def _from_file(path: str | os.PathLike[str], parse: Callable[[str], Any]) -> Any:
+    """Read `path` and `parse` its text; any `ValueError` is re-raised naming the file.
+
+    The decoder's own message carries line and column, but not which of the
+    several files a command takes it came from.
+    """
+    p = pathlib.Path(path)
+    try:
+        return parse(p.read_text())
+    except ValueError as e:
+        raise ValueError(f"{p}: {e}") from e
+
+
 def _size_arg(s: str) -> str:
     """argparse `type=` for context flags: validate, keep the string.
 
@@ -34,10 +69,67 @@ def _size_arg(s: str) -> str:
     themselves exactly as before.
     """
     try:
-        _parse_size(s)
+        n = _parse_size(s)
+    except (ValueError, OverflowError) as e:  # `infk` overflows, `nank` is a ValueError
+        raise argparse.ArgumentTypeError(f"not a context size: {s!r} ({e})") from e
+    if n < 1:
+        raise argparse.ArgumentTypeError(f"context must be >= 1, got {s}")
+    return s
+
+
+def _pos_int(s: str) -> int:
+    """argparse `type=` for counts that must be at least 1 (`--concurrency`)."""
+    try:
+        n = int(s)
+    except ValueError as e:
+        raise argparse.ArgumentTypeError(f"invalid int value: {s!r}") from e
+    if n < 1:
+        raise argparse.ArgumentTypeError(f"must be >= 1, got {n}")
+    return n
+
+
+def _iso_date_arg(s: str) -> str:
+    """argparse `type=` for ISO-date flags: validate, keep the string."""
+    from datetime import date
+
+    try:
+        date.fromisoformat(s)
+    except ValueError as e:
+        raise argparse.ArgumentTypeError(f"not an ISO date (YYYY-MM-DD): {s!r}") from e
+    return s
+
+
+def _cost_arg(s: str) -> float:
+    """argparse `type=` for dollar amounts: finite and non-negative, or exit 2."""
+    try:
+        value = float(s)
+    except ValueError as e:
+        raise argparse.ArgumentTypeError(f"invalid dollar amount: {s!r}") from e
+    if not math.isfinite(value) or value < 0:
+        raise argparse.ArgumentTypeError(f"must be a non-negative number of dollars, got {s}")
+    return value
+
+
+def _bar_arg(s: str) -> float:
+    """argparse `type=` for `--bar`: a fraction in (0, 1), or a usage error (exit 2).
+
+    Checked at parse time so a typo costs nothing, rather than after a
+    collection has spent every request. `95` is the natural slip, so say so.
+    """
+    from .prove.equivalence import check_bar
+
+    try:
+        value = float(s)
     except ValueError as e:
         raise argparse.ArgumentTypeError(str(e)) from e
-    return s
+    try:
+        check_bar(value)
+    except ValueError as e:
+        msg = str(e)
+        if "between 0 and 1" in msg and 10 <= value <= 100:
+            msg += f" — the bar is a fraction, did you mean {value / 100:g}?"
+        raise argparse.ArgumentTypeError(msg) from e
+    return value
 
 
 #: Mirrored from `prove.noise.DEFAULT_MARGIN` / `learn.TRACKS` so building the
@@ -432,7 +524,7 @@ def cmd_build(args: argparse.Namespace) -> int:
 
     s = Session()
     if args.resume:
-        s = Session.from_json(pathlib.Path(args.resume).read_text())
+        s = _from_file(args.resume, Session.from_json)
     # `Session.turn()` — one step per external turn, which is where a
     # worth-asking question gets committed to `s.asked`. Committing on an
     # intermediate call whose Turn is then discarded is how the single most
@@ -613,6 +705,7 @@ def cmd_host(args: argparse.Namespace) -> int:
     chosen = host.find(s, args.provider) if args.provider else s.cheapest
     if chosen is None:
         known = ", ".join(sorted({o.provider.id for o in s.options}))
+        # Exit 1, not 2: the call is well-formed and the answer is no.
         raise ValueError(f"no option at provider {args.provider!r} fits this model. Fits: {known}")
 
     print("  PICK")
@@ -658,7 +751,7 @@ def cmd_cache(args: argparse.Namespace) -> int:
 
     if args.action in ("pin", "unpin"):
         if not args.repo:
-            raise ValueError(f"{args.action} needs a repo, e.g. mlx-community/Llama-3.1-8B-4bit")
+            raise UsageError(f"{args.action} needs a repo, e.g. mlx-community/Llama-3.1-8B-4bit")
         st = cache.pin(args.repo, None) if args.action == "pin" else cache.unpin(args.repo, None)
         print(f"\n  pinned: {', '.join(st.pinned) or 'nothing'}\n")
         return 0
@@ -668,7 +761,7 @@ def cmd_cache(args: argparse.Namespace) -> int:
 
     if args.action == "evict":
         if budget is None:
-            raise ValueError("evict needs a budget, e.g. --budget 200G")
+            raise UsageError("evict needs a budget, e.g. --budget 200G")
         plan = cache.plan_eviction(found, budget, state.pinned)
         print(plan.render())
         if not plan.evict:
@@ -727,7 +820,7 @@ def cmd_box(args: argparse.Namespace) -> int:
 
     receipt = None
     if args.receipt:
-        receipt = Receipt.from_json(pathlib.Path(args.receipt).read_text())
+        receipt = _from_file(args.receipt, Receipt.from_json)
 
     b = box.build(
         args.model,
@@ -793,9 +886,11 @@ def cmd_watch(args: argparse.Namespace) -> int:
         return 0
 
     if not args.network:
-        print(
+        _say(
+            args,
             "\n  Discovery reads a public index, which needs network access.\n"
-            "  Re-run with --network. Nothing is ever sent — only fetched.\n"
+            "  Re-run with --network. Nothing is ever sent — only fetched.\n",
+            needs="--network",
         )
         return 0
 
@@ -948,7 +1043,7 @@ def cmd_distill(args: argparse.Namespace) -> int:
         from . import core
 
         if not core.available():
-            print(f"\n  {core.why_unavailable()}\n")
+            _say(args, f"\n  {core.why_unavailable()}\n", to_err=True)
             return 1
 
         home = observe.state_dir()
@@ -1028,7 +1123,7 @@ def cmd_migrate(args: argparse.Namespace) -> int:
 
     if args.status:
         if not path.exists():
-            print(f"\n  No migration in progress ({path} does not exist).\n")
+            _say(args, f"\n  No migration in progress ({path} does not exist).\n", state=str(path))
             return 1
         st = migrate.load_state(path)
         if getattr(args, "json", False):
@@ -1060,9 +1155,9 @@ def cmd_migrate(args: argparse.Namespace) -> int:
         return 0
 
     if not args.candidate:
-        raise ValueError("--candidate is required: name the model being evaluated")
+        raise UsageError("--candidate is required: name the model being evaluated")
     if not core.available():
-        print(f"\n  {core.why_unavailable()}\n")
+        _say(args, f"\n  {core.why_unavailable()}\n", to_err=True)
         return 1
 
     home = observe.state_dir()
@@ -1324,11 +1419,13 @@ def cmd_catalog(args: argparse.Namespace) -> int:
             return 1
 
     if not args.network:
-        print(
+        _say(
+            args,
             "\n  Catalogue verification needs network access, which is opt-in.\n"
             f"  {len(specs)} entries have a known repo; {len(skipped)} do not.\n\n"
             "  Re-run with --network to fetch each model's config.json.\n"
-            "  Nothing is written without --apply.\n"
+            "  Nothing is written without --apply.\n",
+            needs="--network",
         )
         return 0
 
@@ -1353,7 +1450,11 @@ def cmd_discover(args: argparse.Namespace) -> int:
     from . import catalog_update as cu
 
     if not args.network:
-        print("\n  Discovery needs network access, which is opt-in.\n  Re-run with --network.\n")
+        _say(
+            args,
+            "\n  Discovery needs network access, which is opt-in.\n  Re-run with --network.\n",
+            needs="--network",
+        )
         return 0
 
     known = {m.repo for m in catalog.load() if m.repo}
@@ -1427,16 +1528,16 @@ def cmd_guard(args: argparse.Namespace) -> int:
     from .guard import check
     from .prove.receipt import Receipt
 
-    receipt = Receipt.from_json(pathlib.Path(args.receipt).read_text())
+    receipt = _from_file(args.receipt, Receipt.from_json)
 
     traffic = None
     if args.traffic:
-        raw = json.loads(pathlib.Path(args.traffic).read_text())
+        raw = _from_file(args.traffic, json.loads)
         traffic = {str(k): float(v) for k, v in raw.items()}
 
     fingerprints = None
     if args.fingerprints:
-        raw = json.loads(pathlib.Path(args.fingerprints).read_text())
+        raw = _from_file(args.fingerprints, json.loads)
         fingerprints = {str(k): str(v) for k, v in raw.items()}
 
     today = date.fromisoformat(args.today) if args.today else date.today()
@@ -1724,20 +1825,20 @@ def _judge_from(args: argparse.Namespace) -> tuple[JudgeFn | None, str, Agreemen
     model = (args.judge_model or "").strip()
     if not args.judge_endpoint:
         if model:
-            raise ValueError(
+            raise UsageError(
                 "--judge-model was given without --judge-endpoint; the run would "
                 "have used no judge at all while reporting one"
             )
         return None, "", None
     if not model:
-        raise ValueError(
+        raise UsageError(
             "--judge-model is required with --judge-endpoint: an anonymous judge "
             "makes every score it touched unauditable"
         )
     if args.judge_agreed < 0 or args.judge_samples < 0:
-        raise ValueError("judge agreement counts cannot be negative")
+        raise UsageError("judge agreement counts cannot be negative")
     if args.judge_agreed > args.judge_samples:
-        raise ValueError(
+        raise UsageError(
             f"--judge-agreed {args.judge_agreed} exceeds --judge-samples {args.judge_samples}"
         )
 
@@ -1756,7 +1857,7 @@ def _judge_from(args: argparse.Namespace) -> tuple[JudgeFn | None, str, Agreemen
         judge = recording(judge, pathlib.Path(sample))
     if labels:
         if args.judge_samples:
-            raise ValueError(
+            raise UsageError(
                 "--judge-labels and --judge-samples are two sources for one number; "
                 "give the ledger alone and the rate is measured from it"
             )
@@ -1776,7 +1877,7 @@ def _fingerprints_from(path: str | None) -> dict[str, str]:
     """
     if not path:
         return {}
-    raw = json.loads(pathlib.Path(path).read_text())
+    raw = _from_file(path, json.loads)
     if not isinstance(raw, dict):
         raise ValueError(f"{path}: expected an object mapping model name to fingerprint")
     return {str(k): str(v) for k, v in raw.items()}
@@ -1795,16 +1896,29 @@ def cmd_prove(args: argparse.Namespace) -> int:
     from .mcp import SERVER_INFO
     from .prove import EvalItem, suite
 
-    raw = json.loads(pathlib.Path(args.evalset).read_text())
+    raw = _from_file(args.evalset, json.loads)
     if isinstance(raw, dict):
         rows, shares, names = raw.get("items", []), raw.get("shares", {}), raw.get("names", {})
     else:  # a bare list of items — shares fall back to equal weight
         rows, shares, names = raw, {}, {}
 
     if not rows:
-        raise ValueError(f"{args.evalset} contains no eval items")
+        raise ValueError(f"{args.evalset} contains no eval items; `onpar distill` builds one")
 
     items = [EvalItem.from_row(r, i) for i, r in enumerate(rows)]
+
+    # Cheap arguments first, for the same reason as the judge below: an
+    # unwritable --out used to cost the whole collection and then lose the
+    # receipt, and --replay-sessions was refused only after it.
+    if args.out:
+        out_dir = pathlib.Path(args.out).resolve().parent
+        if not out_dir.is_dir() or not os.access(out_dir, os.W_OK | os.X_OK):
+            raise UsageError(f"--out {args.out}: {out_dir} is not a writable directory")
+        out_path = pathlib.Path(args.out)
+        if out_path.is_dir() or (out_path.exists() and not os.access(out_path, os.W_OK)):
+            raise UsageError(f"--out {args.out}: not a writable file")
+    if getattr(args, "replay_sessions", False) and not args.candidate_endpoint:
+        raise UsageError("--replay-sessions needs --candidate-endpoint to ask the candidate")
 
     # Built before anything is collected: a misspelled judge endpoint should cost
     # nothing, not several hundred round trips followed by a usage error.
@@ -1928,8 +2042,6 @@ def cmd_prove(args: argparse.Namespace) -> int:
 
     replayed = None
     if getattr(args, "replay_sessions", False):
-        if not args.candidate_endpoint:
-            raise ValueError("--replay-sessions needs --candidate-endpoint to ask the candidate")
         from .prove.collect import endpoint_ask
         from .prove.replay import replay_all
 
@@ -1968,7 +2080,8 @@ def cmd_prove(args: argparse.Namespace) -> int:
 
     print()
     # A TTY narrower than the matrix gets it cluster-per-row; a pipe never does.
-    print(result.render(term.out.width if term.out.on else None))
+    # Keyed on the tty, not on colour: NO_COLOR turns `.on` off but not the width.
+    print(result.render(term.out.width if term.is_tty(term.out.stream) else None))
     print()
     if flips is not None:
         print(flips.render())
@@ -2038,7 +2151,7 @@ def cmd_brief(args: argparse.Namespace) -> int:
     from .brief import render
     from .prove.receipt import Receipt
 
-    r = Receipt.from_json(pathlib.Path(args.receipt).read_text())
+    r = _from_file(args.receipt, Receipt.from_json)
     page = render(r, title=args.title)
     if args.out:
         out = pathlib.Path(args.out)
@@ -2056,7 +2169,7 @@ def cmd_receipt(args: argparse.Namespace) -> int:
     """Render or verify a receipt someone handed you."""
     from .prove.receipt import _NON_EVIDENTIARY, Receipt, verify
 
-    r = Receipt.from_json(pathlib.Path(args.receipt).read_text())
+    r = _from_file(args.receipt, Receipt.from_json)
     if getattr(args, "json", False) and not args.against:
         # A receipt exists to be checked by someone who was not there. That
         # audience is increasingly an agent, and the only way to read a verdict
@@ -2071,8 +2184,21 @@ def cmd_receipt(args: argparse.Namespace) -> int:
         print()
         return 0
 
-    other = Receipt.from_json(pathlib.Path(args.against).read_text())
+    other = _from_file(args.against, Receipt.from_json)
     ok, diffs = verify(r, other)
+    if getattr(args, "json", False):
+        print(
+            json.dumps(
+                {
+                    "verified": ok,
+                    "digest": r.digest(),
+                    "against_digest": other.digest(),
+                    "differences": [d.render() for d in diffs],
+                },
+                indent=2,
+            )
+        )
+        return 0 if ok else 1
     print()
     if ok:
         if r.digest() == other.digest():
@@ -2259,7 +2385,7 @@ def cmd_learn(args: argparse.Namespace) -> int:
         # One lesson by 1-indexed number
         idx = lesson_n - 1
         if idx < 0 or idx >= len(lessons_in_track):
-            raise ValueError(
+            raise UsageError(
                 f"lesson {lesson_n} is out of range for track {track!r} (1–{len(lessons_in_track)})"
             )
         results = [_learn.render(lessons_in_track[idx], ctx)]
@@ -2457,7 +2583,7 @@ def build_parser() -> argparse.ArgumentParser:
     f.add_argument(
         "--context", type=_size_arg, default="32k", help="context length, e.g. 8k, 32k, 128000"
     )
-    f.add_argument("--concurrency", type=int, default=1, help="simultaneous requests")
+    f.add_argument("--concurrency", type=_pos_int, default=1, help="simultaneous requests")
     f.add_argument("--explain", metavar="MODEL_ID", help="show the arithmetic for one model")
     f.add_argument("--json", action="store_true", help="machine-readable output")
     f.add_argument("--quiet", action="store_true", help="hide the NOT FEASIBLE section")
@@ -2466,7 +2592,7 @@ def build_parser() -> argparse.ArgumentParser:
     w = sub.add_parser("where", help="which hardware can run a given model")
     w.add_argument("model", help="catalogue model id, e.g. glm-5.2")
     w.add_argument("--context", type=_size_arg, default="32k", help="context length, e.g. 8k, 32k")
-    w.add_argument("--concurrency", type=int, default=1, help="simultaneous requests")
+    w.add_argument("--concurrency", type=_pos_int, default=1, help="simultaneous requests")
     w.add_argument("--json", action="store_true", help="machine-readable output")
     w.add_argument("--quiet", action="store_true", help="hide the WILL NOT RUN section")
     w.set_defaults(fn=cmd_where)
@@ -2525,7 +2651,7 @@ def build_parser() -> argparse.ArgumentParser:
     b.add_argument("description", nargs="*", help='e.g. "coding assistant for 20 engineers"')
     b.add_argument("--on", help="hardware profile id; omit to detect this machine")
     b.add_argument(
-        "--concurrency", type=int, help="requests in flight at once; overrides the description"
+        "--concurrency", type=_pos_int, help="requests in flight at once; overrides the description"
     )
     b.add_argument(
         "--context",
@@ -2574,7 +2700,7 @@ def build_parser() -> argparse.ArgumentParser:
     r.add_argument("--context", type=_size_arg, default="32k", help="context length, e.g. 8k, 32k")
     r.add_argument(
         "--concurrency",
-        type=int,
+        type=_pos_int,
         default=4,
         help="simultaneous requests to tune for (a server is not a single-stream benchmark)",
     )
@@ -2615,7 +2741,7 @@ def build_parser() -> argparse.ArgumentParser:
     ho = sub.add_parser("host", help="where to run a model this machine cannot; free tiers first")
     ho.add_argument("model", help="catalogue model id, e.g. deepseek-v3")
     ho.add_argument("--context", type=_size_arg, default="32k", help="context length, e.g. 8k, 32k")
-    ho.add_argument("--concurrency", type=int, default=4, help="simultaneous requests")
+    ho.add_argument("--concurrency", type=_pos_int, default=4, help="simultaneous requests")
     ho.add_argument(
         "--quant", help="force a quantisation; default is the best that fits each shape"
     )
@@ -2651,7 +2777,7 @@ def build_parser() -> argparse.ArgumentParser:
     )
     bx.add_argument(
         "--concurrency",
-        type=int,
+        type=_pos_int,
         default=8,
         help="simultaneous requests to tune for (a box is published for a fleet)",
     )
@@ -2826,7 +2952,7 @@ def build_parser() -> argparse.ArgumentParser:
     )
     mg.add_argument(
         "--bar",
-        type=float,
+        type=_bar_arg,
         default=0.9,
         help="equivalence bar; a cluster moves only when the whole interval clears it",
     )
@@ -2889,7 +3015,7 @@ def build_parser() -> argparse.ArgumentParser:
     )
     ms.add_argument(
         "--concurrency",
-        type=int,
+        type=_pos_int,
         default=1,
         help="concurrency for the roofline estimate; requests are still sent one at a time",
     )
@@ -2904,7 +3030,9 @@ def build_parser() -> argparse.ArgumentParser:
     g.add_argument(
         "--available", action="append", help="a candidate model that exists now (repeatable)"
     )
-    g.add_argument("--today", help="ISO date to evaluate against (default: today)")
+    g.add_argument(
+        "--today", type=_iso_date_arg, help="ISO date to evaluate against (default: today)"
+    )
     g.add_argument(
         "--fail-on",
         dest="fail_on",
@@ -2924,7 +3052,7 @@ def build_parser() -> argparse.ArgumentParser:
     ad.add_argument(
         "--context", type=_size_arg, default="32k", help="planned context length, e.g. 32k"
     )
-    ad.add_argument("--concurrency", type=int, default=1, help="planned requests in flight")
+    ad.add_argument("--concurrency", type=_pos_int, default=1, help="planned requests in flight")
     ad.add_argument(
         "--workload",
         default="interactive",
@@ -2993,7 +3121,7 @@ def build_parser() -> argparse.ArgumentParser:
     pv.add_argument("--issued", default="", help="ISO date stamped on the receipt")
     pv.add_argument(
         "--bar",
-        type=float,
+        type=_bar_arg,
         default=0.90,
         help="equivalence bar; a cluster moves only when the whole interval clears it",
     )
@@ -3104,7 +3232,7 @@ def build_parser() -> argparse.ArgumentParser:
     pv.add_argument(
         "--incumbent-cost",
         dest="incumbent_cost",
-        type=float,
+        type=_cost_arg,
         help=(
             "what you spend on the incumbent per month, in dollars. Without it "
             "the report says the saving is unknown rather than guessing one — a "
@@ -3114,7 +3242,7 @@ def build_parser() -> argparse.ArgumentParser:
     pv.add_argument(
         "--candidate-cost",
         dest="candidate_cost",
-        type=float,
+        type=_cost_arg,
         help=(
             "what the candidate would cost per month. `onpar fit` and "
             "`onpar host` both estimate this for self-hosting; pass the "
@@ -3239,7 +3367,8 @@ def main(argv: list[str] | None = None) -> int:
     # unsupported platform, and it was not in this tuple — so `onpar desktop`
     # on Linux printed a traceback, breaking the convention stated two lines
     # down. The modules raise it deliberately as "this environment cannot do
-    # what you asked", which is a sentence-and-exit-2, not a crash.
+    # what you asked", which is a sentence-and-exit-1, not a crash: the
+    # invocation was fine, the answer is no.
     except (KeyError, ValueError, OSError, RuntimeError) as e:
         # Convention: a bad path, an altered receipt or an unparseable date is a
         # nonzero exit with a sentence, never a traceback. `json.JSONDecodeError`
@@ -3261,22 +3390,13 @@ def main(argv: list[str] | None = None) -> int:
                 f"(or {EVENTS_ENV}=/path/to/file.log). Nothing leaves this machine.",
                 file=sys.stderr,
             )
-        # 1, not 2. `2` is argparse's *usage error* and it used to be returned
-        # for everything nonzero, so a caller could not tell "you called me
-        # wrong" (fix the invocation, do not retry) from "the world did not
-        # cooperate" (the call was fine, retry or report). An agent that cannot
-        # separate those either retries a malformed command forever or abandons
-        # a transient network failure. The one place `2` survives is a missing
-        # required argument, which is what argparse itself would have said.
-        #
-        # The split is drawn at the argparse boundary, and that is not a perfect
-        # proxy for intent: `--samples 1` is rejected by `measure` itself rather
-        # than by argparse, so it lands on 1 despite being an invocation the
-        # caller should fix rather than retry. Splitting those out needs a
-        # distinct exception type raised at every argument check, which is a
-        # wider change than this one. Worth knowing before treating 1 as
-        # "always safe to retry".
-        return 1
+        # 2 means the invocation itself was wrong (fix it, do not retry); 1 means
+        # the call was well-formed and the world did not cooperate or the answer
+        # is no. Argparse says 2 for what it catches; the checks that cannot
+        # live there raise `UsageError`, and a `KeyError` is an unknown id
+        # (model, hardware profile). Anything else stays 1. A bare `ValueError`
+        # raised for a bad argument is therefore still 1: raise `UsageError`.
+        return 2 if isinstance(e, (KeyError, UsageError)) else 1
 
 
 if __name__ == "__main__":

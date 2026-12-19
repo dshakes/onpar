@@ -820,7 +820,7 @@ def test_the_cli_refuses_a_judge_it_could_not_disclose(
 
     code = cli.main(["prove", _evalset(tmp_path / "e.json", 4), *flags])
     err = capsys.readouterr().err
-    assert code == 1
+    assert code == 2
     assert message in err, err
     assert "Traceback" not in err
 
@@ -1033,6 +1033,109 @@ def test_the_eta_says_nothing_when_it_would_be_a_guess():
     assert Progress(done=10, total=10, failed=0, seconds=5.0).eta_seconds is None
     mid = Progress(done=5, total=10, failed=0, seconds=10.0)
     assert mid.eta_seconds == pytest.approx(10.0)
+
+
+# --- a dead endpoint stops early ---------------------------------------------
+
+
+def _refusing(calls: list[int], *, answer_after: int | None = None):
+    """A `_once` stand-in: refuses every connection, or answers from call N on."""
+    import onpar.prove.collect as C
+
+    def once(url, payload, headers, timeout):
+        calls.append(1)
+        time.sleep(0.02)  # a real round trip, so the consumer can react before the queue drains
+        if answer_after is not None and len(calls) > answer_after:
+            return ok("hi")[1]
+        raise C._Failed(f"{C.UNREACHABLE} {url} — [Errno 61] Connection refused")
+
+    return once
+
+
+def test_an_endpoint_that_refuses_every_connection_stops_after_a_handful(monkeypatch):
+    import onpar.prove.collect as C
+
+    calls: list[int] = []
+    monkeypatch.setattr(C, "_once", _refusing(calls))
+    got = gather(items(60), "http://x/v1", workers=1)
+
+    assert len(calls) <= C.ABORT_AFTER_UNREACHABLE + 3, "in-flight requests may finish"
+    assert len(got.replies) == 60, "still one reply per item"
+    # Not a race: refusals return at once, so eight workers could drain the
+    # queue before the collecting thread reads five results. The decision is
+    # made where the request is, which bounds the attempts whatever the timing.
+    calls.clear()
+    again = gather(items(400), "http://x/v1", workers=8)
+    assert len(calls) <= C.ABORT_AFTER_UNREACHABLE + 8 - 1, len(calls)
+    assert len(again.replies) == 400
+    assert not got.items and all(not r.ok for r in got.replies)
+    assert "could not reach" in got.replies[-1].reason
+    assert "not asked" in got.replies[-1].reason
+
+
+def test_an_answer_after_giving_up_resumes_the_skipped_items(monkeypatch):
+    """Five refusals trip the abort while slower requests are still out. Those
+    were paid for: an answer that lands is kept, never relabelled "not asked"."""
+    import threading
+    import time
+
+    import onpar.prove.collect as C
+
+    lock = threading.Lock()
+    out = threading.Event()
+    calls: list[int] = []
+    answers: list[int] = []
+
+    def once(url, payload, headers, timeout):
+        with lock:
+            calls.append(1)
+            n = len(calls)
+        if n <= C.ABORT_AFTER_UNREACHABLE:
+            out.wait(2)  # refuse only once a slower request is already out
+            raise C._Failed(f"{C.UNREACHABLE} {url} — refused")
+        out.set()
+        time.sleep(0.3)  # still out when the fifth refusal is counted
+        with lock:
+            answers.append(n)
+        return ok("hi")[1]
+
+    monkeypatch.setattr(C, "_once", once)
+    got = gather(items(60), "http://x/v1", workers=8)
+
+    assert answers, "some request was in flight when the abort fired"
+    # An answer after giving up proves the endpoint is alive, so the items
+    # skipped in between are asked after all: five refusals, the rest answered.
+    assert len(got.replies) == 60 and len(calls) == 60
+    assert len(got.items) == len(answers) == 60 - C.ABORT_AFTER_UNREACHABLE
+
+
+def test_an_endpoint_that_fails_intermittently_is_collected_in_full(monkeypatch):
+    # Three refusals then answers: under the limit, so nothing is skipped.
+    import onpar.prove.collect as C
+
+    calls: list[int] = []
+    monkeypatch.setattr(C, "_once", _refusing(calls, answer_after=C.ABORT_AFTER_UNREACHABLE - 2))
+    got = gather(items(30), "http://x/v1", workers=1)
+
+    assert len(calls) == 30, "every item was asked"
+    assert len(got.items) == 30 - (C.ABORT_AFTER_UNREACHABLE - 2)
+
+
+def test_connection_failures_after_the_first_answer_never_abort(monkeypatch):
+    import onpar.prove.collect as C
+
+    calls: list[int] = []
+
+    def once(url, payload, headers, timeout):
+        calls.append(1)
+        if len(calls) == 1:
+            return ok("hi")[1]
+        raise C._Failed(f"{C.UNREACHABLE} {url} — refused")
+
+    monkeypatch.setattr(C, "_once", once)
+    got = gather(items(40), "http://x/v1", workers=1)
+    assert len(calls) == 40
+    assert len(got.items) == 1
 
 
 def test_collection_render_escapes_terminal_controls_from_the_endpoint():

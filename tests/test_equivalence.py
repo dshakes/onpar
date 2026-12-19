@@ -907,3 +907,17 @@ def test_the_verdict_says_on_par_and_off_par():
     assert "on par" in rendered and "%" in rendered, rendered
     # `?` keeps its own word rather than borrowing a verdict.
     assert score(0, 0).render_verdict().startswith("?")
+
+
+def test_clusters_sharing_a_sixteen_char_prefix_get_distinguishable_headers():
+    """Four columns read `free text · <=1k` and could not be told apart."""
+    from onpar.prove.equivalence import CandidateReport, ClusterScore, Matrix
+
+    names = [f"free text · <=1k context #{n}" for n in (1, 2, 3)] + ["structured JSON · <=1k"]
+    cl = tuple(ClusterScore(f"k{i}", n, 0.25, wilson(9, 10), 0) for i, n in enumerate(names))
+    m = Matrix(candidates=[CandidateReport("cand", cl)])
+    head = m.render().splitlines()[0]
+    cells = [head[22:][i : i + 18].strip() for i in range(0, len(head) - 22, 18)]
+    assert len(set(cells)) == 4, cells
+    assert all(len(c) <= 16 for c in cells), "the table did not widen"
+    assert cells[3] == "structured JSON", "a unique prefix renders exactly as before"

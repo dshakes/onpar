@@ -171,11 +171,32 @@ fn without_a_configured_token_one_is_written_owner_only_and_never_printed() {
         }
         std::thread::sleep(std::time::Duration::from_millis(20));
     }
-    std::thread::sleep(std::time::Duration::from_millis(200));
+    // Read the banner up to the control line instead of sleeping a fixed time:
+    // on a loaded runner the line could land after a 200 ms wait had expired.
+    // EOF (the gateway died) ends the loop too, and the assert below reports it.
+    // Read on a thread and wait with a deadline, so a gateway that never prints
+    // the line fails this test instead of hanging it.
+    let stdout = child.stdout.take().expect("stdout");
+    let (tx, rx) = std::sync::mpsc::channel();
+    std::thread::spawn(move || {
+        use std::io::BufRead;
+        let mut seen = String::new();
+        for line in std::io::BufReader::new(stdout).lines() {
+            let Ok(line) = line else { break };
+            seen.push_str(&line);
+            seen.push('\n');
+            if line.contains("control") {
+                break;
+            }
+        }
+        let _ = tx.send(seen);
+    });
+    let banner = rx
+        .recv_timeout(std::time::Duration::from_secs(10))
+        .unwrap_or_default();
     let _ = child.kill();
     let out = child.wait_with_output().expect("output");
-    let text =
-        String::from_utf8_lossy(&out.stdout).to_string() + &String::from_utf8_lossy(&out.stderr);
+    let text = banner + &String::from_utf8_lossy(&out.stderr);
 
     let token = std::fs::read_to_string(&token_file).expect("token");
     let mode = std::fs::metadata(&token_file)

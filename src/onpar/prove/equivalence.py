@@ -537,7 +537,16 @@ class Matrix:
         # candidate's excluded items next to a recommendation to migrate to a
         # different one attributes a real measurement to the wrong model.
         disclosed = (best or self.candidates[0]).clusters
-        head = f"{'':<22}" + "".join(f"{c.name[:16]:>18}" for c in header_clusters)
+        # A 16-char prefix shared by several clusters ("free text · <=1k") made
+        # their columns indistinguishable. Only those names are shortened from
+        # both ends instead, so the part that differs survives; a name with a
+        # unique prefix renders exactly as before.
+        prefixes = [c.name[:16] for c in header_clusters]
+        labels = [
+            c.name[:7] + "…" + c.name[-8:] if prefixes.count(pre) > 1 and len(c.name) > 16 else pre
+            for c, pre in zip(header_clusters, prefixes, strict=True)
+        ]
+        head = f"{'':<22}" + "".join(f"{lab:>18}" for lab in labels)
         table_at = len(out)
         out.append(head)
         out.append(

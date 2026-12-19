@@ -42,8 +42,8 @@ and no public benchmark can either, because it has never seen your traffic.
 ```bash
 onpar observe --upstream https://api.openai.com/v1   # record, redacted before storage
 onpar distill                                        # cluster it into an eval set
-onpar prove evalset.json --incumbent-cost 2847 --candidate-cost 317 \
-    --traffic-window '14 days' --resume run
+onpar prove evalset.json --candidate-endpoint http://127.0.0.1:8000/v1 \
+    --incumbent-cost 2847 --candidate-cost 317 --traffic-window '14 days' --resume run
 onpar brief receipt.json --out brief.html            # one page for whoever signs off
 ```
 
