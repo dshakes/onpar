@@ -64,8 +64,15 @@ jobs:
     # (this one, the publishers, homebrew) and leaving `build-compiled`
     # unlocked means a runner shortage on one matrix leg can no longer block
     # any other release from starting.
+    #
+    # One group *per job*, never one shared by siblings. A concurrency group
+    # holds one running and one pending job, and a newer pending job cancels
+    # the older one. With six jobs on one `release` group, three publishers
+    # ready at once meant one was silently cancelled: 1.5.6 lost `homebrew` and
+    # `publish-core`, 1.5.7 lost `publish-gateway`. Per-job groups still stop
+    # two releases from running the same publisher at once, which was the point.
     concurrency:
-      group: release
+      group: release-build
       cancel-in-progress: false
     outputs:
       version: ${{ steps.ver.outputs.version }}
@@ -189,7 +196,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 15
     concurrency:
-      group: release
+      group: release-publish-pypi
       cancel-in-progress: false
     environment:
       name: pypi
@@ -420,7 +427,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 15
     concurrency:
-      group: release
+      group: release-publish-core
       cancel-in-progress: false
     environment:
       name: pypi-core
@@ -460,7 +467,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 15
     concurrency:
-      group: release
+      group: release-publish-gateway
       cancel-in-progress: false
     environment:
       name: pypi-gateway
@@ -492,7 +499,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 15
     concurrency:
-      group: release
+      group: release-publish-npm
       cancel-in-progress: false
     permissions:
       contents: read
@@ -628,7 +635,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 15
     concurrency:
-      group: release
+      group: release-homebrew
       cancel-in-progress: false
     permissions:
       contents: write

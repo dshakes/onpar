@@ -144,10 +144,16 @@ def test_a_queued_build_compiled_leg_cannot_block_later_releases():
     for name in locked_jobs:
         c = jobs[name].get("concurrency")
         assert c, f"{name} must serialize against other release runs via job-level concurrency"
-        assert c.get("group") == "release", f"{name} concurrency group: {c.get('group')!r}"
+        assert c.get("group") == f"release-{name}", f"{name} concurrency group: {c.get('group')!r}"
         assert c.get("cancel-in-progress") is False, (
             f"{name}: an in-progress release must not be cancelled by a newer one"
         )
+
+    # One group per job, never shared by siblings: a group holds one running and
+    # one pending job, and a newer pending job cancels the older. Six jobs on one
+    # `release` group silently cancelled a publisher in both 1.5.6 and 1.5.7.
+    groups = [jobs[name]["concurrency"]["group"] for name in locked_jobs]
+    assert len(set(groups)) == len(groups), f"sibling jobs share a concurrency group: {groups}"
 
 
 def test_the_release_workflow_still_fires_on_a_version_tag():
