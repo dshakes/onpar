@@ -3393,10 +3393,15 @@ def main(argv: list[str] | None = None) -> int:
         # 2 means the invocation itself was wrong (fix it, do not retry); 1 means
         # the call was well-formed and the world did not cooperate or the answer
         # is no. Argparse says 2 for what it catches; the checks that cannot
-        # live there raise `UsageError`, and a `KeyError` is an unknown id
-        # (model, hardware profile). Anything else stays 1. A bare `ValueError`
-        # raised for a bad argument is therefore still 1: raise `UsageError`.
-        return 2 if isinstance(e, (KeyError, UsageError)) else 1
+        # live there raise `UsageError`. Anything else stays 1. A bare
+        # `ValueError` raised for a bad argument is therefore still 1: raise
+        # `UsageError`.
+        #
+        # An unknown id (`KeyError`: model, hardware profile) is deliberately 1,
+        # not 2. The call is well-formed and the catalogue lacks that id, which
+        # `onpar catalog update` can change; the Homebrew formula's test pins
+        # this. Decided 1 Nov 2026, briefly reversed in 1.5.5, restored here.
+        return 2 if isinstance(e, UsageError) else 1
 
 
 if __name__ == "__main__":

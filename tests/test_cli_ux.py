@@ -69,9 +69,6 @@ def test_a_percentage_bar_names_the_fraction_meant(capsys):
         ["fit", "--context", "-5"],
         ["fit", "--context", "0"],
         ["fit", "--concurrency", "0"],
-        ["where", "nosuch"],
-        ["fit", "--explain", "nosuch"],
-        ["run", "nosuch", "--dry-run"],
         ["learn", "basics", "99"],
         ["guard", "r.json", "--today", "notadate"],
     ],
@@ -80,6 +77,22 @@ def test_a_wrong_invocation_exits_2(argv, capsys):
     rc, out, err = _run(argv, capsys)
     assert rc == 2, err
     assert "Traceback" not in err
+
+
+@pytest.mark.parametrize(
+    "argv",
+    [
+        ["where", "nosuch"],
+        ["fit", "--explain", "nosuch"],
+        ["run", "nosuch", "--dry-run"],
+        ["catalog", "nosuch"],
+    ],
+)
+def test_an_unknown_id_is_an_answer_exit_1_not_a_usage_error(argv, capsys):
+    """Well-formed, and the catalogue lacks the id: 1, as the Homebrew formula pins."""
+    rc, out, err = _run(argv, capsys)
+    assert rc == 1, err
+    assert "Traceback" not in err and "error" in err
 
 
 def test_a_well_formed_call_the_world_refused_still_exits_1(tmp_path, capsys):
