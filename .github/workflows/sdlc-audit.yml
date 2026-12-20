@@ -150,8 +150,17 @@ jobs:
             job_id="$(gh run view "$GITHUB_RUN_ID" --json jobs --jq '.jobs[] | select(.name == "audit") | .databaseId' 2>/dev/null || true)"
             log=""
             if [ -n "$job_id" ]; then
-              log="$(gh run view "$GITHUB_RUN_ID" --job "$job_id" --log 2>/dev/null || true)"
+              # `--allow-escape-sequences`: the Codex log is full of colour
+              # codes, and current `gh` refuses to output those without it. That
+              # refusal went to /dev/null, so `log` was always empty and every
+              # failure read as "could not classify" (#304-#315). Safe here: the
+              # log only goes into a variable that `grep` reads, never to a
+              # terminal. The jobs/<id>/logs endpoint serves a finished job's log
+              # even while the rest of this run is still going.
+              log="$(gh api --allow-escape-sequences "repos/$GITHUB_REPOSITORY/actions/jobs/$job_id/logs" 2>/tmp/log-err || true)"
             fi
+            echo "audit job ${job_id:-<not found>}: fetched ${#log} bytes of log"
+            [ -n "$log" ] || echo "log fetch error: $(head -c 300 /tmp/log-err 2>/dev/null)"
             # Seen on every PR from #304 to #313 (Dec 2026): the org behind the key
             # is on OpenAI's API-credits-with-ChatGPT benefit, which bars Codex.
             if printf '%s' "$log" | grep -qiE 'codex_byok_restricted'; then
