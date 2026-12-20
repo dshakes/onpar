@@ -150,7 +150,12 @@ jobs:
             job_id="$(gh run view "$GITHUB_RUN_ID" --json jobs --jq '.jobs[] | select(.name == "audit") | .databaseId' 2>/dev/null || true)"
             log=""
             if [ -n "$job_id" ]; then
-              log="$(gh run view "$GITHUB_RUN_ID" --job "$job_id" --log 2>/dev/null || true)"
+              # The jobs/<id>/logs endpoint, not `gh run view --log`: the latter
+              # refuses while the *run* is in progress, and this step is part of
+              # that run, so it always returned nothing and every failure read
+              # as "could not classify" (#304-#314). The endpoint serves a job's
+              # log as soon as that job is done.
+              log="$(gh api "repos/$GITHUB_REPOSITORY/actions/jobs/$job_id/logs" 2>/dev/null || true)"
             fi
             # Seen on every PR from #304 to #313 (Dec 2026): the org behind the key
             # is on OpenAI's API-credits-with-ChatGPT benefit, which bars Codex.
