@@ -152,7 +152,11 @@ jobs:
             if [ -n "$job_id" ]; then
               log="$(gh run view "$GITHUB_RUN_ID" --job "$job_id" --log 2>/dev/null || true)"
             fi
-            if printf '%s' "$log" | grep -qiE 'quota exceeded|insufficient_quota|billing'; then
+            # Seen on every PR from #304 to #313 (Dec 2026): the org behind the key
+            # is on OpenAI's API-credits-with-ChatGPT benefit, which bars Codex.
+            if printf '%s' "$log" | grep -qiE 'codex_byok_restricted'; then
+              why='the OpenAI **organization behind `OPENAI_API_KEY` cannot run Codex** while it is enrolled in the monthly API Credits benefit for ChatGPT subscribers (`codex_byok_restricted_by_api_credit_promo`). An org owner must leave that benefit at platform.openai.com, or the secret must use a key from another org. Re-running will not help.'
+            elif printf '%s' "$log" | grep -qiE 'quota exceeded|insufficient_quota|billing'; then
               why='the OpenAI **quota is exhausted**. This is a billing action: top up or raise the limit for the account behind `OPENAI_API_KEY` at platform.openai.com. Re-running will not help.'
             elif printf '%s' "$log" | grep -qiE 'reconnecting|connection|timed out|ECONNRESET'; then
               why='the Codex action lost its **connection** to the API. This is transient — re-running the job is worth a try, and no billing change is needed.'
