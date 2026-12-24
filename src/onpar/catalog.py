@@ -44,6 +44,19 @@ class ModelSpec:
     #: The published chat template opens a reasoning phase unless told not to
     #: (Qwen3's `enable_thinking`). Set only after reading the template.
     reasoning: bool = False
+    #: Hybrid attention. How many of `layers` keep a cache that grows with the
+    #: context. `None` means all of them, which is every model before 2026.
+    #: Read from the config's `layer_types`; never inferred from a model name.
+    kv_full_layers: int | None = None
+    #: What each of the OTHER layers keeps, in tokens: a sliding window's width
+    #: (Gemma 4: 1024, gpt-oss: 128). 0 for linear-attention layers (Qwen3.5),
+    #: whose recurrent state does not grow with context and is megabytes per
+    #: sequence. That state is not counted here; it sits inside the overhead.
+    kv_window: int = 0
+    #: The full-attention layers' own shape, when the config gives them one
+    #: (Gemma 4: `num_global_key_value_heads`, `global_head_dim`).
+    kv_full_heads: int | None = None
+    kv_full_head_dim: int | None = None
 
     @property
     def is_moe(self) -> bool:
@@ -63,8 +76,31 @@ class ModelSpec:
         if self.kv_scheme == "mla" and self.kv_lora_rank:
             per_layer = self.kv_lora_rank
         else:
-            per_layer = 2 * self.kv_heads * self.head_dim
-        return per_layer * self.layers * kv_dtype_bytes
+            per_layer = (
+                2 * (self.kv_full_heads or self.kv_heads) * (self.kv_full_head_dim or self.head_dim)
+            )
+        # Only full-attention layers grow with context. Charging a sliding or
+        # linear layer for the whole context overstated Qwen3.5 by 4x and
+        # Gemma 4 at long context by more: the fourth way to get this wrong.
+        full = self.layers if self.kv_full_layers is None else self.kv_full_layers
+        return per_layer * full * kv_dtype_bytes
+
+    def kv_window_bytes(self, kv_dtype_bytes: int = 2) -> int:
+        """KV a sequence holds whatever its context: the sliding-window layers.
+
+        Charged in full even for a context shorter than the window, which
+        overstates a very short context by at most this figure.
+        """
+        if self.kv_full_layers is None:
+            return 0
+        local = self.layers - self.kv_full_layers
+        return 2 * self.kv_heads * self.head_dim * local * self.kv_window * kv_dtype_bytes
+
+    def kv_bytes(self, context: int, kv_dtype_bytes: int = 2) -> int:
+        """KV cache for one sequence at `context` tokens."""
+        return self.kv_bytes_per_token(kv_dtype_bytes) * context + self.kv_window_bytes(
+            kv_dtype_bytes
+        )
 
 
 def sources() -> list[Path]:
@@ -163,6 +199,10 @@ _TYPES: dict[str, tuple[tuple[type, ...], bool]] = {
     "kv_lora_rank": ((int,), True),
     "repo": ((str,), False),
     "reasoning": ((bool,), False),
+    "kv_full_layers": ((int,), True),
+    "kv_window": ((int,), False),
+    "kv_full_heads": ((int,), True),
+    "kv_full_head_dim": ((int,), True),
 }
 
 
@@ -185,7 +225,13 @@ def _check_types(spec: ModelSpec, path: Path) -> None:
     """
     for field, (types, positive) in _TYPES.items():
         value = getattr(spec, field)
-        if value is None and field in ("kv_lora_rank", "repo"):
+        if value is None and field in (
+            "kv_lora_rank",
+            "repo",
+            "kv_full_layers",
+            "kv_full_heads",
+            "kv_full_head_dim",
+        ):
             continue
         if type(value) not in types:  # not isinstance: bool is a subclass of int
             want = " or ".join(t.__name__ for t in types)
@@ -239,6 +285,17 @@ def _check_invariants(spec: ModelSpec, path: Path) -> None:
         raise ValueError(
             f"{path}: model {spec.id!r} has kv_scheme {spec.kv_scheme!r}, which the "
             f"solver cannot size. Known: {', '.join(sorted(_KNOWN_KV_SCHEMES))}"
+        )
+    if spec.kv_full_layers is not None and spec.kv_full_layers > spec.layers:
+        raise ValueError(
+            f"{path}: model {spec.id!r} has kv_full_layers {spec.kv_full_layers}, "
+            f"more than its {spec.layers} layers"
+        )
+    if spec.kv_window < 0 or (spec.kv_window and spec.kv_full_layers is None):
+        raise ValueError(
+            f"{path}: model {spec.id!r} has kv_window {spec.kv_window} but it must be "
+            f">= 0 and needs kv_full_layers: a window describes the layers that are "
+            f"not full attention, and none were declared"
         )
     if spec.kv_scheme == "mla" and not spec.kv_lora_rank:
         raise ValueError(
@@ -331,6 +388,21 @@ def demo() -> None:
     assert mla < gqa, f"MLA {mla} should be far below GQA {gqa}"
     # 64 layers x 2 x 8 heads x 128 dim x 2 bytes = 262144 B/token
     assert gqa == 64 * 2 * 8 * 128 * 2, gqa
+
+    # Hybrid attention: only the full layers grow with context, and a sliding
+    # window is a fixed cost per sequence. 12 of 24 layers, 128-token window.
+    from dataclasses import replace
+
+    dense = get("qwen3-32b")
+    hybrid = replace(dense, layers=24, kv_full_layers=12, kv_window=128)
+    per_layer = 2 * 8 * 128 * 2
+    assert hybrid.kv_bytes_per_token() == 12 * per_layer
+    assert hybrid.kv_window_bytes() == 12 * per_layer * 128
+    assert hybrid.kv_bytes(8192) == 12 * per_layer * 8192 + 12 * per_layer * 128
+    assert dense.kv_window_bytes() == 0 and dense.kv_bytes(100) == dense.kv_bytes_per_token() * 100
+    # Full layers with their own shape (Gemma 4's global heads).
+    shaped = replace(hybrid, kv_full_heads=4, kv_full_head_dim=512)
+    assert shaped.kv_bytes_per_token() == 12 * 2 * 4 * 512 * 2
 
     print(
         f"{len(models)} models · qwen3-32b q4 = {q3.weight_bytes('q4') / 1024**3:.1f} GB · "

@@ -226,8 +226,9 @@ def _basics_2(ctx: Context) -> LessonResult:
         "  vectors (K and V) for each layer.",
         "",
         f"  For {m.name} ({m.kv_scheme.upper()}):",
-        f"    per-token KV = {m.layers} layers × 2 × {m.kv_heads} KV-heads"
-        f" × {m.head_dim} dim × 2 bytes",
+        f"    per-token KV = {m.layers if m.kv_full_layers is None else m.kv_full_layers}"
+        f" layers × 2 × {m.kv_full_heads or m.kv_heads} KV-heads"
+        f" × {m.kv_full_head_dim or m.head_dim} dim × 2 bytes",
         f"               = {kv_per_tok:,} bytes/token",
         "",
         f"  At {ctx_tokens:,} tokens context, concurrency 1:",
@@ -985,7 +986,7 @@ def _servable(ctx: Context) -> ModelSpec:
 
 def _read_gb(m: ModelSpec, quant: str, context: int) -> float:
     """Bytes decode reads per token, in GB: active weights plus the KV cache."""
-    return (m.active_b * 1e9 * QUANT_BITS[quant] / 8 + m.kv_bytes_per_token() * context) / GB
+    return (m.active_b * 1e9 * QUANT_BITS[quant] / 8 + m.kv_bytes(context)) / GB
 
 
 def _tps(f: Fit) -> float:

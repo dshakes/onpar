@@ -104,7 +104,7 @@ class Fit:
         weight_read = self.model.active_b * 1e9 * QUANT_BITS[self.quant] / 8
         if weight_read <= 0:
             return None
-        kv_read = self.model.kv_bytes_per_token() * self.context
+        kv_read = self.model.kv_bytes(self.context)
         return (self.concurrency * self.effective_bw) / (weight_read + self.concurrency * kv_read)
 
     @property
@@ -160,6 +160,20 @@ class Fit:
             + ("   (MoE: ALL experts resident)" if m.is_moe else ""),
             f"  kv cache  {kv_per_tok:,} B/tok x {self.context:,} tok x {self.concurrency}"
             f"   = {self.kv_bytes / GB:6.1f} GB   ({m.kv_scheme.upper()})",
+            *(
+                [
+                    f"            {m.kv_full_layers} of {m.layers} layers are full attention; the "
+                    f"rest keep "
+                    + (
+                        f"a {m.kv_window:,}-token window, "
+                        f"{m.kv_window_bytes() / GB:.2f} GB per sequence (included)"
+                        if m.kv_window
+                        else "a fixed-size state that is not counted (inside overhead)"
+                    )
+                ]
+                if m.kv_full_layers is not None
+                else []
+            ),
             f"  overhead  {OVERHEAD_FRACTION:.0%} of weights + {OVERHEAD_FLOOR / GB:.1f} GB floor"
             f"      = {self.overhead_bytes / GB:6.1f} GB",
             f"  {'-' * 62}",
@@ -169,7 +183,7 @@ class Fit:
         ]
         if self.tokens_per_sec:
             weights_read = m.active_b * 1e9 * QUANT_BITS[self.quant] / 8
-            kv_read = m.kv_bytes_per_token() * self.context
+            kv_read = m.kv_bytes(self.context)
             lines += [
                 "",
                 "  decode is bandwidth-bound, and reads both:",
@@ -229,7 +243,7 @@ def solve(model: ModelSpec, quant: str, hw: Hardware, context: int, concurrency:
     if context < 1:
         raise ValueError(f"context must be >= 1, got {context}")
     w = model.weight_bytes(quant)
-    kv = model.kv_bytes_per_token() * context * concurrency
+    kv = model.kv_bytes(context) * concurrency
     tps = None
     effective_bw = None
     if hw.bandwidth_gbps:
@@ -247,7 +261,7 @@ def solve(model: ModelSpec, quant: str, hw: Hardware, context: int, concurrency:
         # batched case amortises weights across the batch and needs its own
         # derivation, not a factor bolted on here.
         read_per_token = model.active_b * 1e9 * QUANT_BITS[quant] / 8
-        read_per_token += model.kv_bytes_per_token() * context
+        read_per_token += model.kv_bytes(context)
         effective_bw = hw.bandwidth_gbps * 1e9 * BANDWIDTH_EFFICIENCY
         tps = effective_bw / read_per_token
     return Fit(
@@ -265,8 +279,9 @@ def max_context(model: ModelSpec, quant: str, hw: Hardware, concurrency: int = 1
     # this was only reachable from the library and the SDK — which is exactly
     # who would hit it, since a caller computing a ceiling is likelier to pass a
     # loop variable than a validated flag.
-    per_tok = model.kv_bytes_per_token() * max(1, concurrency)
-    return min(model.max_context, int(spare / per_tok))
+    # What is left per sequence after the part that does not grow with context.
+    per_seq = spare / max(1, concurrency) - model.kv_window_bytes()
+    return min(model.max_context, max(0, int(per_seq / model.kv_bytes_per_token())))
 
 
 def max_concurrency(model: ModelSpec, quant: str, hw: Hardware, context: int) -> int:
@@ -275,7 +290,7 @@ def max_concurrency(model: ModelSpec, quant: str, hw: Hardware, context: int) ->
     if spare <= 0:
         return 0
     # Same guard as `max_context`: `context=0` divided by zero.
-    return int(spare / (model.kv_bytes_per_token() * max(1, context)))
+    return int(spare / model.kv_bytes(max(1, context)))
 
 
 def quant_preference(quants: tuple[str, ...]) -> list[str]:
