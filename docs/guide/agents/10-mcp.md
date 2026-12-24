@@ -108,3 +108,5 @@ the pipe.
 
 Next: [say what you are building](20-conversation.md) and let `onpar build` ask
 the rest.
+
+Building a product on top of onpar? Read [how to embed it](30-embed.md).
