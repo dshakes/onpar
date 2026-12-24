@@ -68,8 +68,45 @@ MTP_NATIVE = ("deepseek-v3", "deepseek-v4", "mimo", "longcat", "glm-4.5", "glm-5
 #: Speculative methods that load a SEPARATE draft checkpoint, so a bare method
 #: name is not a runnable config. `mtp` is absent on purpose: those families
 #: carry the head in the checkpoint already, which is the whole point of
-#: `MTP_NATIVE`. Verified against vLLM's speculative-decoding docs, 2026-07-28.
-DRAFT_REQUIRED = frozenset({"eagle", "eagle3", "draft_model", "medusa"})
+#: `MTP_NATIVE`. `medusa` is gone: vLLM removed the method, and naming it now
+#: fails validation rather than loading anything.
+#: Verified: vllm/config/speculative.py `SpeculativeMethod` at v0.35.0 (2026-12-23).
+DRAFT_REQUIRED = frozenset({"eagle", "eagle3", "draft_model", "dflash", "dspark"})
+
+#: Speculative methods that draft from the prompt or the request history and
+#: load nothing. A bare name is a complete config for these.
+DRAFTLESS = frozenset({"ngram", "ngram_gpu", "suffix"})
+
+#: Every method vLLM's `--speculative-config` validates. Anything else is
+#: refused here, because vLLM refuses it at start-up and names the same list.
+#: Verified: vllm/config/speculative.py `SpeculativeMethod` at v0.35.0 (2026-12-23).
+VLLM_SPECULATIVE = DRAFT_REQUIRED | DRAFTLESS | {"mtp", "dfly"}
+
+#: The planner's method name -> SGLang's `--speculative-algorithm` value, for the
+#: methods whose meaning matches. `mtp` and `draft_model` are absent on purpose:
+#: SGLang has NEXTN and STANDALONE, and whether those are the same thing was not
+#: established, so they are refused rather than guessed.
+#: Verified: sglang/srt/arg_groups/fields/spec.py at v1.0.1 (2026-12-23).
+SGLANG_SPECULATIVE = {
+    "eagle": "EAGLE",
+    "eagle3": "EAGLE3",
+    "dflash": "DFLASH",
+    "dspark": "DSPARK",
+    "ngram": "NGRAM",
+}
+
+#: The planner's method name -> llama-server's `--spec-type`. A plain draft GGUF
+#: is `draft-simple`, and it has to be said: the type defaults to `none`, so a
+#: draft model alone loads and never drafts.
+#: Verified: `llama-server --help` on build 10210 and common/arg.cpp at b13678
+#: (2026-12-23).
+LLAMACPP_SPEC_TYPE = {
+    "draft_model": "draft-simple",
+    "eagle3": "draft-eagle3",
+    "mtp": "draft-mtp",
+    "dflash": "draft-dflash",
+    "dspark": "draft-dspark",
+}
 
 
 #: Ranks vLLM's `--max-lora-rank` actually accepts. It is a choice list, not a
@@ -108,22 +145,28 @@ _VLLM_TOOL_PARSERS: tuple[tuple[str, str], ...] = (
     # V3.1 must precede V3 — "DeepSeek-V3" is a substring of "DeepSeek-V3.1".
     ("deepseek-ai/DeepSeek-V3.1", "deepseek_v31"),
     ("deepseek-ai/DeepSeek-V3", "deepseek_v3"),
-    ("THUDM/glm-4.5", "glm45"),
-    ("THUDM/glm-4.7", "glm47"),
+    # The repos vLLM's page lists are under `zai-org`, and matching is
+    # case-sensitive: the old `THUDM/glm-4.5` key matched none of them.
+    ("zai-org/GLM-4.5", "glm45"),
+    ("zai-org/GLM-4.6", "glm45"),
+    ("zai-org/GLM-4.7", "glm47"),
     ("moonshotai/Kimi-K2", "kimi_k2"),
 )
 
 #: Tool-call parser name for SGLang, same key convention as above.
-#: Verified: sgl-project/sglang function_call_parser.py ToolCallParserEnum (2026-10-31).
+#: SGLang 1.0 removed `qwen25` and `glm45` (`REMOVED_CHOICES` in
+#: arg_groups/choices.py); passing either now stops the server at start-up.
+#: Verified: sglang/srt/function_call/function_call_parser.py at v1.0.1 (2026-12-23).
 _SGLANG_TOOL_PARSERS: tuple[tuple[str, str], ...] = (
     ("Qwen/Qwen3-Coder", "qwen3_coder"),
-    ("Qwen/", "qwen25"),
+    ("Qwen/", "qwen"),
     ("meta-llama/", "llama3"),
     ("mistralai/", "mistral"),
     ("deepseek-ai/DeepSeek-V3.1", "deepseekv31"),
     ("deepseek-ai/DeepSeek-V3", "deepseekv3"),
-    ("THUDM/glm-4.5", "glm45"),
-    ("THUDM/glm-4.7", "glm47"),
+    ("zai-org/GLM-4.5", "glm"),
+    ("zai-org/GLM-4.6", "glm"),
+    ("zai-org/GLM-4.7", "glm47"),
     ("moonshotai/Kimi-K2", "kimi_k2"),
 )
 
@@ -410,11 +453,14 @@ class VllmAdapter(Adapter):
                     ("--enable-chunked-prefill", "--max-num-batched-tokens", str(value))
                 )
             case Setting.PREFIX_REUSE:
-                # Opt-in here. Contrast SGLang below.
+                # On by default (`enable_prefix_caching: bool = True`), so "off"
+                # is the half that needs a flag. This used to emit nothing for
+                # off and say "off by default", which left the cache on.
+                # Verified: vllm/config/cache.py at v0.35.0 (2026-12-23).
                 return (
                     Translated(("--enable-prefix-caching",))
                     if value
-                    else Translated((), "prefix caching is off by default in vLLM")
+                    else Translated(("--no-enable-prefix-caching",))
                 )
             case Setting.SPECULATIVE:
                 if not value or value == "off":
@@ -427,6 +473,12 @@ class VllmAdapter(Adapter):
                 # Verified: docs.vllm.ai/en/stable/features/speculative_decoding/mtp
                 # (checked 2026-07-28).
                 spec = json.loads(_speculative_json(value))
+                if spec.get("method") not in VLLM_SPECULATIVE:
+                    return Unsupported(
+                        setting,
+                        f"vLLM has no speculative method {spec.get('method')!r}; it "
+                        f"takes one of {', '.join(sorted(VLLM_SPECULATIVE))}",
+                    )
                 if spec.get("method") in DRAFT_REQUIRED and not spec.get("model"):
                     # One layer below the bug above, and worse. EAGLE3 is a draft
                     # *model*, not a mode: every example in vLLM's docs names a
@@ -613,12 +665,27 @@ class SglangAdapter(Adapter):
             case Setting.SPECULATIVE:
                 if not value or value == "off":
                     return Translated((), "speculative decoding is off by default")
-                return Unsupported(
-                    setting,
-                    "SGLang's speculative flags were not on the verified page; "
-                    "run `python3 -m sglang.launch_server --help` and add them "
-                    "rather than guessing at the family name",
-                )
+                spec = value if isinstance(value, dict) else {"method": str(value)}
+                algorithm = SGLANG_SPECULATIVE.get(str(spec.get("method")))
+                if algorithm is None:
+                    return Unsupported(
+                        setting,
+                        f"no verified SGLang algorithm for {spec.get('method')!r}; "
+                        f"mapped today: {', '.join(sorted(SGLANG_SPECULATIVE))}",
+                    )
+                argv = ["--speculative-algorithm", algorithm]
+                if algorithm != "NGRAM":
+                    if not spec.get("model"):
+                        return Unsupported(
+                            setting,
+                            f"{algorithm} needs a trained draft checkpoint and none was "
+                            'named; pass a speculative config carrying "model": '
+                            '"<org>/<draft-repo>"',
+                        )
+                    argv += ["--speculative-draft-model-path", str(spec["model"])]
+                # The step, top-k and draft-token counts are left to SGLang: it
+                # wants all three or none, and none reads them off the checkpoint.
+                return Translated(tuple(argv))
             case Setting.LORA_FLEET:
                 # Same intent, a genuinely different dialect: `--lora-paths`
                 # rather than `--lora-modules`, and the batch cap is
@@ -826,6 +893,18 @@ class MlxAdapter(Adapter):
                 gaps.append(out)
             else:
                 argv.extend(out.argv)
+        # A draft model makes the server unbatchable (`is_batchable = draft_model
+        # is None`), so with both flags it accepts N and serves one at a time.
+        # Verified: mlx_lm/server.py at v0.32.2 (2026-12-23).
+        if "--draft-model" in argv and int(settings.get(Setting.MAX_CONCURRENT) or 1) > 1:
+            gaps.append(
+                Unsupported(
+                    Setting.MAX_CONCURRENT,
+                    "mlx_lm.server stops batching when a draft model is loaded, so "
+                    "requests run one at a time whatever --decode-concurrency says; "
+                    "drop the draft model or serve a single user",
+                )
+            )
         return argv, gaps
 
 
@@ -915,9 +994,12 @@ class LlamaCppAdapter(Adapter):
                     return Unsupported(
                         setting, "llama-server always batches prefill; there is no off switch"
                     )
-                # The physical batch is the prefill chunk; --batch-size is the
-                # logical one and is a different quantity.
-                return Translated(("--ubatch-size", str(value)))
+                # The physical batch is the prefill chunk, and it cannot exceed
+                # the logical one: llama.cpp takes min(n_batch, n_ubatch), and
+                # --batch-size defaults to 2048. Emitting --ubatch-size alone
+                # cut the planner's 8192 batch chunk to 2048 without a word.
+                # Verified: src/llama-context.cpp at b13678 (2026-12-23).
+                return Translated(("--batch-size", str(value), "--ubatch-size", str(value)))
             case Setting.PREFIX_REUSE:
                 if not value:
                     return Unsupported(setting, "no flag disables the prompt cache")
@@ -940,26 +1022,37 @@ class LlamaCppAdapter(Adapter):
                 # these three did not, and they are the three most-installed.
                 if not value or value == "off":
                     return Translated((), "speculative decoding is off by default")
-                # A dict names its draft explicitly; a bare string IS the draft —
-                # a path or a Hugging Face repo id, e.g. from the Python SDK
-                # (`Requirements(speculative="my_draft.gguf")`). Only a known
-                # method name is rejected, the same shape as MlxAdapter below.
-                draft = (
-                    (value.get("model") or value.get("draft_model"))
-                    if isinstance(value, dict)
-                    else value
-                )
-                if (
-                    not isinstance(draft, str)
-                    or not draft
-                    or draft in DRAFT_REQUIRED | {"mtp", "off"}
-                ):
+                # Three shapes arrive. A dict names its method and draft; a bare
+                # method name comes from the planner; any other bare string IS
+                # the draft, a path or a repo id from the Python SDK.
+                if isinstance(value, dict):
+                    method = str(value.get("method") or "draft_model")
+                    draft = value.get("model") or value.get("draft_model")
+                elif value in VLLM_SPECULATIVE:
+                    method, draft = str(value), None
+                else:
+                    method, draft = "draft_model", value
+                # Drafting from the prompt itself: no second model to load.
+                if method in ("ngram", "ngram_gpu"):
+                    return Translated(("--spec-type", "ngram-mod"))
+                spec_type = LLAMACPP_SPEC_TYPE.get(method)
+                if spec_type is None:
+                    return Unsupported(
+                        setting,
+                        f"llama.cpp has no speculative type for {method!r}; mapped "
+                        f"today: {', '.join(sorted(LLAMACPP_SPEC_TYPE))}, ngram",
+                    )
+                if not isinstance(draft, str) or not draft:
                     return Unsupported(
                         setting,
                         f"llama.cpp speculation needs a draft GGUF: --model-draft takes a "
-                        f"file, not a method name like {draft!r}",
+                        f"file, not a method name like {method!r}",
                     )
-                return Translated(("--model-draft", draft, "--draft-max", "16"))
+                # `--draft-max` was removed in April 2026 and now stops the
+                # server; `--spec-type` is required or the draft never drafts.
+                return Translated(
+                    ("--model-draft", draft, "--spec-type", spec_type, "--spec-draft-n-max", "16")
+                )
             case Setting.STRUCTURED_OUTPUT:
                 return Translated(
                     (),
@@ -1272,6 +1365,24 @@ _ADAPTERS: dict[str, Adapter] = {
 }
 
 
+def _declared_flags(help_text: str) -> frozenset[str]:
+    """Long flags a help text declares, minus the ones it lists only to refuse.
+
+    llama-server keeps a removed flag in `--help` so it can explain itself:
+    `--draft-max N   the argument has been removed. use --spec-draft-n-max`.
+    Reading every `--word` as accepted let this module emit `--draft-max` for
+    eight months after the binary stopped taking it, with this check green.
+    """
+    live: set[str] = set()
+    dead: set[str] = set()
+    for line in help_text.splitlines():
+        # The replacement is named after the phrase; the flags before it are dead.
+        head, removed, tail = line.partition("has been removed")
+        (dead if removed else live).update(re.findall(r"--[a-z0-9][a-z0-9-]*", head))
+        live.update(re.findall(r"--[a-z0-9][a-z0-9-]*", tail))
+    return frozenset(live - dead)
+
+
 def installed_flags(adapter: Adapter, *, timeout: float = 120.0) -> frozenset[str] | None:
     """Every long flag the *installed* engine declares, or None if absent.
 
@@ -1313,7 +1424,7 @@ def _installed_flags_detail(
         return None, f"{type(e).__name__}: {e}"
     # argparse writes usage to stdout for --help; take stderr too so an engine
     # that routes it differently is not read as declaring nothing.
-    flags = frozenset(re.findall(r"--[a-z0-9][a-z0-9-]*", f"{r.stdout}\n{r.stderr}"))
+    flags = _declared_flags(f"{r.stdout}\n{r.stderr}")
     if flags:
         return flags, ""
     tail = (r.stderr or r.stdout or "").strip().splitlines()
@@ -1353,7 +1464,7 @@ def demo() -> None:
     # The inversion — the thing this module exists to get right.
     assert v.translate(Setting.PREFIX_REUSE, True).argv == ("--enable-prefix-caching",)
     assert s.translate(Setting.PREFIX_REUSE, True).argv == ()
-    assert v.translate(Setting.PREFIX_REUSE, False).argv == ()
+    assert v.translate(Setting.PREFIX_REUSE, False).argv == ("--no-enable-prefix-caching",)
     assert s.translate(Setting.PREFIX_REUSE, False).argv == ("--disable-radix-cache",)
     # Stated plainly: no engine is ever told to disable what it was asked to enable.
     for eng in (v, s):
@@ -1381,7 +1492,7 @@ def demo() -> None:
 
     # Unverified means refused, with a reason — never a plausible guess.
     gap = s.translate(Setting.SPECULATIVE, "eagle3")
-    assert isinstance(gap, Unsupported) and "not on the verified page" in gap.reason, gap
+    assert isinstance(gap, Unsupported) and "draft checkpoint" in gap.reason, gap
     # Cited once read off the release source; an off-list backend is refused.
     assert s.translate(Setting.STRUCTURED_OUTPUT, "xgrammar").argv == (
         "--grammar-backend",
@@ -1465,7 +1576,7 @@ def demo() -> None:
     # SGLang: its own parser names.
     sgl_qwen = s.translate(Setting.TOOL_CALLING, qwen_repo)
     assert isinstance(sgl_qwen, Translated), sgl_qwen
-    assert sgl_qwen.argv == ("--tool-call-parser", "qwen25")
+    assert sgl_qwen.argv == ("--tool-call-parser", "qwen")
     assert s.translate(Setting.TOOL_CALLING, llama_repo).argv == ("--tool-call-parser", "llama3")
     assert isinstance(s.translate(Setting.TOOL_CALLING, "google/gemma-3-27b-it"), Unsupported)
 
