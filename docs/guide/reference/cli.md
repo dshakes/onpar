@@ -28,6 +28,17 @@ LLM inference curriculum grounded in this machine's numbers
 | `--no-quiz` | show answers without prompting |
 | `--json` | machine-readable output |
 
+### `onpar crew`
+
+state a goal; agents size, configure and check it (moves no traffic)
+
+| flag | what it does |
+|---|---|
+| `GOAL` | what you are building, in your own words |
+| `--json` | one event per line as the run proceeds |
+| `--brain-endpoint BRAIN_ENDPOINT` | an OpenAI-compatible base URL for a model that may classify the goal and write the summary; without it nothing leaves this machine |
+| `--brain-model BRAIN_MODEL` | the model name at that endpoint |
+
 ### `onpar version`
 
 print the installed version
@@ -293,6 +304,7 @@ measure real decode throughput, or refuse to
 |---|---|
 | `--endpoint ENDPOINT` | an OpenAI-compatible base URL |
 | `--model MODEL` | catalogue id, for the roofline comparison |
+| `--engine ENGINE` | the engine behind the endpoint; with --model, a usable measurement is then remembered for `onpar crew` (it expires after 30 days) |
 | `--served-model SERVED_MODEL` | the name the endpoint knows it by, when it differs from the catalogue id |
 | `--samples SAMPLES` | timed requests; the median is reported |
 | `--max-tokens MAX_TOKENS` | tokens to generate per request |

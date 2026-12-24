@@ -63,7 +63,7 @@
   tr.pick td{background:rgba(34,211,238,.07)}
   td.n{text-align:right;font-family:var(--mono)}
   td b{color:var(--ink)}
-  .ok{color:var(--emerald)} .warn{color:var(--amber)} .bad{color:var(--rose)} .cy{color:var(--cyan)}
+  .ok{color:var(--emerald)} .warn{color:var(--amber)} .bad{color:var(--rose)} .cy{color:var(--cyan)} .dim{color:var(--ink3)}
   .tag{display:inline-block;font-size:9.5px;font-weight:700;letter-spacing:.06em;padding:1px 7px;
        border-radius:999px;border:1px solid var(--line2);color:var(--ink3)}
   .tag.ok{border-color:rgba(52,211,153,.4);color:var(--emerald)}
@@ -157,9 +157,10 @@ const ctxState = { context: '32k', concurrency: 1, model: null };
    about numbers it did not compute.                                        */
 const INTENTS = [
   { re: /^(?:help|what can (?:you|i) do)\b/i, fn: helpTurn },
-  { re: /\bexplain\s+([\w.\-]+)/i,            fn: (m) => explainTurn(m[1]) },
-  { re: /\bwhere\b.*?\b([\w.\-]{3,})\s*$/i,   fn: (m) => whereTurn(m[1]) },
-  { re: /\b(?:run|deploy|host)\s+([\w.\-]+)\b.*\b(?:on what|where)\b/i, fn: (m) => whereTurn(m[1]) },
+  { re: /^(?:crew|mission|goal)\s*[:,]?\s+(.{3,})$/i, fn: (m, turn) => crewTurn(m[1], turn) },
+  { re: /\bexplain\s+([\w.\-]+)/i,            fn: (m, turn) => explainTurn(m[1], turn) },
+  { re: /\bwhere\b.*?\b([\w.\-]{3,})\s*$/i,   fn: (m, turn) => whereTurn(m[1], turn) },
+  { re: /\b(?:run|deploy|host)\s+([\w.\-]+)\b.*\b(?:on what|where)\b/i, fn: (m, turn) => whereTurn(m[1], turn) },
   { re: /\b(?:what|which).*\b(?:can i run|fits?|runs?)\b/i, fn: fitTurn },
   { re: /\b(?:fit|models?)\b/i,               fn: fitTurn },
 ];
@@ -307,9 +308,44 @@ async function explainTurn(model, turn) {
     chips(`where can I run ${model}?`, 'what else fits?', 'what fits with 8 concurrent users?');
 }
 
+// The crew, as a timeline: one card per role, each fact tagged with what kind
+// of value it is. Model-written text never reaches this panel, because the
+// workbench route runs the crew with no brain (ADR-0024).
+async function crewTurn(goal, turn) {
+  const r = await api('/api/crew', {goal});
+  const tag = k => k && k !== 'computed' ? ` <span class="dim">[${esc(k)}]</span>` : '';
+  const show = v => Array.isArray(v) ? (v.length ? v.map(esc).join(', ') : 'none')
+    : esc(typeof v === 'number' && !Number.isInteger(v) ? v.toFixed(1) : v);
+  const roles = [];
+  for (const e of r.events) {
+    if (e.type === 'verdict' || e.type === 'step') continue;
+    let card = roles[roles.length - 1];
+    if (!card || card.role !== e.role) { card = {role: e.role, rows: []}; roles.push(card); }
+    if (e.type === 'fact') card.rows.push(
+      `<tr><td><b>${esc(e.name)}</b></td><td>${show(e.value)}${tag(e.kind)}` +
+      (e.why ? `<div class="why">${esc(e.why)}</div>` : '') + `</td></tr>`);
+    else if (e.type === 'block') card.rows.push(
+      `<tr><td><b class="bad">blocked</b></td><td>${esc(e.name)}: ${esc(e.why)}</td></tr>`);
+    else card.rows.push(`<tr><td class="dim">${esc(e.name)}</td><td>${esc(e.value)}</td></tr>`);
+  }
+  const last = [...r.events].reverse().find(e => e.type === 'verdict') || {};
+  const ready = String(r.verdict).startsWith('READY');
+  turn.innerHTML = `<div class="say">Four agents worked on <b>${esc(r.goal)}</b>. Every value below
+      came from a computation; anything marked <span class="dim">[assumed]</span> or
+      <span class="dim">[estimate]</span> is exactly that.</div>` +
+    roles.map(card => `<div class="card"><div class="hd">${esc(card.role)}</div>
+      <div class="bd"><table>${card.rows.join('')}</table></div></div>`).join('') +
+    `<div class="card"><div class="hd">${ready ? esc(r.verdict) : `<b class="bad">${esc(r.verdict)}</b>`}</div>
+      <div class="bd"><div class="why">${esc(last.why || '')}</div>` +
+      ((last.value || []).length ? `<pre>${last.value.map(esc).join('\n')}</pre>
+        <div class="why">These are yours to run. The crew starts no server and moves no traffic.</div>` : '') +
+    `</div></div>` + chips('what can I run?', 'crew: a coding agent with tool calls for 8 developers');
+}
+
 function helpTurn(_m, turn) {
-  turn.innerHTML = `<div class="say">I answer four things, all computed — never guessed:</div>
+  turn.innerHTML = `<div class="say">I answer five things, all computed — never guessed:</div>
     <div class="card"><div class="bd"><table>
+      <tr><td><b>crew: &lt;your goal&gt;</b></td><td>four agents size, configure and check a deployment for it</td></tr>
       <tr><td><b>what can I run?</b></td><td>models that fit this machine, with licences</td></tr>
       <tr><td><b>where can I run X?</b></td><td>which hardware classes serve it, and what it costs</td></tr>
       <tr><td><b>explain X</b></td><td>the full memory and throughput arithmetic</td></tr>
@@ -395,7 +431,7 @@ async function sidebar() {
         ${c.models.length - ver} entries have estimated geometry</div>`;
   } catch { $('#cat').innerHTML = '<div class="mini bad">catalogue unavailable</div>'; }
 
-  $('#side-sug').innerHTML = ['what can I run?','where can I run deepseek-v3?','explain qwen3-30b-a3b']
+  $('#side-sug').innerHTML = ['crew: a support agent with tool calls for 20 people','what can I run?','where can I run deepseek-v3?','explain qwen3-30b-a3b']
     .map(q => `<button class="sug" onclick="ask('${q.replace(/'/g,"\\'")}')">${esc(q)}</button>`).join('');
 }
 

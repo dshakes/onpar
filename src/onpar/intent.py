@@ -586,6 +586,12 @@ def _explicit_concurrency(text: str) -> tuple[int, str] | None:
     m = re.search(
         r"(\d[\d,]*)\s*(?:concurrent|simultaneous|parallel|in flight|in-flight|at once)",
         text,
+    ) or re.search(
+        # "10 callers at once": one noun between the number and the phrase.
+        # Only the phrases that can mean nothing but simultaneity, so that
+        # "8 gpus in parallel" is not read as eight requests.
+        r"(\d[\d,]*)\s+[a-z-]+\s+(?:at once|at the same time|simultaneously|concurrently)",
+        text,
     )
     if not m:
         return None

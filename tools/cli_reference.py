@@ -21,7 +21,7 @@ OUT = ROOT / "docs" / "guide" / "reference" / "cli.md"
 
 #: The loop's order, which is the order a reader meets the verbs.
 GROUPS: tuple[tuple[str, tuple[str, ...]], ...] = (
-    ("Start here", ("doctor", "learn", "version", "upgrade")),
+    ("Start here", ("doctor", "learn", "crew", "version", "upgrade")),
     ("Observe", ("observe",)),
     ("Distill", ("distill",)),
     (

@@ -286,25 +286,41 @@ TECHNIQUES: tuple[Technique, ...] = (
 )
 
 
-def recommend(use_case: UseCase) -> list[Recommendation]:
-    """Every technique's verdict for one use case: apply, then measure, then avoid."""
+#: Techniques that exist only on some hardware, keyed on `Hardware.kind`. FP8
+#: and AWQ/GPTQ checkpoints are loaded by the CUDA-family engines; on Apple
+#: silicon and CPU the engines serve GGUF or MLX quantisations instead.
+ONLY_ON = {
+    "fp8-weights": ("nvidia", "amd"),
+    "w4a16": ("nvidia", "amd"),
+    "kv-fp8": ("nvidia", "amd"),
+    "gguf-q4": ("apple", "cpu"),
+}
+
+
+def recommend(use_case: UseCase, hardware_kind: str | None = None) -> list[Recommendation]:
+    """Every technique's verdict for one use case: apply, then measure, then avoid.
+
+    With `hardware_kind`, techniques that do not exist on that hardware are
+    left out, so an Apple machine is not told to serve FP8.
+    """
     order = {Verdict.APPLY: 0, Verdict.MEASURE: 1, Verdict.AVOID: 2}
     out = [
         Recommendation(t, *_cells(t.cells)[use_case])
         for t in TECHNIQUES
         if _cells(t.cells)[use_case][0] is not Verdict.NA
+        and (hardware_kind is None or hardware_kind in ONLY_ON.get(t.id, (hardware_kind,)))
     ]
     return sorted(out, key=lambda r: order[r.verdict])
 
 
-def render(use_case: UseCase) -> str:
+def render(use_case: UseCase, hardware_kind: str | None = None) -> str:
     """The recommendation list, dated, with what the verdicts are not."""
     lines = [
         f"TECHNIQUES FOR {use_case.value}   (literature sweep {SWEPT}; none reproduced by onpar)",
         "  A verdict is where to start, not a forecast. Measure and prove on your own traffic.",
         "",
     ]
-    lines += [f"  {r.render()}" for r in recommend(use_case)]
+    lines += [f"  {r.render()}" for r in recommend(use_case, hardware_kind)]
     return "\n".join(lines)
 
 
@@ -371,6 +387,10 @@ def demo() -> None:
     assert agent["prefix-cache"].verdict is Verdict.APPLY
     assert agent["prefix-cache"].basis is Basis.MEASURED
     assert agent["prompt-compression"].verdict is Verdict.AVOID
+    # Hardware narrows the list: no FP8 checkpoint is served on Apple silicon.
+    on_apple = {r.technique.id for r in recommend(UseCase.CHAT, "apple")}
+    assert "fp8-weights" not in on_apple and "gguf-q4" in on_apple
+    assert "fp8-weights" in {r.technique.id for r in recommend(UseCase.CHAT, "nvidia")}
     # Apply sorts before avoid.
     verdicts = [r.verdict for r in recommend(UseCase.AGENT)]
     assert verdicts.index(Verdict.APPLY) < verdicts.index(Verdict.AVOID)

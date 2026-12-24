@@ -499,7 +499,7 @@ class VllmAdapter(Adapter):
                 return (
                     Translated(("--enable-prefix-caching",))
                     if value
-                    else Translated(("--no-enable-prefix-caching",))
+                    else Translated(("--disable-prefix-caching",))
                 )
             case Setting.SPECULATIVE:
                 if not value or value == "off":
@@ -1521,7 +1521,7 @@ def demo() -> None:
     # The inversion — the thing this module exists to get right.
     assert v.translate(Setting.PREFIX_REUSE, True).argv == ("--enable-prefix-caching",)
     assert s.translate(Setting.PREFIX_REUSE, True).argv == ()
-    assert v.translate(Setting.PREFIX_REUSE, False).argv == ("--no-enable-prefix-caching",)
+    assert v.translate(Setting.PREFIX_REUSE, False).argv == ("--disable-prefix-caching",)
     assert s.translate(Setting.PREFIX_REUSE, False).argv == ("--disable-radix-cache",)
     # Stated plainly: no engine is ever told to disable what it was asked to enable.
     for eng in (v, s):

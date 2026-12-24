@@ -624,7 +624,10 @@ def test_llamacpp_prefill_chunk_raises_the_logical_batch_too():
 
 def test_vllm_prefix_caching_off_needs_a_flag_because_it_defaults_on():
     out = adapter_for("vllm").translate(Setting.PREFIX_REUSE, False)
-    assert out.argv == ("--no-enable-prefix-caching",)
+    # `--no-enable-prefix-caching` is also accepted, but vLLM hides it from
+    # `--help`; the spelling it documents is the one the installed-engine check
+    # can confirm.
+    assert out.argv == ("--disable-prefix-caching",)
 
 
 def test_vllm_refuses_a_speculative_method_it_removed():

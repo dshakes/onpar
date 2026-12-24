@@ -763,6 +763,8 @@ def test_workbench_routes_all_serialise():
 
     for path, fn in ui.ROUTES.items():
         q = {"model": ["qwen3-32b"]} if path.endswith(("where", "explain")) else {}
+        if path.endswith("crew"):
+            q = {"goal": ["chat for my team"]}
         json.dumps(fn(q), default=ui._json_default)
 
 
