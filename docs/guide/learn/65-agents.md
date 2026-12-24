@@ -40,8 +40,8 @@ $ onpar crew "a support agent with tool calls for 20 people"
   SCOUT
     hardware           M4 Max · 96 GB usable
     candidate          qwen3.5-122b-a10b at q4
-      75.3 GB needed, 20.7 GB free after it
-    decode tok/s       49.3  [estimate]
+      75.9 GB needed, 20.1 GB free after it
+    decode tok/s       48.3  [estimate]
       memory-bandwidth roofline, not measured
   TUNER
     engine             mlx

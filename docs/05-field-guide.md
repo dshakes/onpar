@@ -48,10 +48,10 @@ Why the hardware question is a memory question, not a compute one:
 ## Sizing: the four ways it goes wrong
 
 This is the arithmetic `onpar fit` exists to get right. The first three errors
-are common in published fit calculators and are the ones drawn below. The
-fourth arrived with the 2026 model generations.
+are common in published fit calculators. The fourth arrived with the 2026 model
+generations.
 
-<img src="assets/sizing-three-ways.svg" alt="Three ways KV cache sizing goes wrong. Mixture-of-experts sizing on active parameters instead of total understates memory ninefold, in the dangerous direction that says a model fits when it does not. Grouped-query attention counted with attention heads instead of key-value heads overstates fourfold. Multi-head latent attention sized with the grouped-query formula overstates sixty-fourfold. The last two waste money; the first causes an out-of-memory crash." width="100%">
+<img src="assets/sizing-four-ways.svg" alt="Four ways sizing goes wrong. Mixture-of-experts sizing on active instead of total parameters understates weights ninefold, the direction that says a model fits when it does not. Counting attention heads instead of key-value heads overstates the cache fourfold. The grouped-query formula on a multi-head latent attention model overstates it sixty-fourfold. Charging every layer of a hybrid attention model for the whole context overstates it almost fourfold." width="100%">
 
 - **MoE** sizes on *total* parameters. Kimi K3 activates 50B of 2.8T per
   token, so people assume it needs 50B resident. All 2.8T must be. Sparsity
@@ -204,6 +204,8 @@ were never scored. `onpar brief` renders it for someone deciding:
 
 The order is the argument. A document built to persuade would put the good
 news first.
+
+<img src="assets/money-range.svg" alt="Money: the same migration costed at 4,000, 400 and 40 captured requests. The $2,847 and $317 rates never change, but the dollar range widens as the sample shrinks." width="100%">
 
 ## Resume
 
