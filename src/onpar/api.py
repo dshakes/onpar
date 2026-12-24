@@ -806,7 +806,15 @@ class Handler(BaseHTTPRequestHandler):
             print(f"onpar api: {_failure(e)}", file=sys.stderr)
             status, payload = 500, ApiError(500, "internal", "internal error").payload()
 
-        dropped = 0 if who is not None else self.server.unauth_budget(time.time())
+        if who is not None:
+            dropped = 0
+        elif status == 401:
+            # Budget is drawn down only by real failed-auth attempts, so a
+            # flood of healthz or wrong-Host probes cannot exhaust it and
+            # make the next genuine 401 vanish from the audit log.
+            dropped = self.server.unauth_budget(time.time())
+        else:
+            dropped = None
         if who is not None or (status == 401 and dropped is not None):
             try:
                 self.server.audit(

@@ -730,6 +730,18 @@ def test_a_tokenless_flood_cannot_fill_the_audit_log(live, monkeypatch):
     assert live.audit()[-1]["tenant"] is not None
 
 
+def test_non_401_traffic_cannot_drain_the_unauth_audit_budget(live, monkeypatch):
+    # healthz (200) and wrong-Host (421) are unauthenticated but never audited
+    # themselves; they must not draw down the budget a real 401 needs.
+    monkeypatch.setattr(api.time, "time", lambda: 1000.5)
+    for _ in range(api.MAX_UNAUTH_AUDIT_PER_SECOND + 4):
+        assert live.call("GET", "/healthz")[0] == 200
+    for _ in range(api.MAX_UNAUTH_AUDIT_PER_SECOND + 4):
+        assert live.call("GET", "/healthz", headers={"Host": "nope.invalid"})[0] == 421
+    assert live.call("GET", "/v1/runs")[0] == 401
+    assert live.audit()[-1]["status"] == 401 and live.audit()[-1].get("dropped", 0) == 0
+
+
 def test_a_log_that_is_not_text_does_not_break_the_listing(live):
     run_id = live.run()
     (bad,) = live.root.rglob("events.jsonl")
