@@ -88,6 +88,25 @@ def _pos_int(s: str) -> int:
     return n
 
 
+def _levels_arg(s: str) -> tuple[int, ...]:
+    """argparse `type=` for `--load`: distinct positive integers, comma-separated."""
+    levels = tuple(_pos_int(part.strip()) for part in s.split(","))
+    if len(set(levels)) != len(levels):
+        raise argparse.ArgumentTypeError(f"a level is repeated: {s!r}")
+    return levels
+
+
+def _ms_arg(s: str) -> float:
+    """argparse `type=` for a latency objective: a finite number above zero."""
+    try:
+        ms = float(s)
+    except ValueError as e:
+        raise argparse.ArgumentTypeError(f"invalid number: {s!r}") from e
+    if not (math.isfinite(ms) and ms > 0):
+        raise argparse.ArgumentTypeError(f"must be a positive number of ms, got {s!r}")
+    return ms
+
+
 def _iso_date_arg(s: str) -> str:
     """argparse `type=` for ISO-date flags: validate, keep the string."""
     from datetime import date
@@ -1223,6 +1242,20 @@ def cmd_measure(args: argparse.Namespace) -> int:
     """
     from . import measure as M
 
+    if args.load:
+        return _measure_load(args)
+    stray = [
+        flag
+        for flag, value in (
+            ("--requests", args.requests),
+            ("--slo-ttft-ms", args.slo_ttft_ms),
+            ("--slo-itl-ms", args.slo_itl_ms),
+        )
+        if value is not None
+    ]
+    if stray:
+        raise UsageError(f"{', '.join(stray)} only apply with --load")
+
     hw = hardware.detect()
     spec = quant = None
     quant_basis = ""
@@ -1374,6 +1407,53 @@ def cmd_measure(args: argparse.Namespace) -> int:
     # wanted a number knows it did not get one. This is not an error — "the
     # machine was too busy" is a legitimate outcome, and the report says so.
     return 0 if result.usable else 1
+
+
+def _measure_load(args: argparse.Namespace) -> int:
+    """`onpar measure --load`: latency and goodput at each concurrency level."""
+    from . import measure as M
+    from .prove.collect import chat_url
+
+    # Refused rather than ignored: each of these shapes the single-stream
+    # roofline comparison, which load mode does not make.
+    stray = [
+        flag
+        for flag, given in (
+            ("--samples", args.samples != M_DEFAULT_SAMPLES),
+            ("--context", args.context is not None),
+            ("--quant", args.quant is not None),
+            ("--engine", args.engine is not None),
+            ("--concurrency", args.concurrency != 1),
+        )
+        if given
+    ]
+    if stray:
+        raise UsageError(f"{', '.join(stray)} cannot be used with --load")
+    try:
+        chat_url(args.endpoint)
+        report = M.measure_load(
+            args.endpoint,
+            args.served_model or args.model,
+            args.load,
+            requests=args.requests,
+            max_tokens=args.max_tokens,
+            warmup=args.warmup,
+            slo_ttft_ms=args.slo_ttft_ms,
+            slo_itl_ms=args.slo_itl_ms,
+            api_key=os.environ.get("ONPAR_API_KEY", ""),
+        )
+    except ValueError as e:
+        # Every per-request failure is counted inside `measure_load`, so what
+        # reaches here is an argument it would not accept.
+        raise UsageError(str(e)) from e
+
+    print(report.to_json() if args.json else report.render())
+    if args.out:
+        from .atomicio import atomic_write
+
+        atomic_write(pathlib.Path(args.out), report.to_json())
+        print(f"  wrote {args.out}\n", file=sys.stderr if args.json else sys.stdout)
+    return 0 if report.usable else 1
 
 
 def cmd_catalog_sources(args: argparse.Namespace) -> int:
@@ -3050,7 +3130,9 @@ def build_parser() -> argparse.ArgumentParser:
     mg.add_argument("--json", action="store_true", help="machine-readable")
     mg.set_defaults(fn=cmd_migrate)
 
-    ms = sub.add_parser("measure", help="measure real decode throughput, or refuse to")
+    ms = sub.add_parser(
+        "measure", help="measure decode throughput or behaviour under load, or refuse to"
+    )
     ms.add_argument("--endpoint", required=True, help="an OpenAI-compatible base URL")
     ms.add_argument("--model", default="", help="catalogue id, for the roofline comparison")
     ms.add_argument(
@@ -3104,6 +3186,28 @@ def build_parser() -> argparse.ArgumentParser:
         type=_pos_int,
         default=1,
         help="concurrency for the roofline estimate; requests are still sent one at a time",
+    )
+    ms.add_argument(
+        "--load",
+        type=_levels_arg,
+        metavar="LEVELS",
+        help="load test instead: comma-separated concurrent streams per level (e.g. 1,4,16); "
+        "reports TTFT and inter-token latency percentiles and goodput",
+    )
+    ms.add_argument(
+        "--requests",
+        type=_pos_int,
+        help="with --load: requests per level (default 100; a p95 needs 100, a p99 500)",
+    )
+    ms.add_argument(
+        "--slo-ttft-ms",
+        type=_ms_arg,
+        help="with --load: time to first token a request must meet to count (default 500)",
+    )
+    ms.add_argument(
+        "--slo-itl-ms",
+        type=_ms_arg,
+        help="with --load: mean time per token a request must meet to count (default 50)",
     )
     ms.add_argument("--out", help="write the measurement as JSON")
     ms.add_argument("--json", action="store_true", help="machine-readable output")

@@ -1150,3 +1150,124 @@ def test_the_crd_types_the_new_fields_as_booleans_defaulting_off():
     props = version["schema"]["openAPIV3Schema"]["properties"]["spec"]["properties"]
     for field in ("toolCalling", "thinking"):
         assert (props[field]["type"], props[field]["default"]) == ("boolean", False)
+
+
+# --- HAMi, DRA and KAI / Run:ai fractions (ADR-0027) ---------------------------
+
+
+def hami_node(*cards, alloc="80", mem="81559", annotation=None, **labels):
+    cards = cards or [hami_card()] * 8
+    node = node_json(
+        "hami",
+        labels=({GPU_MEMORY_LABEL: mem} if mem else {}) | labels,
+        alloc={"nvidia.com/gpu": alloc, "memory": "2Ti", "cpu": "192"},
+    )
+    node["metadata"]["annotations"] = {
+        "hami.io/node-nvidia-register": json.dumps(cards) if annotation is None else annotation
+    }
+    return node
+
+
+def hami_card(**over):
+    card = {"devmem": 81559, "count": 10, "mode": "hami-core", "health": True, "type": "H100"}
+    return card | over
+
+
+def test_a_hami_node_is_its_cards_and_the_pod_requests_its_share():
+    (n,) = from_json({"items": [hami_node()]})
+    assert (n.devices, n.pod_devices, n.device_bytes) == (8, 8, 81559 * 1024**2)
+    assert n.product == "H100"
+    assert "memory isolation: soft" in n.note and "hami.io/node-nvidia-register" in n.note
+    r = reconcile(workload(), [n])
+    limits = r.objects[0]["spec"]["template"]["spec"]["containers"][0]["resources"]["limits"]
+    assert limits["nvidia.com/gpumem-percentage"] == "100"
+    assert int(limits["nvidia.com/gpu"]) <= 8
+
+
+def test_overcommitted_hami_memory_is_not_sized_as_real():
+    (n,) = from_json({"items": [hami_node(*[hami_card(devmem=163118)] * 8)]})
+    assert n.limits == {"nvidia.com/gpumem-percentage": "50"}
+    assert n.device_bytes == 81559 * 1024**2
+
+
+def test_hami_memory_scaled_down_is_what_a_pod_gets():
+    (n,) = from_json({"items": [hami_node(*[hami_card(devmem=40000)] * 8)]})
+    assert n.device_bytes == 40000 * 1024**2
+
+
+def test_an_unhealthy_or_remote_hami_card_is_not_counted():
+    cards = [hami_card(), hami_card(health=False), hami_card(mode="remote")]
+    (n,) = from_json({"items": [hami_node(*cards, alloc="10")]})
+    assert n.devices == 1 and n.schedulable
+
+
+@pytest.mark.parametrize(
+    ("node", "why"),
+    [
+        (hami_node(annotation="GPU-a,10,81559,100,H100,0,true:"), "not a JSON list"),
+        (hami_node(annotation="[1]"), "not a JSON list"),
+        (hami_node(annotation="null"), "not a JSON list"),
+        (hami_node(annotation="[]"), "no healthy"),
+        (hami_node(hami_card(mode="mig")), "mode"),
+        (hami_node(hami_card(mode="mps")), "mode"),
+        (hami_node(hami_card(), hami_card(devmem=23034)), "different"),
+        (hami_node(hami_card(devmem=0)), "devmem"),
+        (hami_node(hami_card(devmem="lots")), "devmem"),
+        (hami_node(hami_card(devmem=81559 * 101), alloc="10"), "100x"),
+        (hami_node(alloc="81"), "account for"),
+        (hami_node(mem=""), "overcommitted"),
+        (hami_node(**{"nvidia.com/gpu.sharing-strategy": "time-slicing"}), "unclear"),
+    ],
+)
+def test_a_hami_node_that_cannot_be_read_is_refused(node, why):
+    (n,) = from_json({"items": [node]})
+    assert not n.schedulable and why in n.unknown, n.unknown
+
+
+def test_a_node_without_hami_carries_no_extra_limits():
+    limits = reconcile(workload(), CLUSTER).objects[0]["spec"]["template"]["spec"]["containers"][0]
+    assert set(limits["resources"]["limits"]) == {"nvidia.com/gpu"}
+
+
+@pytest.mark.parametrize("alloc", [{}, {"nvidia.com/gpu": "0"}])
+def test_labelled_gpus_missing_from_allocatable_are_refused_not_called_cpu(alloc):
+    labels = nvidia_labels(count=8, memory=81559)
+    (n,) = read(labels, alloc=alloc)
+    assert n.kind == "nvidia" and not n.schedulable
+    assert "DRA" in n.unknown and "resourceslices" in n.unknown
+
+
+def test_a_node_labelled_with_zero_gpus_is_still_a_cpu_node():
+    (n,) = read(nvidia_labels(count=0), alloc={})
+    assert n.kind == "cpu"
+
+
+@pytest.mark.parametrize(
+    "key",
+    [
+        "gpu-fraction",
+        "gpu-memory",
+        "nvidia.com/container.app.gpu-memory.request",
+        "nvidia.com/container.app.gpu-memory.limit",
+    ],
+)
+def test_a_kai_or_runai_fraction_is_refused_rather_than_sized_as_whole_cards(key):
+    wl = workload()
+    wl["metadata"]["annotations"] = {key: "0.5"}
+    r = reconcile(wl, CLUSTER)
+    assert not r.objects
+    condition = r.status["conditions"][0]
+    assert condition["reason"] == "UnsizedGpuFraction" and key in condition["message"]
+
+
+def test_a_workload_with_other_annotations_is_sized_for_whole_cards():
+    wl = workload()
+    wl["metadata"]["annotations"] = {"kubectl.kubernetes.io/last-applied-configuration": "{}"}
+    assert reconcile(wl, CLUSTER).objects
+
+
+def test_a_fraction_annotation_does_not_block_a_rollback():
+    wl = workload(phase="canary")
+    wl["metadata"]["annotations"] = {"gpu-fraction": "0.5"}
+    r = reconcile(wl, CLUSTER, regressed=True)
+    assert r.demote_to == "shadow" and not r.objects
