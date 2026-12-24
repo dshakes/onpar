@@ -67,8 +67,8 @@ Four choices inside that.
   verdict is the betting test, not that interval.
 - **A shape just under the bar is not helped.** At a true rate of 85% against
   a 90% bar the test stops about half the time within 400 items. The saving is
-  on candidates that are clearly failing: a median of 8 items at 50%, 24 at
-  70%, 84 at 80%.
+  on candidates that are clearly failing: a median of about 8 items at 50%, 23
+  at 70%, 83 at 80%.
 - **Duplicated prompts can leave a stopped shape reading "not proven".** The
   stop counts each distinct prompt once, by its first copy; the report merges
   copies and passes a prompt only if every copy passed. The two can differ by

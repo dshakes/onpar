@@ -70,6 +70,10 @@ reads the floor, exactly as ADR-0022 left it.
 - **`prove` can say "move" and exit 1.** With the flag, the policy line above
   the block is still the bar's answer. The block is printed last and says which
   shapes it held and that the receipt does not record it.
+- **The two commands ask differently.** `prove` exits 0 when at least one
+  shape is kept, as it does today when at least one shape can move, and names
+  the held ones. `migrate` advances a stage for all live traffic at once, so
+  one held shape holds the advance.
 - **The loosening half is still open.** A shape whose bar sits above the
   incumbent's own repeatability is still held to the absolute bar.
 - **One re-run is one draw.** Everything ADR-0022 says about the floor being an

@@ -259,7 +259,9 @@ paired items clear a five-point margin.
 
 That is also from stubbed replies: a candidate at 190 of 200 against a re-run
 that repeated itself every time. It clears a 90% bar and is five points behind,
-which is not shown to be within five. `prove` exits 1 when every shape is held.
+which is not shown to be within five. `prove` exits 1 only when every shape
+is held; with some held and some kept it exits 0 and names the held ones.
+`onpar migrate` is stricter: it proposes an advance only when no shape is held.
 The receipt is byte-identical with and without the flag
 ([ADR-0028](../../adr/0028-non-inferiority-can-hold-an-advance-and-nothing-else.md)).
 
@@ -277,8 +279,8 @@ It only ever stops to say no. A shape is never stopped early to call it on
 par, so the flag cannot put anything in the receipt's proven set that a full
 run would not. The 5% holds however often the test looks, which an ordinary
 interval does not. It helps most on a clearly failing candidate: in simulation
-a shape passing 50% of the time stops after a median of 8 items, one at 70%
-after 24, one at 80% after 84. It needs deterministic graders, so it cannot be
+a shape passing 50% of the time stops after a median of about 8 items, one at
+70% after 23, one at 80% after 83. It needs deterministic graders, so it cannot be
 combined with a judge
 ([ADR-0029](../../adr/0029-stop-asking-early-only-to-say-no.md)).
 

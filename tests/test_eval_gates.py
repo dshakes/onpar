@@ -352,3 +352,31 @@ def test_migrate_holds_an_advance_the_re_run_does_not_support(monkeypatch, tmp_p
     assert "ADVANCE" in plain and "non-inferior" not in plain, plain
     assert "ADVANCE" in asked and "non-inferior to the incumbent's own re-run" in asked, asked
     assert "HOLD" in tight and "not proven" in tight and "widened" in tight, tight
+
+
+def test_prove_keeps_one_shape_and_holds_another_and_says_which(tmp_path, capsys):
+    """`prove` exits 0 when any shape is kept; `migrate` would hold on the same
+    evidence, because a stage advances every live shape at once (ADR-0028)."""
+    path = _eval_file(tmp_path, {"aa": 200, "bb": 200})
+
+    def candidate(prompt, _nth):
+        behind = prompt.startswith("bb") and int(prompt[2:]) >= 190
+        return ok("different" if behind else f"ans-{prompt}")
+
+    with stub(_echo) as (inc, _), stub(candidate) as (cand, _):
+        code = cli.main(
+            [
+                "prove",
+                str(path),
+                "--issued",
+                "2026-12-24",
+                "--require-non-inferior",
+                "--candidate-endpoint",
+                cand,
+                "--incumbent-endpoint",
+                inc,
+            ]  # fmt: skip
+        )
+    out = capsys.readouterr().out
+    assert code == 0
+    assert "1 of 2 shape(s)" in out and "held back: bb" in out and "held back: aa" not in out
