@@ -26,8 +26,10 @@ raises the chance that one passes by luck, so the report adds a Bonferroni line.
 
 ## The run
 
-The candidate is qwen3-30b-a3b, served on this machine by `onpar run` through
-llama.cpp at q8, with thinking off and structured output enforced by grammar.
+The candidate is qwen3-30b-a3b, served on this machine through llama.cpp at q8,
+with thinking off and structured output enforced by grammar. The server was
+started by hand with the flags `onpar run` prints, but with fewer slots
+([serve](40-serve.md)).
 `--replay-sessions` adds the whole-session check for the refund agent.
 
 <!-- run: prove -->
@@ -40,19 +42,21 @@ llama.cpp at q8, with thinking off and structured output enforced by grammar.
   the form grammar-constrained engines enforce. Had the server ignored it, the
   warning line would say so, and the shape would score as a server finding,
   not a model verdict.
-- **The weighted verdict is `96% [90–97]`.** It is a sum over shapes, each counted
+- **The weighted verdict is `94% [88–95]`.** It is a sum over shapes, each counted
   by its share of traffic. The multiplicity line is the honest footnote: seven
   shapes scored against one bar, and under Bonferroni the one that clears it
   would not.
 - **Free text #1 scored `92% [80–97]`.** It needs 525 graded items to clear a 90%
-  bar at that rate. Free text #2, at 86%, cannot clear the bar with more items.
+  bar at that rate.
+- **Free text #2 is off par at `78% [63–89]`.** The whole interval is below the
+  bar, so the report says to keep the incumbent for it.
 - **Free text #3 scored `100% [88–100]` over 29.** It needs 35 items, so 6 more.
 - **26 duplicate prompts were collapsed.** A prompt repeated within a shape is
   one observation asked twice. Every interval assumes independent items, so the
   copies merge, and an item passes only if every copy passed.
 - **The judge was not used.** Every verdict above comes from deterministic
   graders.
-- **COLLECTED reads 76 s** for 197 replies. `--resume` records each one under
+- **COLLECTED reads 158 s** for 197 replies. `--resume` records each one under
   that prefix as it lands, so a second run asks nothing twice.
 
 The engine probe confirms, in three requests to the same server, that it
@@ -100,7 +104,7 @@ the interval widens, and the count lost is printed beside the verdict. Two
 faults get their own lines, from `src/onpar/prove/collect.py`:
 
 - **Format not enforced.** Replies that ignore `response_format` are counted and
-  named as a server setting, as in the run above.
+  named as a server setting.
 - **Thinking exhausted the token budget.** A reasoning model that spends the
   whole budget thinking returns no content. The collector counts those replies
   and says to serve with thinking off, which `onpar run` does by default, or to
@@ -117,14 +121,15 @@ server, scoring the candidate against the incumbent.
 <!-- run: prove-judge -->
 
 The cells did not move, and the three judge lines say why. The judge agreed with
-the deterministic graders on all 78 items both could score, so it is calibrated.
+the deterministic graders on all 79 items both could score, so it is calibrated.
 Its human agreement is unmeasured, so nothing it says can advance a cluster. And
 it produced no decisive verdict at all. The ledger `--judge-sample` wrote shows
-what happened: across 378 swapped comparisons the judge chose position A 156
-times and position B never, and called the rest ties. Every preference flipped
-when the order flipped, so every one was position bias, and the swap check
-turned every one into "uncertain". A 30B model with thinking off, judging its
-own family, is a coin that always lands on the side it was shown first. The
+what happened: across 370 comparisons, each pair asked in both orders, the judge
+chose position A 148 times and position B never, and called the rest ties. No
+preference survived the swap. For 64 pairs it picked the first reply in both
+orders. For 20 it picked the first reply in one order and called a tie in the
+other. The swap check turned all of them into "uncertain". A 30B model with
+thinking off, judging its own family, leans to whatever it was shown first. The
 product's answer to that is the right one: count nothing.
 
 A judge's word counts only once a human has checked it:
@@ -209,8 +214,8 @@ sessions to the end, and five shapes at 100%. The verdict moves 20% of traffic,
 the one shape with 40 items, and holds the rest.
 
 A perfect score over 12 items is a lower bound of 76%, not a pass. Each open
-shape says how many more graded items would settle it, or that more items will
-not: free text #2 is at or below the bar, so collecting more cannot clear it.
+shape says how many more graded items would settle it. Free text #2 is not open:
+it is off par at 78% [63–89], and the report says to keep the incumbent.
 The saving reads unknown because no cost was passed.
 
 ## What the incumbent scores against its own bar

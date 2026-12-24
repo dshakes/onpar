@@ -91,12 +91,11 @@ from the first token to the last, and reports the median and the spread.
 
 <!-- run: measure -->
 
-On that run the measured rate was 77% of the estimate. The estimate is printed
-at the 152-token context the samples ran at, so the two are comparable.
-
-`measure` also says no. It refuses a result when the samples spread by more
-than 20%, or when the load per core is above 0.80. A number taken on a busy
-machine is worse than an estimate, because people trust it.
+On that run `measure` said no. It refuses a result when the samples spread by
+more than 20%, or when the load per core is above 0.80. The load was 1.49 and
+2.05 per core, so the 35 tok/s median is not a measurement, and the estimate
+stands. A number taken on a busy machine is worse than an estimate, because
+people trust it.
 
 ## What it does not do
 

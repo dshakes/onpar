@@ -17,10 +17,16 @@ $ onpar catalog qwen3-30b-a3b
   kv_lora_rank  None
   repo          Qwen/Qwen3-30B-A3B
   reasoning     True
+  kv_full_layersNone
+  kv_window     0
+  kv_shared_layers0
+  kv_state_elems0
+  kv_full_heads None
+  kv_full_head_dimNone
 
   onpar fit --explain qwen3-30b-a3b      # does it fit here, and the arithmetic
   onpar where qwen3-30b-a3b             # which hardware runs it
 
 
 
-# recorded 2026-11-03 on M4 Max · 128 GB · onpar 1.5.2
+# recorded 2026-12-24 on M4 Max · 128 GB · onpar 1.6.0

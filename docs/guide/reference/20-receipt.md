@@ -28,9 +28,9 @@ must stay on the incumbent, then what is not proven either way, then what moved.
 <!-- run: receipt -->
 
 This receipt moves one cluster. Structured JSON is proven at 100% [91–100]
-over 40 items, and six clusters lack the evidence to decide, so `Movable` reads
-20% and not more. Each unproven line says how many graded items it would need,
-or that more will not help. The saving reads unknown because no cost was
+over 40 items. Free text #2 is below the bar at 78% [63–89], and five clusters
+lack the evidence to decide, so `Movable` reads 20% and not more. Each unproven
+line says how many graded items it would need. The saving reads unknown because no cost was
 passed, rather than showing an invented figure.
 
 ![Anatomy of a receipt: the clusters that must stay are printed above the ones that passed](../../assets/receipt-anatomy.svg)

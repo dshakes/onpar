@@ -31,8 +31,9 @@ clear 90%. It takes 35 flawless items.
 <!-- run: receipt -->
 
 A **receipt** is the record of what was proven, on which eval set. Read the top
-block first. It lists what is not proven, and how many items each line needs.
-Only one shape clears the bar, so only 20% of traffic can move.
+block first. It lists the shape that failed the bar, which stays on the
+incumbent. The next block lists what is not proven, and how many items each
+line needs. Only one shape clears the bar, so only 20% of traffic can move.
 
 ## Why can a judge alone never move traffic?
 

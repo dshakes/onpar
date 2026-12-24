@@ -8,7 +8,7 @@ $ onpar run qwen3-30b-a3b --structured-output --port 8001 --dry-run
   SPEED     ~60 tok/s single-stream   (roofline estimate, not measured)
 
   RUN
-    llama-server --hf-repo Qwen/Qwen3-30B-A3B-GGUF:Q8_0 --ctx-size 524288 --parallel 16 --ubatch-size 2048 --chat-template-kwargs '{"enable_thinking":false}' --reasoning-budget 0 --host 127.0.0.1 --port 8001
+    llama-server --hf-repo Qwen/Qwen3-30B-A3B-GGUF:Q8_0 --ctx-size 524288 --parallel 16 --batch-size 2048 --ubatch-size 2048 --chat-template-kwargs '{"enable_thinking":false}' --reasoning-budget 0 --host 127.0.0.1 --port 8001
 
   NOT EXPRESSED
     · prefix_reuse: no flag disables the prompt cache
@@ -25,4 +25,4 @@ $ onpar run qwen3-30b-a3b --structured-output --port 8001 --dry-run
 
 
 
-# recorded 2026-11-03 on M4 Max · 128 GB · onpar 1.5.2
+# recorded 2026-12-24 on M4 Max · 128 GB · onpar 1.6.0

@@ -1,8 +1,8 @@
 {
-  "recorded": "recorded 2026-11-03 on M4 Max \u00b7 128 GB \u00b7 onpar 1.5.2",
-  "feasible_models": 5,
+  "recorded": "recorded 2026-12-24 on M4 Max \u00b7 128 GB \u00b7 onpar 1.6.0",
+  "feasible_models": 19,
   "infeasible_models": 9,
-  "catalogue_models": 14,
+  "catalogue_models": 28,
   "captures": 197,
   "shapes": 7,
   "items": 197,
@@ -11,14 +11,14 @@
   "candidate": "qwen3-30b-a3b",
   "incumbent": "gpt-4o-mini",
   "proven": 1,
-  "unproven": 6,
-  "regret": 0,
+  "unproven": 5,
+  "regret": 1,
   "movable_pct": 20,
-  "digest": "9c476cc9bf93",
+  "digest": "f0bd053319c8",
   "weighted": {
-    "point": 96,
-    "low": 90,
-    "high": 97
+    "point": 94,
+    "low": 88,
+    "high": 95
   },
   "agentic": {
     "agreement": 100,

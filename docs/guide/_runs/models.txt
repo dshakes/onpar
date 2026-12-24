@@ -3,13 +3,27 @@ $ onpar models
 
   id                       params   active       ctx  license
   ------------------------------------------------------------------
+  qwen3.5-4b                4.66B        -   262,144  Apache-2.0 OK
   llama-3.1-8b              8.03B        -   131,072  Llama 3.1 !
+  granite-4.2-8b            8.79B        -   131,072  Apache-2.0 OK
+  qwen3.5-9b                9.65B        -   262,144  Apache-2.0 OK
   phi-4-14b                 14.7B        -    16,384  MIT OK
+  gpt-oss-20b               20.9B    4.19B   131,072  Apache-2.0 OK
   mistral-small-24b         23.6B        -    32,768  Apache-2.0 OK
+  devstral-small-2-24b        24B        -   393,216  Apache-2.0 OK
+  gemma-4-26b-a4b           25.8B     4.4B   262,144  Apache-2.0 OK
   gemma-3-27b               27.4B        -   131,072  Gemma !
+  qwen3.8-27b               27.8B        -   262,144  Apache-2.0 OK
   qwen3-30b-a3b             30.5B     3.3B   131,072  Apache-2.0 OK
+  glm-4.7-flash             31.2B    5.17B   202,752  MIT OK
+  gemma-4-31b               31.3B        -   262,144  Apache-2.0 OK
   qwen3-32b                 32.8B        -   131,072  Apache-2.0 OK
+  qwen3.6-35b-a3b             36B    4.75B   262,144  Apache-2.0 OK
+  qwen4-35b-a3b             56.8B    5.14B 1,048,576  Apache-2.0 OK
   llama-3.3-70b             70.6B        -   131,072  Llama 3.3 !
+  gpt-oss-120b             116.8B    5.75B   131,072  Apache-2.0 OK
+  mistral-small-4-119b     119.4B    7.06B 1,048,576  Apache-2.0 OK
+  qwen3.5-122b-a10b        125.1B   12.75B   262,144  Apache-2.0 OK
   qwen3-235b-a22b            235B      22B   131,072  Apache-2.0 OK
   glm-5.2                    355B      32B 1,000,000  MIT OK
   minimax-m3                 456B      46B 1,000,000  MIT OK
@@ -20,4 +34,4 @@ $ onpar models
 
 
 
-# recorded 2026-11-03 on M4 Max · 128 GB · onpar 1.5.2
+# recorded 2026-12-24 on M4 Max · 128 GB · onpar 1.6.0

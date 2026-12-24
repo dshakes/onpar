@@ -1,11 +1,11 @@
 $ onpar guard receipt.json
 
 
-receipt still holds · 9c476cc9bf93
+receipt still holds · f0bd053319c8
 
 
 → nothing — the receipt still holds
 
 
 
-# recorded 2026-11-03 on M4 Max · 128 GB · onpar 1.5.2
+# recorded 2026-12-24 on M4 Max · 128 GB · onpar 1.6.0

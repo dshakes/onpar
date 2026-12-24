@@ -1,6 +1,6 @@
 # onpar — pitch
 
-Market data is dated 31 Oct 2026. Sources are in the [landscape](10-landscape.md). Product claims are what `main` does on 2026-12-24. The latest release, 1.5.7, predates the crew, the use cases and the 28-model catalogue.
+Market data is dated 31 Oct 2026. Sources are in the [landscape](10-landscape.md). Product claims are what `main` does on 2026-12-24. The latest release, 1.6.0, includes the crew, the use cases and the 28-model catalogue.
 
 ---
 
@@ -98,7 +98,7 @@ Why incumbents will not follow: Kitaru (316 stars, Apache-2.0) replays sessions 
 1. **Door one: `uvx --from onpar onpar fit`.** No account, no config, no traffic. It prints what runs on your machine. That is the shareable artifact. The `--from` is required on every `uvx` line.
 2. **Door two: MCP.** `onpar-mcp` gives Claude Code and Cursor eleven read-only tools. An agent can size, explain, advise, prove and read a receipt. A human pushes the button.
 3. **Door three: bare `onpar`.** A conversation that asks one question at a time and only when it changes the plan. In CI it is a usage error, exit 2.
-4. **Then the loop.** `pip install onpar onpar-gateway onpar-core` adds capture and proof. `npx onpar-cli@1.5.7 fit` covers JavaScript teams. `onpar learn` and the docs-site memory lab teach the model of inference that makes the verdict legible.
+4. **Then the loop.** `pip install onpar onpar-gateway onpar-core` adds capture and proof. `npx onpar-cli@1.6.0 fit` covers JavaScript teams. `onpar learn` and the docs-site memory lab teach the model of inference that makes the verdict legible.
 
 The gateway is in the request path only while migrating ([ADR-0015](adr/0015-in-the-path-only-while-migrating.md)). It is a datapath, not a load balancer.
 
@@ -129,7 +129,7 @@ Pricing anchors to spend migrated, not seats. The north-star metric is dollars o
 
 ## Status
 
-**Beta, built in the open.** Version 1.5.7. 3215 tests (2888 Python, 327 Rust). 29 ADRs. All three distributions are on PyPI (registry check at 1.3.4, see GA readiness). See [GA readiness](95-ga-readiness.md) for the ranked blockers.
+**Beta, built in the open.** Version 1.6.0. 3215 tests (2888 Python, 327 Rust). 29 ADRs. All three distributions are on PyPI (registry check at 1.3.4, see GA readiness). See [GA readiness](95-ga-readiness.md) for the ranked blockers.
 
 Nothing in the repo records a run on a datacenter GPU or on a real cluster.
 
