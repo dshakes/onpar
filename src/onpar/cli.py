@@ -157,6 +157,31 @@ _DEFAULT_MARGIN = 0.05
 _LEARN_TRACKS = ("basics", "intermediate", "hardware", "serving", "hosting")
 
 
+def _add_non_inferior_flags(p: argparse.ArgumentParser, *, changes: str) -> None:
+    """`--margin` and `--require-non-inferior`, worded once for both commands."""
+    p.add_argument(
+        "--margin",
+        type=_margin_arg,
+        default=_DEFAULT_MARGIN,
+        help=(
+            "with --incumbent-endpoint: how far below the incumbent's own "
+            "repeatability the candidate may fall and still read as non-inferior, "
+            "as a fraction (default 0.05, five points). Printed beside the bar; "
+            "it changes no verdict unless --require-non-inferior is given"
+        ),
+    )
+    p.add_argument(
+        "--require-non-inferior",
+        action="store_true",
+        dest="require_non_inferior",
+        help=(
+            "with --incumbent-endpoint: a shape that clears the bar must also "
+            "read non-inferior to the incumbent's own re-run at --margin. It can "
+            f"only hold traffic back, never move more; it changes {changes}"
+        ),
+    )
+
+
 def _margin_arg(s: str) -> float:
     """argparse `type=` for `--margin`: a fraction in (0, 1), or a usage error (exit 2)."""
     from .prove.noise import check_margin
@@ -1175,6 +1200,11 @@ def cmd_migrate(args: argparse.Namespace) -> int:
 
     if not args.candidate:
         raise UsageError("--candidate is required: name the model being evaluated")
+    if args.require_non_inferior and not args.incumbent_endpoint:
+        raise UsageError(
+            "--require-non-inferior needs --incumbent-endpoint: the candidate is "
+            "compared against the incumbent's own re-run, and nothing else re-asks it"
+        )
     if not core.available():
         _say(args, f"\n  {core.why_unavailable()}\n", to_err=True)
         return 1
@@ -1188,6 +1218,9 @@ def cmd_migrate(args: argparse.Namespace) -> int:
 
     rows = core.read_captures(str(log), key.read_bytes())
     st = migrate.load_state(path, args.candidate)
+    # Filled by `prove_it`, read by the gate. Empty when nothing could be
+    # paired, which the gate reads as not proven (ADR-0028).
+    gaps: dict[str, object] = {}
 
     def prove_it(doc: dict) -> object:
         from .prove import EvalItem, suite
@@ -1197,7 +1230,21 @@ def cmd_migrate(args: argparse.Namespace) -> int:
         # replayed the bare prompt while `onpar prove` replayed the step.
         items = [EvalItem.from_row(r, i) for i, r in enumerate(doc["items"])]
         _refuse_ungraded(items, endpoint=args.candidate_endpoint, source="the distilled eval set")
-        items, _ = _collect_replies(items, args)
+        recorded = list(items)
+        items, collections = _collect_replies(items, args)
+        if args.require_non_inferior:
+            from .prove.noise import noise_floor
+
+            fresh = next((c for c in collections if c.side == "baseline"), None)
+            if fresh is not None:
+                floor = noise_floor(
+                    recorded,
+                    items,
+                    failed=[f.item_id for f in fresh.failures],
+                    margin=args.margin,
+                    bar=args.bar,
+                )
+                gaps.update({s.cluster: s.gap for s in floor.shapes})
         if not items:
             raise ValueError(
                 "no candidate replies were collected, so there is nothing to "
@@ -1214,7 +1261,13 @@ def cmd_migrate(args: argparse.Namespace) -> int:
         )
 
     st, run, decision = migrate.step(
-        st, rows=rows, prove=prove_it, budget=args.budget, min_per_cluster=args.min_per_cluster
+        st,
+        rows=rows,
+        prove=prove_it,
+        budget=args.budget,
+        min_per_cluster=args.min_per_cluster,
+        floor=(lambda: gaps) if args.require_non_inferior else None,
+        margin=args.margin,
     )
     migrate.save_state(st, path)
     print(migrate.render(st, run, decision))
@@ -1949,6 +2002,87 @@ def _collect_replies(
     return items, collections
 
 
+#: Items asked per shape between looks at the futility test. A knob: the test
+#: holds at any look, so this only trades wasted requests against round trips.
+STOP_EARLY_BATCH = 8
+
+
+def _collect_until_settled(
+    items: list[EvalItem], args: argparse.Namespace, names: dict[str, str]
+) -> tuple[list[EvalItem], list[Collection], list[str]]:
+    """`_collect_replies` in rounds, dropping a shape once it is shown off par.
+
+    Each round asks the next few items of every shape still open, grades what
+    came back with the deterministic graders, and stops asking about a shape
+    when `stats.futile` says it will not clear the bar (ADR-0029). The third
+    value is one line per shape stopped, for the report.
+
+    The order within a shape is fixed before anything is asked, by a hash of
+    the item id: the test assumes the order did not depend on the answers, and
+    a file sorted hardest-first would otherwise stop a shape on its worst items.
+    """
+    import hashlib
+    from dataclasses import replace as _replace
+
+    from .prove.graders import grade
+    from .prove.stats import futile, futility_log_wealth
+
+    queues: dict[str, list[EvalItem]] = {}
+    for item in sorted(items, key=lambda i: hashlib.sha256(i.item_id.encode()).hexdigest()):
+        queues.setdefault(item.cluster, []).append(item)
+    sizes = {k: len(v) for k, v in queues.items()}
+    outcomes: dict[str, list[bool]] = {k: [] for k in queues}
+    seen: set[tuple[str, str]] = set()
+    answered: list[EvalItem] = []
+    by_side: dict[str, Collection] = {}
+    stops: list[str] = []
+
+    while any(queues.values()):
+        batch = [i for q in queues.values() for i in q[:STOP_EARLY_BATCH]]
+        for key in queues:
+            queues[key] = queues[key][STOP_EARLY_BATCH:]
+        got, collections = _collect_replies(batch, args)
+        for c in collections:
+            prior = by_side.get(c.side)
+            by_side[c.side] = (
+                c
+                if prior is None
+                else _replace(
+                    c,
+                    replies=prior.replies + c.replies,
+                    items=prior.items + c.items,
+                    seconds=prior.seconds + c.seconds,
+                    unfaithful=prior.unfaithful + c.unfaithful,
+                )
+            )
+        answered += got
+        for item in got:
+            # One observation per distinct prompt, as the report counts them.
+            if (item.cluster, item.prompt) in seen:
+                continue
+            seen.add((item.cluster, item.prompt))
+            result = grade(item)
+            if result.graded:
+                outcomes[item.cluster].append(result.passed)
+        for key in [k for k, q in queues.items() if q]:
+            seq = outcomes[key]
+            if futile(sum(seq), len(seq), futility_log_wealth(seq, args.bar), args.bar):
+                left = len(queues[key])
+                queues[key] = []
+                name = term.printable(names.get(key, key))
+                stops.append(
+                    f"    stopped early: {name} after {sizes[key] - left} of "
+                    f"{sizes[key]} items, at {sum(seq)}/{len(seq)} graded. It will not "
+                    f"clear the {args.bar:.0%} bar (5% chance of a false stop across "
+                    f"the run); {left} request(s) per side were not sent, and its interval "
+                    f"below is over the items graded before the stop"
+                )
+    # File order, so the eval-set digest does not depend on the asking order.
+    place = {i.item_id: n for n, i in enumerate(items)}
+    answered.sort(key=lambda i: place[i.item_id])
+    return answered, list(by_side.values()), stops
+
+
 def _progress_line(side: str, *, quiet: bool) -> Callable[[object], None] | None:
     """A one-line progress indicator for a collection, or nothing.
 
@@ -2088,6 +2222,20 @@ def cmd_prove(args: argparse.Namespace) -> int:
             raise UsageError(f"--out {args.out}: not a writable file")
     if getattr(args, "replay_sessions", False) and not args.candidate_endpoint:
         raise UsageError("--replay-sessions needs --candidate-endpoint to ask the candidate")
+    if args.require_non_inferior and not args.incumbent_endpoint:
+        raise UsageError(
+            "--require-non-inferior needs --incumbent-endpoint: the candidate is "
+            "compared against the incumbent's own re-run, and nothing else re-asks it"
+        )
+    if args.stop_early and not args.candidate_endpoint:
+        raise UsageError("--stop-early needs --candidate-endpoint: there is nothing to stop asking")
+    if args.stop_early and args.judge_endpoint:
+        # The stop is decided on deterministic grades. A judge could overturn
+        # one after the shape had already been abandoned.
+        raise UsageError(
+            "--stop-early cannot be combined with a judge: the stop is decided "
+            "on deterministic grades, and a judge could overturn them afterwards"
+        )
 
     # Built before anything is collected: a misspelled judge endpoint should cost
     # nothing, not several hundred round trips followed by a usage error.
@@ -2128,7 +2276,11 @@ def cmd_prove(args: argparse.Namespace) -> int:
     # What the file recorded, kept before collection overwrites the baseline side:
     # the noise floor grades the incumbent's fresh reply against it.
     recorded = list(items)
-    items, collections = _collect_replies(items, args)
+    stops: list[str] = []
+    if args.stop_early:
+        items, collections, stops = _collect_until_settled(items, args, names)
+    else:
+        items, collections = _collect_replies(items, args)
     if collections and not items:
         # Take the first failure ACROSS collections, not `collections[0]`'s.
         # When the candidate endpoint answers everything and the incumbent
@@ -2202,6 +2354,8 @@ def cmd_prove(args: argparse.Namespace) -> int:
         print("\n  COLLECTED", file=out)
         for c in collections:
             print(c.render(), file=out)
+        for line in stops:
+            print(line, file=out)
         if len(items) < asked:
             print(
                 f"    scoring {len(items)} of {asked} items — the intervals below are "
@@ -2237,6 +2391,33 @@ def cmd_prove(args: argparse.Namespace) -> int:
             bar=args.bar,
         )
 
+    # ADR-0028. The receipt above is untouched: it states what was measured
+    # against the bar. This is a second, stricter question about the same run.
+    note: list[str] = []
+    if args.require_non_inferior:
+        gaps = {s.cluster: s.gap for s in floor.shapes} if floor is not None else {}
+        scored = next(iter(result.matrix.candidates), None)
+        on_par = [
+            c for c in (scored.clusters if scored else ()) if c.band(args.bar) == "equivalent"
+        ]
+        kept = [
+            c
+            for c in on_par
+            if (g := gaps.get(c.cluster)) and g.reading(args.margin) == "non-inferior"
+        ]
+        held = [term.printable(c.name) for c in on_par if c not in kept]
+        note = [
+            f"  NON-INFERIORITY REQUIRED  ({args.margin * 100:.0f}-point margin, "
+            f"against the incumbent's own re-run)",
+            f"    {len(kept)} of {len(on_par)} shape(s) that cleared the "
+            f"{args.bar:.0%} bar also read non-inferior",
+            *(f"    held back: {name}" for name in held),
+            "    the receipt is unchanged: it records the bar, not this requirement",
+        ]
+        passes = bool(kept)
+    else:
+        passes = result.policy.moved_share > 0
+
     if args.json:
         print(result.receipt.to_json())
         if replayed is not None and replayed.sessions:
@@ -2245,7 +2426,10 @@ def cmd_prove(args: argparse.Namespace) -> int:
             print(flips.render(), file=sys.stderr)
         if floor is not None:
             print(f"\n{floor.render()}", file=sys.stderr)
-        return 0
+        if note:
+            print("\n" + "\n".join(note), file=sys.stderr)
+        # Unchanged without the flag: --json has always exited 0 here.
+        return 0 if passes or not args.require_non_inferior else 1
 
     print()
     # A TTY narrower than the matrix gets it cluster-per-row; a pipe never does.
@@ -2261,12 +2445,16 @@ def cmd_prove(args: argparse.Namespace) -> int:
     if floor is not None:
         print(floor.render())
         print()
+    if note:
+        # Last, so the stricter answer is the one a reader leaves with.
+        print("\n".join(note))
+        print()
     if args.out:
         pathlib.Path(args.out).write_text(result.receipt.to_json())
         print(f"  receipt written to {args.out}\n")
 
     # Nonzero when nothing can move, so this is usable as a CI gate.
-    return 0 if result.policy.moved_share > 0 else 1
+    return 0 if passes else 1
 
 
 def cmd_doctor(args: argparse.Namespace) -> int:
@@ -3175,6 +3363,7 @@ def build_parser() -> argparse.ArgumentParser:
         default=0.9,
         help="equivalence bar; a cluster moves only when the whole interval clears it",
     )
+    _add_non_inferior_flags(mg, changes="an ADVANCE into a HOLD")
     _add_collection_flags(mg)
     mg.add_argument("--status", action="store_true", help="where the migration is; runs nothing")
     mg.add_argument("--step", action="store_true", help="run one pass (the default)")
@@ -3391,15 +3580,16 @@ def build_parser() -> argparse.ArgumentParser:
         default=0.90,
         help="equivalence bar; a cluster moves only when the whole interval clears it",
     )
+    _add_non_inferior_flags(pv, changes="the exit code, not the receipt")
     pv.add_argument(
-        "--margin",
-        type=_margin_arg,
-        default=_DEFAULT_MARGIN,
+        "--stop-early",
+        action="store_true",
+        dest="stop_early",
         help=(
-            "with --incumbent-endpoint: how far below the incumbent's own "
-            "repeatability the candidate may fall and still read as non-inferior, "
-            "as a fraction (default 0.05, five points). Printed beside the bar; "
-            "it changes no verdict"
+            "with --candidate-endpoint: stop asking about a shape once it is "
+            "shown to be off par, at a 5%% chance of a false stop over the whole "
+            "run. Saves requests on a failing candidate; never used to call a "
+            "shape on par. Not available with a judge"
         ),
     )
     pv.add_argument("--out", help="write the receipt to this path")

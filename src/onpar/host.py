@@ -1028,8 +1028,13 @@ def _docker(option: HostOption, head: list[str], argv: list[str], engine: str) -
             # `json.dumps` is exactly YAML's double-quoted scalar form.
             "    command:",
             *[f"      - {json.dumps(a)}" for a in args],
+            # Loopback only, as in `onpar box`: a rented machine has a public
+            # address, Docker's port publishing bypasses the host firewall, and
+            # the engine has no authentication.
+            "    # Reachable from this machine only (use an SSH tunnel from yours).",
+            "    # To serve other machines, put an authenticating proxy in front.",
             "    ports:",
-            '      - "8000:8000"',
+            '      - "127.0.0.1:8000:8000"',
             "    # Gated repos need a token. It is taken from YOUR shell, never",
             "    # from a file onpar wrote — this line names it and nothing more.",
             "    environment:",
@@ -1059,7 +1064,7 @@ def _docker(option: HostOption, head: list[str], argv: list[str], engine: str) -
             "set -eu",
             "",
             "docker run --rm -it \\",
-            f"  --gpus {'all' if devices > 1 else '1'} --ipc=host -p 8000:8000 \\",
+            f"  --gpus {'all' if devices > 1 else '1'} --ipc=host -p 127.0.0.1:8000:8000 \\",
             # Same reset as the compose file: the command below is the whole
             # argv, not flags appended to the image's own entrypoint.
             '  --entrypoint "" \\',

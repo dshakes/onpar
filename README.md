@@ -12,7 +12,7 @@
 It is for an engineering team that pays for a closed model and needs evidence before it leaves.
 
 [![status](https://img.shields.io/badge/status-beta-22d3ee?style=flat-square)](docs/50-roadmap.md)
-[![tests](https://img.shields.io/badge/tests-3187-34d399?style=flat-square)](#verification)
+[![tests](https://img.shields.io/badge/tests-3214-34d399?style=flat-square)](#verification)
 [![license](https://img.shields.io/badge/license-Apache--2.0-a78bfa?style=flat-square)](LICENSE)
 [![docs](https://img.shields.io/badge/docs-read-fbbf24?style=flat-square)](https://dshakes.github.io/onpar/docs/)
 
@@ -225,10 +225,10 @@ For agents, `onpar-mcp` serves eleven read-only tools, and none can move product
 ```bash
 cargo test --all                                   # 327 Rust
 cargo clippy --all-targets -- -D warnings
-uv run --with pytest --with pyyaml --python 3.13 pytest -q   # 2860 Python
+uv run --with pytest --with pyyaml --python 3.13 pytest -q   # 2887 Python
 ```
 
-**3187 tests.** 2860 Python, 327 Rust. Depth: [field guide](docs/05-field-guide.md#verification-in-depth).
+**3214 tests.** 2887 Python, 327 Rust. Depth: [field guide](docs/05-field-guide.md#verification-in-depth).
 
 ## Docs
 
@@ -248,7 +248,7 @@ The guide follows the loop: [start here](docs/guide/start/10-install.md), [the s
 | [80 — Plan](docs/80-implementation-plan.md) | M0–M10, acceptance criteria, risk gates. |
 | [90 — CI gating](docs/90-ci-gating.md) | Gate a deploy on a proof that still holds. |
 | [95 — GA readiness](docs/95-ga-readiness.md) | What blocks GA, ranked, assessed by running the published packages. |
-| [ADRs](docs/adr/) | 27 decisions, including the two later reversed. |
+| [ADRs](docs/adr/) | 29 decisions, including the two later reversed. |
 
 Where onpar sits against Kitaru, Langfuse, Braintrust, promptfoo and LiteLLM, dated 31 Oct 2026, is in the [landscape review](docs/10-landscape.md). Conventions and invariants are in [`CLAUDE.md`](CLAUDE.md). Licence: Apache-2.0, see [LICENSE](LICENSE).
 

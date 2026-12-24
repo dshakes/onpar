@@ -54,16 +54,20 @@ means stop. The stage is an input for exactly this reason.
 
 from __future__ import annotations
 
+from collections.abc import Mapping
 from dataclasses import dataclass
 from enum import StrEnum
 
 from onpar.prove.equivalence import DEFAULT_EQUIVALENCE_BAR, ClusterScore, check_bar
 from onpar.prove.graders import ItemResult, Tier
 from onpar.prove.judge import Agreement, Calibration
+from onpar.prove.noise import DEFAULT_MARGIN, check_margin
 from onpar.prove.stats import (
     MIN_SAMPLES_FOR_CONFIDENCE,
     Z_95,
     Interval,
+    PairedDifference,
+    paired_difference,
     samples_needed,
     wilson,
 )
@@ -346,6 +350,8 @@ def decide(
     bar: float = DEFAULT_EQUIVALENCE_BAR,
     calibration: Calibration | None = None,
     z: float = Z_95,
+    floor: Mapping[str, PairedDifference] | None = None,
+    margin: float = DEFAULT_MARGIN,
 ) -> Decision:
     """Decide what the evidence permits.
 
@@ -367,6 +373,15 @@ def decide(
             that asking again is not a second chance (ADR-0021). Rollback
             ignores it: repeated looks make a false rollback likelier too, and
             that is the cheap direction to be wrong in.
+        floor: per cluster, the paired gap between the candidate and the
+            incumbent's own re-run (`noise.ShapeFloor.gap`). `None`, the
+            default, asks nothing more than the bar. Given, an **advance**
+            also needs every live cluster to read non-inferior at ``margin``,
+            on an interval widened to ``z`` (ADR-0028). It can only turn an
+            advance into a hold: no branch reads it to move traffic or to roll
+            back, and a cluster missing from it is not proven.
+        margin: how far below the incumbent's re-run still reads as
+            non-inferior. Only read when ``floor`` is given.
 
     Returns:
         A [`Decision`]. `ROLL_BACK` may be applied automatically; `ADVANCE` is a
@@ -379,6 +394,8 @@ def decide(
     # ADVANCE reading "100% of traffic is proven at or above the 0% bar", which
     # is the rollout surface invariant 8 exists to protect.
     check_bar(bar)
+    if floor is not None:
+        check_margin(margin)
     live = [r for r in readings if r.cluster not in pinned]
 
     # 1. Health first. A broken candidate is not a quality question, and running
@@ -451,14 +468,57 @@ def decide(
 
     if hold := _advance_blocked(live, stage, health, agreement, bar, z):
         return Decision(Action.HOLD, hold[0], clusters=hold[1])
+    # Last, so it is only ever asked of evidence that already cleared the bar:
+    # it removes advances and cannot add one.
+    if floor is not None and (hold := _inferior(live, floor, margin, z)):
+        return Decision(Action.HOLD, hold[0], clusters=hold[1])
 
     movable = sum(r.share for r in live if r.supports_advance(bar, z))
     return Decision(
         Action.ADVANCE,
-        f"{movable:.0%} of traffic is proven at or above the {bar:.0%} bar; "
-        f"{stage.render()} → {nxt.render()} is supported. A human applies this.",
+        f"{movable:.0%} of traffic is proven at or above the {bar:.0%} bar"
+        + (
+            f" and non-inferior to the incumbent's own re-run at a {margin * 100:.0f}-point margin"
+            if floor is not None
+            else ""
+        )
+        + f"; {stage.render()} → {nxt.render()} is supported. A human applies this.",
         clusters=tuple(r.cluster for r in live if r.supports_advance(bar, z)),
         to=nxt,
+    )
+
+
+def _inferior(
+    live: list[Reading], floor: Mapping[str, PairedDifference], margin: float, z: float
+) -> tuple[str, tuple[str, ...]] | None:
+    """Why the candidate is not shown to be as good as the incumbent's re-run.
+
+    The gap is recomputed from its counts at ``z``, so a loop that looks
+    repeatedly pays for it here as it does at the bar (ADR-0021).
+    """
+    held: list[tuple[Reading, PairedDifference | None, str]] = []
+    for r in live:
+        gap = floor.get(r.cluster)
+        if gap is not None:
+            gap = paired_difference(gap.only_first, gap.only_second, gap.n, z)
+        verdict = "not proven" if gap is None else gap.reading(margin)
+        if verdict != "non-inferior":
+            held.append((r, gap, verdict))
+    if not held:
+        return None
+    # Inferior before not proven: the worse news is the one to name.
+    worst, gap, verdict = min(held, key=lambda h: (h[2] != "inferior", h[0].name))
+    widened = "" if z == Z_95 else f" at z={z:.2f}, widened for repeated looks"
+    if gap is None or gap.n == 0:
+        why = f"{worst.name} has no item graded against both the candidate and the re-run"
+    else:
+        why = (
+            f"{worst.name} is {gap.render()} against the incumbent's own re-run "
+            f"over {gap.n} paired items{widened}: {verdict}"
+        )
+    return (
+        f"{why} — this advance needs non-inferior at a {margin * 100:.0f}-point margin",
+        tuple(h[0].cluster for h in held),
     )
 
 
@@ -722,6 +782,32 @@ def demo() -> None:
     assert d.action is Action.HOLD and "top of the ladder" in d.reason, d.render()
 
     assert decide([], shadow).action is Action.HOLD
+
+    # Non-inferiority (ADR-0028): asked only when a floor is handed in, and it
+    # can only take an advance away. With no discordant pair the half-width is
+    # z*sqrt(2)/(n+2): 60 agreeing pairs clear a 5-point margin (4.5 points),
+    # 40 do not (6.6), and a cluster with no paired item is not proven either.
+    clean = [reading("extract", 40, 40)]
+    assert DEFAULT_MARGIN == 0.05
+    d = decide(clean, shadow, floor={"extract": paired_difference(0, 0, 60)})
+    assert d.action is Action.ADVANCE and "non-inferior" in d.reason, d.render()
+    d = decide(clean, shadow, floor={"extract": paired_difference(0, 0, 40)})
+    assert d.action is Action.HOLD and "not proven" in d.reason, d.render()
+    d = decide(clean, shadow, floor={})
+    assert d.action is Action.HOLD and "no item graded against both" in d.reason, d.render()
+    # A cluster can clear a 90% bar and still trail the incumbent's re-run.
+    d = decide(clean, shadow, floor={"extract": paired_difference(0, 10, 40)})
+    assert d.action is Action.HOLD and ": inferior" in d.reason, d.render()
+    # A later look widens the gap's interval as it widens the bar's.
+    d = decide(clean, shadow, floor={"extract": paired_difference(0, 0, 60)}, z=2.5)
+    assert d.action is Action.HOLD and "widened" in d.reason, d.render()
+    # It never rescues evidence the bar refused, and never causes a rollback.
+    d = decide([reading("rare", 3, 3)], shadow, floor={"rare": paired_difference(0, 0, 200)})
+    assert d.action is Action.HOLD and "more needed" in d.reason, d.render()
+    d = decide(
+        clean, canary, health=Health(100, 0), floor={"extract": paired_difference(0, 30, 40)}
+    )
+    assert d.action is Action.HOLD, d.render()
 
     print("gate: ok")
 

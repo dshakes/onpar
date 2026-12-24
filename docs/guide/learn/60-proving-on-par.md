@@ -51,6 +51,14 @@ through by luck about 40% of the time over 30 looks. So each pass of
 `onpar migrate` demands a wider interval than the last
 ([ADR-0021](../../adr/0021-an-advance-pays-for-every-look.md)).
 
+The same trap is inside a single run. Grading as replies arrive and stopping
+when the answer looks clear is another way of looking many times. `onpar prove
+--stop-early` does it with a test built for that: it is allowed to be checked
+after every item and still be wrong at most 5% of the time. onpar uses it in
+one direction only, to stop asking about a shape that is clearly failing. It
+never stops early to call a shape on par
+([ADR-0029](../../adr/0029-stop-asking-early-only-to-say-no.md)).
+
 An advance is a proposal. A person moves the traffic. Later,
 `onpar guard receipt.json` says whether the receipt still holds: has the model
 changed behind its name, or has your traffic moved?
@@ -59,8 +67,11 @@ changed behind its name, or has your traffic moved?
 
 The incumbent does not always repeat itself. `--incumbent-endpoint` shows how
 often it matches its own recording, as a disclosure that changes no verdict
-([ADR-0022](../../adr/0022-hold-the-incumbent-to-its-own-bar.md)). That feature
-has not met a live incumbent. A receipt says nothing about traffic you never
+([ADR-0022](../../adr/0022-hold-the-incumbent-to-its-own-bar.md)). Add
+`--require-non-inferior` and a shape must also be shown to be within five
+points of that re-run before it can advance, which can only hold traffic back
+([ADR-0028](../../adr/0028-non-inferiority-can-hold-an-advance-and-nothing-else.md)).
+Neither has met a live incumbent. A receipt says nothing about traffic you never
 captured. Details: [prove](../loop/50-prove.md),
 [migrate](../loop/60-migrate.md), [guard](../loop/70-guard.md).
 

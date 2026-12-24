@@ -258,7 +258,7 @@ def _call_with(bar: float):
     from onpar.prove.gate import Reading, Stage, decide
     from onpar.prove.graders import EvalItem
     from onpar.prove.noise import noise_floor
-    from onpar.prove.stats import wilson
+    from onpar.prove.stats import futile, futility_log_wealth, wilson
 
     # 41/80 — the candidate nobody should migrate to, at every surface.
     score = ClusterScore("x", "x", 1.0, wilson(41, 80), 0)
@@ -274,6 +274,9 @@ def _call_with(bar: float):
         ),
         "onpar.prove.noise.noise_floor": lambda: noise_floor([], [], bar=bar),
         "onpar.prove.run": lambda: run(items, shares={"x": 1.0}, bar=bar),
+        # A bar of 0 would make every shape "futile" and stop asking at once.
+        "onpar.prove.stats.futile": lambda: futile(41, 80, 99.0, bar),
+        "onpar.prove.stats.futility_log_wealth": lambda: futility_log_wealth([True], bar),
         "onpar.prove.suite": lambda: suite(items, shares={"x": 1.0}, issued="2026-08-07", bar=bar),
     }
 
