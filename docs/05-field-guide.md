@@ -11,7 +11,7 @@ reports.
 ## Contents
 
 - [The gap it fills](#the-gap-it-fills)
-- [Sizing: the three ways it goes wrong](#sizing-the-three-ways-it-goes-wrong)
+- [Sizing: the four ways it goes wrong](#sizing-the-four-ways-it-goes-wrong)
 - [Learn, and ask in English](#learn-and-ask-in-english)
 - [The planner's forks](#the-planners-forks)
 - [The eval suite](#the-eval-suite)
@@ -35,7 +35,7 @@ then moves you across with a rollback button.
 
 Two questions stop a migration. **Will it run on our hardware?** Between "the
 weights are on Hugging Face" and "it is serving" sits KV-cache arithmetic that
-goes wrong three ways, seven engines with incompatible flag dialects,
+goes wrong four ways, seven engines with incompatible flag dialects,
 quantisation that means something different on MLX than on vLLM, and memory
 maths that must saturate rather than wrap. **Is it good enough for our
 traffic?** The model that tops a leaderboard may fail your extraction schema,
@@ -45,10 +45,11 @@ Why the hardware question is a memory question, not a compute one:
 
 <img src="assets/edu-silicon.svg" alt="An H100 die with 132 SM squares, one lit, fed by a memory bus carrying all 32.8 GB of weights for every token; the arithmetic beside it — 65.6 GFLOP per token, 2.00 FLOP per byte read against the 295 the chip needs to break even; and a memory budget showing 18 concurrent sequences fitting in 72.0 GiB with 1.51 GiB spare while a 19th goes 0.49 GiB over and is refused" width="100%">
 
-## Sizing: the three ways it goes wrong
+## Sizing: the four ways it goes wrong
 
-This is the arithmetic `onpar fit` exists to get right. All three errors are
-common in published fit calculators.
+This is the arithmetic `onpar fit` exists to get right. The first three errors
+are common in published fit calculators and are the ones drawn below. The
+fourth arrived with the 2026 model generations.
 
 <img src="assets/sizing-three-ways.svg" alt="Three ways KV cache sizing goes wrong. Mixture-of-experts sizing on active parameters instead of total understates memory ninefold, in the dangerous direction that says a model fits when it does not. Grouped-query attention counted with attention heads instead of key-value heads overstates fourfold. Multi-head latent attention sized with the grouped-query formula overstates sixty-fourfold. The last two waste money; the first causes an out-of-memory crash." width="100%">
 
@@ -61,6 +62,12 @@ common in published fit calculators.
 - **MLA** (DeepSeek family) stores one compressed latent, not per-head K/V.
   The GQA formula overestimates KV by ~64x. Any catalogue entry with
   `kv_scheme: mla` must set `kv_lora_rank`, and a test enforces it.
+- **Hybrid attention** (Qwen3.5 and later, Gemma 4, gpt-oss) keeps a cache
+  that grows with context in only some layers. Qwen3.5 has full attention in
+  1 layer of 4; Gemma 4 31B in 10 of 60, with a 1024-token window in the
+  rest. Charging every layer for the whole context overestimates KV by 4x and
+  more. The catalogue reads the layout from the config's `layer_types`
+  ([ADR-0025](adr/0025-kv-grows-only-in-full-attention-layers.md)).
 
 `onpar fit --explain <model-id>` prints the derivation for any row. Hardware
 constants such as bandwidth efficiency and overhead fraction are calibration

@@ -6,25 +6,25 @@
 
   model                     quant   weights      kv   total    free  ~tok/s  license
   ----------------------------------------------------------------------------------------
-  Qwen3.5 122B-A10B (MoE)   q4        65.5G    6.0G   78.3G   17.7G      49  Apache-2.0 OK
+  Qwen3.5 122B-A10B (MoE)   q4        65.5G    7.2G   79.4G   16.6G      48  Apache-2.0 OK
   Mistral Small 4 119B (Mo  q4        62.5G    4.5G   73.6G   22.4G      86  Apache-2.0 OK
-  gpt-oss 120B (MoE)        q4        61.2G    9.0G   76.6G   19.4G      88  Apache-2.0 OK
-  Qwen4 35B-A3B (MoE)       q8        52.9G    5.0G   63.6G   32.4G      68  Apache-2.0 OK
-  Qwen3.6 35B-A3B (MoE)     q8        33.5G    5.0G   42.7G   53.3G      73  Apache-2.0 OK
+  gpt-oss 120B (MoE)        q4        61.2G    9.2G   76.8G   19.2G      88  Apache-2.0 OK
+  Qwen4 35B-A3B (MoE)       q8        52.9G    5.5G   64.1G   31.9G      67  Apache-2.0 OK
+  Qwen3.6 35B-A3B (MoE)     q8        33.5G    5.5G   43.2G   52.8G      72  Apache-2.0 OK
   Qwen3 32B                 q4        17.2G   64.0G   84.1G   11.9G      15 slow  Apache-2.0 OK
-  Gemma 4 31B               q8        29.2G   26.2G   59.2G   36.8G      11 slow  Apache-2.0 OK
+  Gemma 4 31B               q8        29.2G   29.4G   62.4G   33.6G      11 slow  Apache-2.0 OK
   GLM-4.7 Flash (MoE, MLA)  q8        29.1G   11.8G   44.6G   51.4G      58  MIT OK
   Qwen3 30B-A3B (MoE)       q8        28.4G   24.0G   56.2G   39.8G      60  Apache-2.0 OK
-  Qwen3.8 27B               q8        25.9G   16.0G   45.5G   50.5G      13 slow  Apache-2.0 OK
-  Gemma 4 26B-A4B (MoE)     q8        24.0G    6.6G   34.0G   62.0G      74  Apache-2.0 OK
+  Qwen3.8 27B               q8        25.9G   17.2G   46.6G   49.4G      13 slow  Apache-2.0 OK
+  Gemma 4 26B-A4B (MoE)     q8        24.0G    7.3G   34.8G   61.2G      73  Apache-2.0 OK
   Devstral Small 2 24B      fp8       22.4G   40.0G   65.6G   30.4G      13 slow  Apache-2.0 OK
   Mistral Small 24B         q8        22.0G   40.0G   65.2G   30.8G      14 slow  Apache-2.0 OK
-  gpt-oss 20B (MoE)         q4        10.9G    6.0G   19.3G   76.7G     124  Apache-2.0 OK
+  gpt-oss 20B (MoE)         q4        10.9G    6.1G   19.4G   76.6G     124  Apache-2.0 OK
   Phi-4 14B                 q8        13.7G   50.0G   66.3G   29.7G      18  MIT OK
-  Qwen3.5 9B                q8         9.0G    8.0G   19.2G   76.8G      37  Apache-2.0 OK
+  Qwen3.5 9B                q8         9.0G    8.4G   19.6G   76.4G      36  Apache-2.0 OK
   Granite 4.2 8B            q8         8.2G   40.0G   50.3G   45.7G      28  Apache-2.0 OK
   Llama 3.1 8B              q8         7.5G   32.0G   41.6G   54.4G      32  Llama 3.1 !
-  Qwen3.5 4B                q8         4.3G    8.0G   14.2G   81.8G      69  Apache-2.0 OK
+  Qwen3.5 4B                q8         4.3G    8.4G   14.6G   81.4G      68  Apache-2.0 OK
 
   NOT FEASIBLE
 
