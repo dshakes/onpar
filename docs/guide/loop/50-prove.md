@@ -242,6 +242,48 @@ receipt. `--margin` sets the five-point tolerance, which is a judgement call;
 re-asking costs money, so nothing here runs without `--incumbent-endpoint`
 ([ADR-0022](../../adr/0022-hold-the-incumbent-to-its-own-bar.md)).
 
+### Requiring it
+
+Add `--require-non-inferior` and a shape that clears the bar must also read
+non-inferior, or it is held back. This can only hold traffic: it never moves a
+shape the bar refused. "Not proven" holds too, so expect to need more items.
+With no disagreement at all between the candidate and the re-run, about 54
+paired items clear a five-point margin.
+
+```
+  NON-INFERIORITY REQUIRED  (5-point margin, against the incumbent's own re-run)
+    0 of 1 shape(s) that cleared the 90% bar also read non-inferior
+    held back: qa
+    the receipt is unchanged: it records the bar, not this requirement
+```
+
+That is also from stubbed replies: a candidate at 190 of 200 against a re-run
+that repeated itself every time. It clears a 90% bar and is five points behind,
+which is not shown to be within five. `prove` exits 1 only when every shape
+is held; with some held and some kept it exits 0 and names the held ones.
+`onpar migrate` is stricter: it proposes an advance only when no shape is held.
+The receipt is byte-identical with and without the flag
+([ADR-0028](../../adr/0028-non-inferiority-can-hold-an-advance-and-nothing-else.md)).
+
+## Stopping early on a failing shape
+
+Collection is the expensive step, and by default every item is asked before
+any is graded. `--stop-early` asks eight items per shape at a time, grades them
+as they land, and stops asking about a shape once it is shown to be off par.
+
+```
+    stopped early: bad after 8 of 80 items, at 0/8 graded. It will not clear the 90% bar (5% chance of a false stop across the run); 72 request(s) per side were not sent, and its interval below is over the items graded before the stop
+```
+
+It only ever stops to say no. A shape is never stopped early to call it on
+par, so the flag cannot put anything in the receipt's proven set that a full
+run would not. The 5% holds however often the test looks, which an ordinary
+interval does not. It helps most on a clearly failing candidate: in simulation
+a shape passing 50% of the time stops after a median of about 8 items, one at
+70% after 23, one at 80% after 83. It needs deterministic graders, so it cannot be
+combined with a judge
+([ADR-0029](../../adr/0029-stop-asking-early-only-to-say-no.md)).
+
 ## The knobs that matter
 
 - `--candidate-endpoint URL` collects the candidate's replies. Without it, a
@@ -256,6 +298,9 @@ re-asking costs money, so nothing here runs without `--incumbent-endpoint`
 - `--bar` sets the equivalence bar. The default is 0.9.
 - `--incumbent-endpoint URL` re-asks the incumbent and prints its noise floor
   beside the bar; `--margin` sets the non-inferiority tolerance (default 0.05).
+- `--require-non-inferior` holds back a shape that clears the bar without
+  reading non-inferior. It changes the exit code, not the receipt.
+- `--stop-early` stops asking about a shape once it is shown to be off par.
 - `--incumbent-cost`, `--candidate-cost` and `--traffic-window` turn the saving
   into a range. Without them the saving reads unknown.
 - `--fingerprints FILE` records what identified each model, so `onpar guard`

@@ -333,7 +333,9 @@ run the eval suite and print the verdict
 | `--incumbent INCUMBENT` | the model being replaced |
 | `--issued ISSUED` | ISO date stamped on the receipt |
 | `--bar BAR` | equivalence bar; a cluster moves only when the whole interval clears it |
-| `--margin MARGIN` | with --incumbent-endpoint: how far below the incumbent's own repeatability the candidate may fall and still read as non-inferior, as a fraction (default 0.05, five points). Printed beside the bar; it changes no verdict |
+| `--margin MARGIN` | with --incumbent-endpoint: how far below the incumbent's own repeatability the candidate may fall and still read as non-inferior, as a fraction (default 0.05, five points). Printed beside the bar; it changes no verdict unless --require-non-inferior is given |
+| `--require-non-inferior` | with --incumbent-endpoint: a shape that clears the bar must also read non-inferior to the incumbent's own re-run at --margin. It can only hold traffic back, never move more; it changes the exit code, not the receipt |
+| `--stop-early` | with --candidate-endpoint: stop asking about a shape once it is shown to be off par, at a 5%% chance of a false stop over the whole run. Saves requests on a failing candidate; never used to call a shape on par. Not available with a judge |
 | `--out OUT` | write the receipt to this path |
 | `--versus PREFIX` | a second build's recorded replies (PREFIX.candidate.jsonl from --resume); adds a paired report of the items the two builds disagree on. Reads the ledger only and never changes the verdict or the receipt |
 | `--versus-name VERSUS_NAME` | label for the --versus build (default: the prefix's file name) |
@@ -406,6 +408,8 @@ walk the loop: distill, prove, and what the gate permits
 | `--budget BUDGET` | total eval items to sample per pass |
 | `--min-per-cluster MIN_PER_CLUSTER` | fewest items any cluster gets |
 | `--bar BAR` | equivalence bar; a cluster moves only when the whole interval clears it |
+| `--margin MARGIN` | with --incumbent-endpoint: how far below the incumbent's own repeatability the candidate may fall and still read as non-inferior, as a fraction (default 0.05, five points). Printed beside the bar; it changes no verdict unless --require-non-inferior is given |
+| `--require-non-inferior` | with --incumbent-endpoint: a shape that clears the bar must also read non-inferior to the incumbent's own re-run at --margin. It can only hold traffic back, never move more; it changes an ADVANCE into a HOLD |
 | `--collect-workers COLLECT_WORKERS` | parallel requests while collecting |
 | `--collect-timeout COLLECT_TIMEOUT` | seconds to wait for one reply |
 | `--resume PREFIX` | record each reply to PREFIX.<side>.jsonl as it lands, and reuse what is already there. Collection is the only thing here that spends real money, and a run killed at 380 of 400 otherwise re-buys all 380. Nothing is written without this flag. |

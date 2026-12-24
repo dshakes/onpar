@@ -94,6 +94,8 @@ Two choices inside that:
   baseline column is blank gets "nothing to compare", not a rate.
 - **It does not fix the bar.** A shape the warning flags is still held to the
   absolute bar. The next step, a relative bar, is a separate ADR.
+  [ADR-0028](0028-non-inferiority-can-hold-an-advance-and-nothing-else.md)
+  later took the half of it that can only hold traffic back, behind a flag.
 
 ## Verification
 

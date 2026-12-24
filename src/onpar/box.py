@@ -540,8 +540,13 @@ def _compose(
             # flags also carries JSON, which unquoted would parse as a mapping.
             "    command:",
             *[f"      - {json.dumps(a)}" for a in args],
+            # Loopback only. Docker publishes a bare "8000:8000" on every
+            # interface and writes its own firewall rules to do it, so a host
+            # firewall does not cover it and the engine has no authentication.
+            "    # Reachable from this machine only. To serve other machines, put a",
+            "    # proxy with authentication in front, or widen this on purpose.",
             "    ports:",
-            f'      - "{port}:{port}"',
+            f'      - "{NATIVE_HOST}:{port}:{port}"',
             "    # Gated repos need a token. It is taken from YOUR shell, never",
             "    # from a file onpar wrote — this line names it and nothing more.",
             "    environment:",

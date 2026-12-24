@@ -167,6 +167,8 @@ def step(
     today: date | None = None,
     budget: int = 200,
     min_per_cluster: int = 3,
+    floor: Any = None,
+    margin: float | None = None,
 ) -> tuple[State, Run, Any]:
     """One pass: captures in, a decision out. Applies nothing.
 
@@ -175,11 +177,17 @@ def step(
     decision this makes. It takes the eval-set document and returns the suite
     result.
 
+    `floor`, when given, is called after `prove` and returns each cluster's
+    paired gap against the incumbent's own re-run. An advance then also needs
+    every cluster to read non-inferior at `margin` (ADR-0028). It is a callable
+    because the gaps only exist once `prove` has collected the re-run.
+
     Returns the updated state, the run just recorded, and the gate's decision —
     which is a proposal. Acting on it is a human's job.
     """
     from .observe import distill
     from .prove.gate import Reading, decide
+    from .prove.noise import DEFAULT_MARGIN
     from .prove.stats import look_z
 
     doc, report = distill(rows, budget=budget, min_per_cluster=min_per_cluster)
@@ -233,7 +241,14 @@ def step(
     # anything did not look.
     state.looks += 1
     z = look_z(state.looks)
-    decision = decide(readings, state.stage(), bar=result.receipt.bar, z=z)
+    decision = decide(
+        readings,
+        state.stage(),
+        bar=result.receipt.bar,
+        z=z,
+        floor=floor() if floor is not None else None,
+        margin=DEFAULT_MARGIN if margin is None else margin,
+    )
 
     run = Run(
         when=(today or date.today()).isoformat(),
@@ -399,6 +414,16 @@ def demo() -> None:
     if run.proposed:
         assert "has not been applied" in text
         assert "invariant 8" in text
+
+    # Asked for non-inferiority with nothing paired, the loop cannot advance.
+    _, _, held = step(
+        State(candidate="cand", started="2026-08-11"),
+        rows=rows,
+        prove=fake_prove,
+        today=date(2026, 8, 11),
+        floor=dict,
+    )
+    assert held.action.value == "hold", held.render()
 
     # Resumable: a saved state reloads as itself, tuples and all.
     with tempfile.TemporaryDirectory() as d:

@@ -56,13 +56,15 @@ References:
         [`prediction_powered`].
     Armitage P, McPherson CK, Rowe BC (1969). "Repeated significance tests on
         accumulating data." *JRSS A* 132:235-244 — why [`look_z`] exists.
+    Waudby-Smith I, Ramdas A (2024). "Estimating means of bounded random
+        variables by betting." *JRSS B* 86:1-27 — for [`futility_log_wealth`].
 """
 
 from __future__ import annotations
 
 import math
 import random
-from collections.abc import Sequence
+from collections.abc import Iterable, Sequence
 from dataclasses import dataclass
 from statistics import NormalDist
 
@@ -682,6 +684,78 @@ def look_z(look: int, alpha: float = 0.05) -> float:
     return family_wise_z(math.pi**2 * look * look / 6.0, alpha)
 
 
+#: Chance that `futile` ever fires on a shape whose true pass rate is at or
+#: above the bar, over a run of any length. A knob: smaller stops later.
+FUTILITY_ALPHA = 0.05
+
+#: The stakes the futility test spreads its wealth over, as fractions of the
+#: largest bet that cannot go negative. Small stakes win slowly against a rate
+#: just under the bar, large ones quickly against a rate far under it; holding
+#: all five means no tuning to the answer, which would need its own proof.
+FUTILITY_STAKES = (0.1, 0.3, 0.5, 0.7, 0.9)
+
+
+def _check_test_bar(bar: float) -> None:
+    """The bar rule `equivalence.check_bar` applies, which this module cannot import."""
+    if not is_real(bar) or not 0.0 < bar < 1.0:
+        raise ValueError(f"equivalence bar must be between 0 and 1, exclusive, got {bar!r}")
+
+
+def futility_log_wealth(outcomes: Iterable[bool], bar: float) -> float:
+    """Log wealth of a bet against "this shape's pass rate is at least ``bar``".
+
+    Each graded item multiplies a stake's wealth by ``1 - lam * (x - bar)``,
+    with ``x`` 1 for a pass and 0 for a fail. While the true rate is at or above
+    the bar every such factor has expectation at most 1, so the wealth is a
+    non-negative supermartingale and Ville's inequality bounds the chance it
+    *ever* reaches ``1 / alpha`` by ``alpha``, whenever anyone looks and however
+    often (Waudby-Smith & Ramdas 2024, testing by betting). The average of
+    several stakes is still one.
+
+    What it assumes, and the caller must arrange: each item is counted once, and
+    the order was fixed before any answer was seen.
+
+    By hand at a 0.9 bar, one failure: the five factors are 1.9, 3.7, 5.5, 7.3
+    and 9.1, mean 5.5. A pass gives 0.9, 0.7, 0.5, 0.3, 0.1, mean 0.5.
+
+    Raises:
+        ValueError: if ``bar`` is not strictly between 0 and 1.
+    """
+    _check_test_bar(bar)
+    top = 1.0 / (1.0 - bar)
+    logs = [0.0] * len(FUTILITY_STAKES)
+    for x in outcomes:
+        for j, stake in enumerate(FUTILITY_STAKES):
+            logs[j] += math.log(1.0 - stake * top * ((1.0 if x else 0.0) - bar))
+    # log-mean-exp: a long failing run overflows a plain product.
+    peak = max(logs)
+    return peak + math.log(sum(math.exp(v - peak) for v in logs) / len(logs))
+
+
+def futile(passed: int, total: int, log_wealth: float, bar: float) -> bool:
+    """Whether a shape can stop being asked: it will not clear ``bar``.
+
+    Three conditions, all required. The bet has won at
+    :data:`FUTILITY_ALPHA`, which is what makes stopping here honest. The
+    ordinary interval over what was graded is already wholly below the bar, so
+    the report that follows files the shape as off par and not as thin
+    evidence. And there are enough items for that interval to mean anything.
+
+    Only ever a reason to stop asking. Nothing reads it as a reason to move
+    traffic (ADR-0029).
+
+    Raises:
+        ValueError: if ``bar`` is not strictly between 0 and 1.
+    """
+    _check_test_bar(bar)
+    seen = wilson(passed, total)
+    return (
+        log_wealth >= math.log(1.0 / FUTILITY_ALPHA)
+        and not seen.underpowered
+        and seen.clearly_below(bar)
+    )
+
+
 #: Usable human labels below which the corrected rate is not computed. A knob:
 #: under it the correction term is noise the interval cannot honestly price.
 MIN_CORRECTED_LABELS = 30
@@ -891,6 +965,24 @@ def demo() -> None:
     # Multiplicity: the published z for 95% and, at five clusters, for 99%.
     assert abs(family_wise_z(1) - 1.959964) < 1e-6
     assert abs(family_wise_z(5) - 2.575829) < 1e-6
+
+    # Futility, by hand at a 0.9 bar: one failure multiplies the five stakes by
+    # 1.9, 3.7, 5.5, 7.3, 9.1 (mean 5.5), one pass by 0.9 ... 0.1 (mean 0.5).
+    assert abs(math.exp(futility_log_wealth([False], 0.9)) - 5.5) < 1e-9
+    assert abs(math.exp(futility_log_wealth([True], 0.9)) - 0.5) < 1e-9
+    assert futility_log_wealth([], 0.9) == 0.0
+    # Passing items are never a reason to stop, and neither are too few items.
+    assert not futile(40, 40, futility_log_wealth([True] * 40, 0.9), 0.9)
+    assert not futile(0, 2, futility_log_wealth([False] * 2, 0.9), 0.9), (
+        "5.5^2 clears 20, n=2 does not"
+    )
+    # 4 of 10 against 0.9: wealth and interval both say stop.
+    ten = [True] * 4 + [False] * 6
+    assert futile(4, 10, futility_log_wealth(ten, 0.9), 0.9)
+    # The threshold is 1/alpha = 20, so one failure (5.5) is not enough on its
+    # own whatever the interval says.
+    assert not futile(0, 8, futility_log_wealth([False], 0.9), 0.9)
+    assert futility_log_wealth([False] * 5000, 0.9) > 0, "a long run must not overflow"
 
     # Prediction-powered, by hand: N=40 judged (30 pass), n=30 labels with
     # 20 (1,1), 4 (1,0), 2 (0,1), 4 (0,0). Point 0.75 - 2/30; with the phantoms

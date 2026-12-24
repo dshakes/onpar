@@ -84,6 +84,11 @@ page anyone for a correct "not yet".
   evidence than a nightly one.
 - `--candidate-endpoint`, `--candidate-model` and `--resume` work as they do for
   `onpar prove`.
+- `--incumbent-endpoint URL --require-non-inferior` adds a second condition to
+  an advance: every shape must also read non-inferior to the incumbent's own
+  re-run at `--margin` (five points by default). It can turn an advance into a
+  hold and nothing else, and its interval widens with each look as the bar's
+  does. See [ADR-0028](../../adr/0028-non-inferiority-can-hold-an-advance-and-nothing-else.md).
 - `--state PATH` moves the state file from `~/.onpar/migration.json`.
 - For the shadow itself, start the gateway with
   `onpar observe --upstream URL --candidate URL`.
