@@ -773,7 +773,8 @@ class Handler(BaseHTTPRequestHandler):
     def _drain(self) -> None:
         """Read off a body nobody wanted. Closing on unread bytes resets the
         connection, and the caller would lose the answer that explains why."""
-        declared = self.headers.get("Content-Length", "")
+        headers = getattr(self, "headers", None)
+        declared = headers.get("Content-Length", "") if headers is not None else ""
         if self._body_read or not re.fullmatch(r"[0-9]{1,18}", declared):
             return
         left = min(int(declared), 4 * MAX_BODY_BYTES)
@@ -789,7 +790,9 @@ class Handler(BaseHTTPRequestHandler):
         extra: dict[str, str] = {}
         payload: Any
         try:
-            hosts = self.headers.get_all("Host") or []
+            # HTTP/0.9 has no headers, and some Python versions then set none at all.
+            headers = getattr(self, "headers", None)
+            hosts = (headers.get_all("Host") if headers is not None else None) or []
             if len(hosts) != 1 or hosts[0].strip().lower() not in self.server.allowed_hosts:
                 # A page that rebinds its name to this address sends its own name.
                 raise ApiError(421, "wrong_host", "this server does not answer to that Host")
