@@ -238,6 +238,7 @@ serve a model here: resolve weights, launch, wait for healthy
 | `--engine ENGINE` | force this engine rather than letting the planner pick one (e.g. ollama, which has no hardware signature to be auto-selected by) |
 | `--tag TAG` | the Ollama tag to pull, e.g. llama3.1:8b-instruct-q8_0 — required with --engine ollama, since its registry names are not the catalogue's ids |
 | `--thinking` | keep a reasoning model's thinking phase on (default: off for models whose chat template thinks first, e.g. Qwen3) |
+| `--use-case USE_CASE` | what the traffic is; tunes the server for it (default: interactive chat) |
 | `--structured-output` | requests carry response_format; the server must enforce it (constrained decoding) |
 | `--dry-run` | print the plan and the exact command; start nothing |
 

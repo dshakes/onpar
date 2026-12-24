@@ -601,6 +601,7 @@ def cmd_run(args: argparse.Namespace) -> int:
         tag=args.tag,
         thinking=args.thinking,
         structured_output=args.structured_output,
+        use_case=args.use_case,
     )
     print()
     print(p.render())
@@ -2781,6 +2782,12 @@ def build_parser() -> argparse.ArgumentParser:
         action="store_true",
         help="keep a reasoning model's thinking phase on (default: off for models "
         "whose chat template thinks first, e.g. Qwen3)",
+    )
+    r.add_argument(
+        "--use-case",
+        dest="use_case",
+        choices=["chat", "rag", "agent", "extraction", "batch", "completion", "voice", "reasoning"],
+        help="what the traffic is; tunes the server for it (default: interactive chat)",
     )
     r.add_argument(
         "--structured-output",

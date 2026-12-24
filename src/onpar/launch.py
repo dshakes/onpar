@@ -718,6 +718,7 @@ def plan(
     tag: str | None = None,
     thinking: bool = False,
     structured_output: bool = False,
+    use_case: str | None = None,
     hw: Hardware | None = None,
     exists: Callable[[str], bool] | None = None,
     cache: Path | None = None,
@@ -746,6 +747,10 @@ def plan(
         structured_output: requests carry `response_format` and the server must
             enforce it. An engine with no constrained-decoding flag lists it
             under NOT EXPRESSED rather than serving JSON it never checks.
+        use_case: what the traffic is — `agent`, `rag`, `voice`, `batch` and so
+            on, see `onpar.techniques.UseCase`. Sets the workload and the
+            requirements that use case implies. Omitted, the server is tuned
+            for interactive chat, which is what it always did.
         hw: the machine. Detected when omitted.
         exists: repo existence check, forwarded to [`resolve_weights`].
         cache: resolution cache path, forwarded to [`resolve_weights`].
@@ -796,6 +801,10 @@ def plan(
         thinking=thinking,
         structured_output=structured_output,
     )
+    if use_case is not None:
+        from .techniques import UseCase, requirements_for
+
+        req, _assumed = requirements_for(UseCase(use_case), req)
     deployment = configure(machine, req, model, sized.quant, force_engine=forced)
     engine_name = deployment.engine.value
 
