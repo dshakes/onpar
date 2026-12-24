@@ -18,7 +18,7 @@ touches the gateway's control surface, or promotes itself.
 
 ## The run
 
-One pass, against the candidate served by `onpar run`:
+One pass, against the candidate served by llama.cpp:
 
 <!-- run: migrate-step -->
 
@@ -69,7 +69,7 @@ means stop.
 
 `HOLD` is the answer above. Free text #4 has one graded item, and the gate wants
 7 more before its interval means anything. Every pass so far has held for the
-same reason, and `--status` shows each one. A hold is not a failure of the run:
+same reason, and `--status` shows the last five. A hold is not a failure of the run:
 `migrate --step` exits 0 whatever the gate decided, so a nightly job does not
 page anyone for a correct "not yet".
 

@@ -52,7 +52,12 @@ reject or silently ignore.
 `NOTES` carries what the planner changed its mind about. llama.cpp reserves KV
 for every slot at start-up, so when the 32 slots of interactive headroom would
 not fit, the planner halves the count until the fit holds and says which count
-it checked. That is how this run serves 16 slots at 32k context in 96 GB.
+it checked. That is how this plan gets 16 slots at 32k context in 96 GB.
+
+The later stages on these pages did not run that exact command. `llama-server`
+was started by hand with the same model file and flags, but with 4 slots of
+16,384 tokens instead of 16 slots. The machine was busy with other work and did
+not have the memory free.
 
 ## Describe the workload instead of tuning it
 
@@ -88,7 +93,7 @@ Pass `--thinking` to keep the reasoning phase on.
 A budget the hardware cannot meet is not configured around. The plan records it
 in `Plan.warnings`, prints it under `CANNOT MEET`, and still shows the flags so
 you can see what was tried. Here a 2 ms inter-token budget meets a roofline
-estimate of about 17 ms per token:
+estimate of about 21 ms per token:
 
 <!-- run: build-cannot-meet -->
 
@@ -99,34 +104,27 @@ stated budget is reported as unchecked, never as met.
 A speed measurement can say no as well. `onpar measure` times decode on a running
 endpoint and refuses to call the result a measurement when the samples disagree
 by more than 20% of their median, or the load average is above 0.80 per core.
-Both limits are set in `src/onpar/measure.py`. This run passed both checks:
+Both limits are set in `src/onpar/measure.py`. This run failed the load check:
 
 <!-- run: measure -->
 
-Three samples within 0.4% of each other, at a load of 0.56 per core, is usable.
-When it is not, the refusal names the processes that were busy and exits 1, and
-the roofline estimate stands. The measured 92 tok/s is 77% of the 119 tok/s
-roofline at the 152-token context the samples ran at.
+The samples spread by 6.7%, inside the 20% limit. The load was 1.49 per core
+before the samples and 2.05 after, over the 0.80 limit. So the output says
+`NOT A MEASUREMENT`, names the busy processes, and keeps the roofline estimate.
+The 35 tok/s median is not this model's speed. It is what one request got on a
+busy machine, and `measure` exits 1 rather than let it be trusted later.
 
-An earlier version of this page compared the same measurement against the
-roofline at 32k context, 60 tok/s, and called the estimate "deliberately
-conservative" when the measurement came out at 144% of it. That was the wrong
-comparison. Every decoded token reads the whole KV cache, so the roofline is a
-function of context, and a 150-token decode set against a 32k ceiling is two
-different workloads. The tool now computes the roofline after measuring, at the
-context the samples reached, and prints what the measurement implies for the
-bandwidth-efficiency knob: 56% here, against the 72% that `BANDWIDTH_EFFICIENCY`
-in `src/onpar/fit.py` assumes. One machine is a calibration reading, not a new
-constant, so the knob stays and the gap stays visible on every run. Pass
-`--context 32k` to compare against the ceiling instead. The output still says
-what it is: one machine, one moment, one prompt shape.
+The roofline on that output is 119 tok/s, not the 60 tok/s that `run` prints.
+Every decoded token reads the whole KV cache, so the roofline depends on
+context. `measure` computes it at the 152-token context the samples reached.
+Pass `--context 32k` to compare against that ceiling instead.
 
 ## What the engine itself will not do
 
 A plan can only promise what the engine enforces. `tools/engine_probe.py` sends
 three real requests to a running endpoint and reports which behaviours hold.
-This run is against the llama.cpp server that `onpar run` started, with
-thinking off and structured output required:
+This run is against the hand-started llama.cpp server described above, with
+thinking off:
 
 <!-- run: engine-probe -->
 

@@ -75,9 +75,9 @@ Without evidence on your own traffic, the migration never starts.
 
 Seven stages. Each one can say no.
 
-<img src="docs/assets/loop-animated.svg" alt="The switch loop on 197 recorded captures: observe, distill into 7 task shapes, fit 5 of the 14 models then in the catalogue, prove with κ=1.00 over 36 agent steps and a 96% [90–97] weighted verdict, deploy with 13 knobs set, cut over moves 20% while shadow holds, guard keeps the receipt. Every figure is read from the recorded run." width="100%">
+<img src="docs/assets/loop-animated.svg" alt="The switch loop on 197 recorded captures: observe, distill into 7 task shapes, fit 19 of the 28 models in the catalogue, prove with κ=1.00 over 36 agent steps and a 94% [88–95] weighted verdict, deploy with 13 knobs set, cut over moves 20% while shadow holds, guard keeps the receipt. Every figure is read from the recorded run." width="100%">
 
-The picture replays one recorded run of 2026-11-03, when the catalogue held 14 models.
+The picture replays one recorded run of 2026-12-24 on release 1.6.0.
 
 1. **[Observe](docs/guide/loop/10-observe.md).** A Rust gateway in your request path records real traffic, redacted before it touches disk.
 2. **[Distill](docs/guide/loop/20-distill.md).** Captures become task shapes and an eval set, with agent sessions linked step by step.
@@ -100,7 +100,7 @@ onpar observe --upstream https://api.openai.com/v1
   point your base_url at http://127.0.0.1:8787/v1 and nothing else changes.
 ```
 
-In one [recorded run](docs/guide/start/30-walkthrough.md) (2026-11-03, M4 Max, gpt-4o-mini against Qwen3 30B-A3B on llama.cpp at q8), 197 captures became 7 task shapes with a weighted verdict of 96% [90–97]. It moved **20% of traffic**, the one shape proven. The agent steps looked perfect and moved nothing, because 12 flawless items cannot clear a 90% bar.
+In one [recorded run](docs/guide/start/30-walkthrough.md) (2026-12-24, M4 Max, gpt-4o-mini against Qwen3 30B-A3B on llama.cpp at q8), 197 captures became 7 task shapes with a weighted verdict of 94% [88–95]. It moved **20% of traffic**, the one shape proven, and held one shape on the incumbent at 78% [63–89]. The agent steps looked perfect and moved nothing, because 12 flawless items cannot clear a 90% bar.
 
 ## What makes it different
 
@@ -133,7 +133,7 @@ You need Python 3.11 or newer. The released package sizes your machine with no i
 uvx --from onpar onpar fit --context 32k --concurrency 8
 ```
 
-**Some of this page is newer than the release.** Release 1.5.7 has a 14-model catalogue and no `crew`, `api`, `--use-case` or `measure --load`. Those are on `main`:
+**Release 1.6.0 has everything on this page**: the 28-model catalogue, `crew`, `api`, `--use-case` and `measure --load`. To run `main` itself:
 
 ```bash
 git clone https://github.com/dshakes/onpar && cd onpar
@@ -177,7 +177,7 @@ Also on `main`:
 ```bash
 pip install onpar                       # or install it
 brew install dshakes/tap/onpar          # macOS, from the shared tap
-npx onpar-cli@1.5.7 fit                        # same build, via npm
+npx onpar-cli@1.6.0 fit                        # same build, via npm
 onpar version                              # what you have, and where it came from
 ```
 
@@ -187,10 +187,10 @@ onpar version                              # what you have, and where it came fr
 pip install onpar onpar-gateway onpar-core   # observe, distill, prove
 ```
 
-`onpar doctor` checks all three in the order the loop needs them, and ends with the one command to run next. The commands above are unpinned and fetch the newest release — currently **1.5.7**. `npx onpar-cli@1.5.7` runs `onpar` 1.5.7 and nothing else. Pin it when you need a build to stay put:
+`onpar doctor` checks all three in the order the loop needs them, and ends with the one command to run next. The commands above are unpinned and fetch the newest release — currently **1.6.0**. `npx onpar-cli@1.6.0` runs `onpar` 1.6.0 and nothing else. Pin it when you need a build to stay put:
 
 ```bash
-uvx --from onpar==1.5.7 onpar fit   # exactly this build
+uvx --from onpar==1.6.0 onpar fit   # exactly this build
 ```
 
 **Versioning.** `onpar version` reads the installed metadata, not a hand-typed string. Through 0.1.4 receipts were stamped `0.1.0`. Fixed in 0.1.5, so a receipt now names the build that produced it.

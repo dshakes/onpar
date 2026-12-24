@@ -9,11 +9,11 @@ $ onpar learn basics 1 --no-quiz
   A language model is a large array of learned numbers — the weights.
   Everything else (layers, attention heads, MLP) is how they're organised.
 
-  Llama 3.3 70B has 70.6B parameters.
-  At q8 (8 bits per weight):
+  Qwen3.5 122B-A10B (MoE) has 125.1B parameters.
+  At q4 (4.5 bits per weight):
 
-    weight bytes = 70.6B × 10⁹ × 8 bits ÷ 8
-                 = 65.8 GB
+    weight bytes = 125.1B × 10⁹ × 4.5 bits ÷ 8
+                 = 65.5 GB
 
   Your M4 Max has 128 GB total.
   onpar counts 96 GB usable (75%, a calibration knob).
@@ -24,4 +24,4 @@ $ onpar learn basics 1 --no-quiz
 
 
 
-# recorded 2026-11-03 on M4 Max · 128 GB · onpar 1.5.2
+# recorded 2026-12-24 on M4 Max · 128 GB · onpar 1.6.0

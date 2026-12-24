@@ -122,9 +122,9 @@ from pathlib import Path
 out = {"recorded": os.environ["STAMP"]}
 fit = Path("docs/guide/_runs/fit.txt").read_text()
 feasible, rest = fit.split("NOT FEASIBLE", 1) if "NOT FEASIBLE" in fit else (fit, "")
-row = re.compile(r"^\s{2}[A-Z][\w .()\-]+?\s{2,}(?:q\d|fp\d+|bf16)\s", re.M)
+row = re.compile(r"^\s{2}\w[\w .,()+\-]+?\s{2,}(?:q\d|fp\d+|bf16)\s", re.M)
 out["feasible_models"] = len(row.findall(feasible))
-out["infeasible_models"] = len([l for l in rest.splitlines() if re.match(r"^\s{2}[A-Z][\w .,()\-]+?\s{2,}weights", l)])
+out["infeasible_models"] = len([l for l in rest.splitlines() if re.match(r"^\s{2}\w[\w .,()+\-]+?\s{2,}weights", l)])
 out["catalogue_models"] = out["feasible_models"] + out["infeasible_models"]
 if Path("evalset.json").exists():
     ev = json.load(open("evalset.json"))
