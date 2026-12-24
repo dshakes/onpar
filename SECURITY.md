@@ -7,6 +7,8 @@ the ones that matter most.
 
 Use GitHub's private vulnerability reporting: open the repository's **Security**
 tab and choose **Report a vulnerability**. Do not open a public issue for it.
+If that button is missing, private reporting is not switched on for the
+repository yet; open an issue that says only that you have a report to make.
 
 Include the version (`onpar --version`), what you did, what happened and what you
 expected. Do not attach real captured traffic, keys or tokens.

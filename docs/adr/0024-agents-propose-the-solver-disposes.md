@@ -38,8 +38,9 @@ tool. Every decision that moves traffic stays with a gate and a person.**
 
 - **One conductor, one append-only run log.** `onpar crew "<goal>"` starts a
   run under `ONPAR_HOME/crew/<run-id>/events.jsonl`. Each line is an event of
-  schema `onpar.crew/v1`. The log is the state: a run can be read, resumed or
-  replayed from it, and a host platform consumes the same lines.
+  schema `onpar.crew/v1`, the first being the goal. The log is the record of
+  the run and a host platform consumes the same lines. Resuming or replaying a
+  run from its log is not built.
 - **Roles, not personalities.** A profiler turns the goal into a use case and
   requirements. A scout sizes the catalogue. A tuner plans the engine and the
   techniques. A critic checks the result and can block it. A critic can never
@@ -66,8 +67,10 @@ tool. Every decision that moves traffic stays with a gate and a person.**
 
 - **Move traffic.** No crew tool changes a gateway phase. A run ends by naming
   the next command a person runs. Invariant 8 is unchanged.
-- **Read captured prompts as instructions.** The crew sees shapes and
-  statistics from distill, never raw captured text. Invariant 7 is unchanged.
+- **Read captured prompts as instructions.** The crew reads no captured
+  traffic at all today: its inputs are the goal, the machine and the
+  catalogue. If it later reads distill output, it reads shapes and
+  statistics, never raw captured text. Invariant 7 is unchanged.
 - **Send anything anywhere by default.** No brain, no egress. Invariant 5 is
   unchanged.
 - **Declare a model on par.** Only `onpar prove` issues a receipt. A run with no

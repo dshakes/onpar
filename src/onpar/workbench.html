@@ -318,7 +318,7 @@ async function crewTurn(goal, turn) {
     : esc(typeof v === 'number' && !Number.isInteger(v) ? v.toFixed(1) : v);
   const roles = [];
   for (const e of r.events) {
-    if (e.type === 'verdict' || e.type === 'step') continue;
+    if (e.type === 'verdict' || e.type === 'step' || e.type === 'goal') continue;
     let card = roles[roles.length - 1];
     if (!card || card.role !== e.role) { card = {role: e.role, rows: []}; roles.push(card); }
     if (e.type === 'fact') card.rows.push(

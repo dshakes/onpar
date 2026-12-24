@@ -48,14 +48,14 @@ line as the run proceeds.
 ONPAR_HOME=/srv/tenants/acme onpar crew --json chat for my team
 ```
 
-These are four of the 18 lines from a run on an M4 Max with 96 GB, on
+These are four of the 19 lines from a run on an M4 Max with 96 GB, on
 23 Dec 2026:
 
 ```text
-{"kind": "computed", "name": "use case", "role": "profiler", "schema": "onpar.crew/v1", "seq": 0, "source": "crew.words", "type": "fact", "value": "chat", "why": "from \"chat\""}
-{"kind": "assumed", "name": "concurrency", "role": "profiler", "schema": "onpar.crew/v1", "seq": 2, "source": "intent.read", "type": "fact", "value": 4, "why": "not stated in the goal; say it to change the sizing"}
-{"kind": "estimate", "name": "decode tok/s", "role": "scout", "schema": "onpar.crew/v1", "seq": 7, "source": "sdk.fit", "type": "fact", "value": 60.28314795860504, "why": "memory-bandwidth roofline, not measured"}
-{"kind": "", "name": "READY TO SERVE, NOT TO CUT OVER", "role": "critic", "schema": "onpar.crew/v1", "seq": 17, "source": "", "type": "verdict", "value": ["onpar run qwen3-30b-a3b --context 32768 --concurrency 4   # serve it", "onpar measure   # turn the estimate into a measurement", "onpar observe --upstream <your API>   # record real traffic, redacted", "onpar distill && onpar prove   # the proof, with intervals"], "why": "Sized and configured. UNPROVEN: nothing here says this model is on par with the one you pay for. Only a receipt from `onpar prove` on your own traffic does. Assumed, not stated: concurrency, context."}
+{"kind": "", "name": "chat for my team", "role": "conductor", "schema": "onpar.crew/v1", "seq": 0, "source": "", "type": "goal", "value": null, "why": ""}
+{"kind": "assumed", "name": "concurrency", "role": "profiler", "schema": "onpar.crew/v1", "seq": 3, "source": "intent.read", "type": "fact", "value": 4, "why": "not stated in the goal; say it to change the sizing"}
+{"kind": "estimate", "name": "decode tok/s", "role": "scout", "schema": "onpar.crew/v1", "seq": 8, "source": "sdk.fit", "type": "fact", "value": 60.28314795860504, "why": "memory-bandwidth roofline, not measured"}
+{"kind": "", "name": "READY TO SERVE, NOT TO CUT OVER", "role": "critic", "schema": "onpar.crew/v1", "seq": 18, "source": "", "type": "verdict", "value": ["onpar run qwen3-30b-a3b --context 32768 --concurrency 4   # serve it", "onpar measure   # turn the estim
 ```
 
 Every line carries all of these fields.
@@ -65,7 +65,7 @@ Every line carries all of these fields.
 | `schema` | `onpar.crew/v1`. A new field is compatible. A renamed or removed field is not |
 | `seq` | Position in the run, from 0 |
 | `role` | `profiler`, `scout`, `tuner`, `critic`, or `narrator` when a brain is set |
-| `type` | `fact`, `note`, `block` or `verdict` |
+| `type` | `goal` (always the first line; `name` is the goal), `fact`, `note`, `block` or `verdict` |
 | `name` | What the line is about. On a verdict, the verdict itself |
 | `value` | A string, number, boolean, list or `null` |
 | `kind` | On a fact: `computed`, `estimate`, `measured` or `assumed`. Otherwise empty |
@@ -78,8 +78,8 @@ Five rules for the code that reads this stream:
   `assumed` value is a default that nobody stated.
 - **Read the verdict by `type`, not by position.** A brain's summary arrives
   after it.
-- **A stream with no `verdict` line is incomplete.** A run that reaches its
-  80-step ceiling ends this way and exits 1.
+- **A stream with no `verdict` line is incomplete**: the process died. A run
+  that reaches its 80-step ceiling ends with a `STOPPED` verdict and exits 1.
 - **Never execute the verdict's `value`.** It lists commands for a person to run.
 - **Do not build an engine command from `settings`.** They are the raw plan.
   `onpar run` checks them against the sizing and resolves the weights.
@@ -97,7 +97,7 @@ The summary is a `note` named `summary`. Label it as model-written.
 | Code | For `crew` | What your platform does |
 |---|---|---|
 | 0 | The verdict starts with `READY`. Nothing is proven yet | Show the plan |
-| 1 | `BLOCKED`, stopped at the step ceiling, or a runtime error such as an empty goal | Show the reason. Retry only if something changed |
+| 1 | `BLOCKED`, or stopped at the step ceiling | Show the reason. Retry only if something changed |
 | 2 | The invocation was wrong: an unknown flag, no goal, or `--brain-endpoint` without `--brain-model` | Fix your caller. Do not retry |
 
 The same split holds across verbs. A model that does not fit exits 1, and so
@@ -174,8 +174,7 @@ None of these is built.
 - No job API. A run is a process you start, watch and kill.
 - No event stream over HTTP. The stream is stdout.
 - No run id in the events. It is only the directory name under `crew/`.
-- No resume or replay of a crew run from its log. The log does not record the
-  goal.
+- No resume or replay of a crew run from its log.
 - No hardware override for `onpar crew`.
 - No JSON form for errors.
 - No MCP over HTTP, and no `ping` method.

@@ -100,7 +100,11 @@ class Run:
     def _emit(self, role: str, type_: str, name: str, **kw: Any) -> Event:
         if len(self.events) >= MAX_STEPS:
             raise _BudgetSpentError(f"run stopped at its {MAX_STEPS}-step ceiling")
-        e = Event(len(self.events), role, type_, name, **kw)
+        return self._write(Event(len(self.events), role, type_, name, **kw))
+
+    def _write(self, e: Event) -> Event:
+        """Append to the run, the log and the stream. No ceiling: the event that
+        reports the ceiling has to get out too."""
         self.events.append(e)
         if self.path is not None:
             with self.path.open("a", encoding="utf-8") as f:
@@ -158,7 +162,7 @@ class Run:
         out = [f'  goal      "{self.goal}"', ""]
         role = ""
         for e in self.events:
-            if e.type in ("step", "verdict"):
+            if e.type in ("step", "verdict", "goal"):
                 continue
             if e.role != role:
                 role = e.role
@@ -417,7 +421,13 @@ def _tuner(
         run.block(role, "cannot meet", w)
 
     use_case = UseCase(run.get("use case"))
-    advice = recommend(use_case, hw.kind)
+    # GGUF is a file format two engines load. Hardware alone does not decide
+    # it: Apple silicon planned onto MLX serves MLX weights.
+    advice = [
+        r
+        for r in recommend(use_case, hw.kind)
+        if r.technique.id != "gguf-q4" or p.engine.value in ("llama.cpp", "ollama")
+    ]
     applied = [r.technique.name for r in advice if r.verdict is Verdict.APPLY]
     measure = [r.technique.name for r in advice if r.verdict is Verdict.MEASURE]
     run.fact(
@@ -522,6 +532,8 @@ def conduct(
         path = root / run_id / "events.jsonl"
         path.parent.mkdir(parents=True, exist_ok=True)
     run = Run(goal=goal.strip(), id=run_id, path=path, on_event=on_event)
+    # First line of every log: without it the log does not say what was asked.
+    run._emit("conductor", "goal", run.goal)
     memory = Memory(root / "memory.json")
     today = today or date.today()
     target = hw or sdk.detect_hardware()
@@ -559,8 +571,9 @@ def conduct(
                 if text:
                     run.note("narrator", "summary", text)
     except _BudgetSpentError as e:
-        # Bypass the ceiling for the one event that reports it.
-        run.events.append(Event(len(run.events), "conductor", "verdict", "STOPPED", why=str(e)))
+        # A host reading the stream must see why it ended, so this goes to the
+        # log and the stream like any other event, only without the ceiling.
+        run._write(Event(len(run.events), "conductor", "verdict", "STOPPED", why=str(e)))
     return run
 
 
@@ -696,7 +709,21 @@ def demo() -> None:
         assert not any(e.type == "fact" and "9000" in str(e.value) for e in told.events)
         assert "model-written, unverified" in told.render()
 
-        # The step ceiling ends a run instead of raising.
+        # The log's first line is the goal, and a log is the whole run.
+        logged = [json.loads(line) for line in run.path.read_text().splitlines()]
+        assert logged[0]["type"] == "goal" and logged[0]["name"] == run.goal
+        assert len(logged) == len(run.events)
+        assert "gguf" not in " ".join(run.get("apply") + run.get("measure first")).lower()
+
+        # The step ceiling ends a run instead of raising, and says so on the stream.
+        seen: list[Event] = []
+        ceiling, MAX_STEPS = MAX_STEPS, 3
+        try:
+            conduct(run.goal, hw=h100, home=home, persist=False, on_event=seen.append)
+        finally:
+            MAX_STEPS = ceiling
+        assert seen[-1].name == "STOPPED"
+
         ceiling, MAX_STEPS = MAX_STEPS, 3
         try:
             assert conduct(run.goal, hw=h100, home=home, persist=False).verdict == "STOPPED"

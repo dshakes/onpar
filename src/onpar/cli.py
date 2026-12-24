@@ -1505,6 +1505,8 @@ def cmd_crew(args: argparse.Namespace) -> int:
             raise UsageError("--brain-endpoint needs --brain-model: the server must be told which")
         brain = crew.endpoint_brain(args.brain_endpoint, args.brain_model)
 
+    if not " ".join(args.goal).strip():
+        raise UsageError("the goal is empty; say what you are building")
     stream = (lambda e: print(e.to_json(), flush=True)) if args.json else None
     run = crew.conduct(" ".join(args.goal), brain=brain, on_event=stream)
     if not args.json:
