@@ -33,7 +33,7 @@ from typing import Any
 from onpar import catalog
 from onpar.catalog import ModelSpec
 from onpar.engines import Setting
-from onpar.k8s.nodes import Node
+from onpar.k8s.nodes import Node, fraction_refusal
 from onpar.plan import Engine, Plan, Requirements, Workload, plan
 
 __all__ = [
@@ -249,6 +249,7 @@ def deployment_for(
     replicas: int = 1,
     node: str = "",
     gpu_resource: str = "nvidia.com/gpu",
+    gpu_limits: dict[str, str] | None = None,
 ) -> tuple[dict[str, Any], list[str]]:
     """Build the Deployment for a plan, plus any intents it could not express.
 
@@ -277,7 +278,7 @@ def deployment_for(
     tp = p.get(Setting.TENSOR_PARALLEL)
     count = str(tp.value if tp else 1)
     resource = "google.com/tpu" if p.engine is Engine.VLLM_TPU else gpu_resource
-    resources: dict[str, Any] = {"limits": {resource: count}}
+    resources: dict[str, Any] = {"limits": {resource: count, **(gpu_limits or {})}}
 
     return {
         "apiVersion": "apps/v1",
@@ -380,6 +381,14 @@ def reconcile(
             status={"conditions": [condition("Ready", False, "NoModel", "spec.model is required")]}
         )
 
+    # A fraction asked for on the workload would be silently replaced by whole
+    # cards. A rollback still goes through: it applies nothing.
+    fraction = fraction_refusal(meta.get("annotations") or {})
+    if fraction and not regressed:
+        return Reconciled(
+            status={"conditions": [condition("Ready", False, "UnsizedGpuFraction", fraction)]}
+        )
+
     node, why = select_node(nodes, spec.get("nodeSelector"))
     if node is None:
         return Reconciled(
@@ -424,7 +433,13 @@ def reconcile(
 
     p = plan(hw, _requirements(spec), spec_model)
     obj_dep, gaps = deployment_for(
-        name, namespace, model, p, node=node.name, gpu_resource=node.resource
+        name,
+        namespace,
+        model,
+        p,
+        node=node.name,
+        gpu_resource=node.resource,
+        gpu_limits=node.limits,
     )
 
     status: dict[str, Any] = {

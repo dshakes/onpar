@@ -32,6 +32,16 @@ number times the card's memory is capacity that does not exist. The sharing
 scheme is published in labels, so [`_nvidia`] reads those, cross-checks the
 advertised count against them, and refuses the node when the two disagree.
 
+## Schemes beyond NVIDIA's device plugin (ADR-0027)
+
+- **HAMi** publishes its real cards in a node annotation and enforces what a pod
+  asks for, so it is sized, and the request is emitted ([`_hami`]).
+- **DRA** devices are in ResourceSlices, which a node read does not carry. A node
+  with GPU labels and no GPU resource is refused, not called a CPU node.
+- **KAI Scheduler / Run:ai fractions** are pod annotations. The memory limit
+  depends on a cluster setting no node publishes, so a fraction is refused
+  ([`fraction_refusal`]).
+
 Sources, checked 2026-07-27:
 - <https://github.com/NVIDIA/k8s-device-plugin/blob/main/docs/gpu-feature-discovery/README.md>
 - <https://github.com/NVIDIA/gpu-feature-discovery/issues/26> (the bytes bug)
@@ -51,9 +61,12 @@ __all__ = [
     "BYTES_THRESHOLD_MIB",
     "GPU_MEMORY_LABEL",
     "GPU_PRODUCT_LABEL",
+    "HAMI_MEMORY_PERCENTAGE_RESOURCE",
+    "HAMI_REGISTER_ANNOTATION",
     "MEMORY_ISOLATION",
     "Node",
     "demo",
+    "fraction_refusal",
     "from_json",
     "read_cluster",
 ]
@@ -70,7 +83,9 @@ _NVIDIA_RESOURCE = re.compile(r"(?P<base>nvidia\.com/(?:gpu|mig-.+?))(?P<shared>
 #: Whether anything stops a neighbour on the same card taking this pod's memory.
 #: `hard` is enforced by the GPU itself, `soft` by software, `none` by nothing.
 #:
-#: Keys other than `mig` are the values of `nvidia.com/gpu.sharing-strategy`.
+#: `mps` and `time-slicing` are values of `nvidia.com/gpu.sharing-strategy`.
+#: `hami` is soft because HAMi-core is a user-space CUDA hook that a container
+#: can switch off (`CUDA_DISABLE_CONTROL=true`); it is not a security boundary.
 #: That label and `.count`, `.memory`, `.product` and `.replicas` are written per
 #: resource (`nvidia.com/gpu.*`, `nvidia.com/mig-<profile>.*`). `.count` is
 #: physical and `.replicas` is the multiplier per device; the docs table calls it
@@ -81,7 +96,38 @@ _NVIDIA_RESOURCE = re.compile(r"(?P<base>nvidia\.com/(?:gpu|mig-.+?))(?P<shared>
 #: - label keys: internal/lm/resource.go, internal/lm/mig-strategy.go
 #: - strategy values: api/config/v1/sharing.go
 #: - mig: docs.nvidia.com/datacenter/tesla/mig-user-guide/introduction.html
-MEMORY_ISOLATION = {"mig": "hard", "mps": "soft", "time-slicing": "none"}
+MEMORY_ISOLATION = {"mig": "hard", "mps": "soft", "time-slicing": "none", "hami": "soft"}
+
+#: HAMi's per-node inventory: a JSON list, one object per physical card, with
+#: `devmem` in MiB (already multiplied by `deviceMemoryScaling`), `count` (the
+#: split), `mode`, `health` and `type`. `nvidia.com/gpu` on such a node counts
+#: cards x split.
+#:
+#: Sources, checked 2026-12-23, Project-HAMi/HAMi at tag v2.11.1:
+#: - key and modes: pkg/device/nvidia/device.go
+#: - fields: pkg/device/devices.go (`DeviceInfo`)
+#: - scaling: pkg/device-plugin/nvidiadevice/nvinternal/plugin/register.go
+HAMI_REGISTER_ANNOTATION = "hami.io/node-nvidia-register"
+#: A pod's share of each card, 0-100. Used rather than `nvidia.com/gpumem`,
+#: whose unit a cluster can rescale with `memoryFactor` without the node saying.
+#: A cluster that renamed the resource leaves the pod Pending, not oversized.
+#: Sources, checked 2026-12-23, Project-HAMi/HAMi at tag v2.11.1:
+#: charts/hami/values.yaml (`resourceMemoryPercentageName`, `memoryFactor`) and
+#: pkg/device/nvidia/device.go
+HAMI_MEMORY_PERCENTAGE_RESOURCE = "nvidia.com/gpumem-percentage"
+
+#: Pod annotations by which KAI Scheduler and Run:ai hand out part of a card.
+#: Sources, checked 2026-12-23: kai-scheduler/KAI-Scheduler at tag v0.22.0,
+#: docs/gpu-sharing/README.md. Its default mode, `NonMemoryEnforced`, limits
+#: nothing, and the mode is a Helm value that no node publishes.
+_FRACTION_ANNOTATION = re.compile(
+    r"gpu-fraction|gpu-memory|nvidia\.com/container\..+\.gpu-memory\.(?:request|limit)"
+)
+
+#: Labels GPU Feature Discovery writes on a node that physically has GPUs.
+#: Source, checked 2026-12-23: NVIDIA/k8s-device-plugin at tag v0.20.2,
+#: docs/gpu-feature-discovery/README.md
+_GPU_LABELS = ("nvidia.com/gpu.count", GPU_MEMORY_LABEL, GPU_PRODUCT_LABEL)
 
 #: GKE's TPU accelerator label, e.g. `tpu-v6e-slice`.
 TPU_ACCELERATOR_LABEL = "cloud.google.com/gke-tpu-accelerator"
@@ -135,6 +181,8 @@ class Node:
     #: twice, and serving one model across MIG slices is not something we have
     #: confirmed any engine supports.
     divided: bool = False
+    #: Further limits a pod must carry, per container, to be given `device_bytes`.
+    limits: dict[str, str] = field(default_factory=dict)
 
     @property
     def pod_devices(self) -> int:
@@ -424,6 +472,89 @@ def _nvidia(resource: str, raw: str | int | None, labels: dict[str, str]) -> dic
     return {**out, "device_bytes": device_bytes, "note": "; ".join(notes)}
 
 
+def _hami(raw: str | int | None, labels: dict[str, str], annotation: str) -> dict | None:
+    """A HAMi node's `nvidia.com/gpu`, as `Node` fields.
+
+    A HAMi pod gets what it requests, and a request naming no memory gets the
+    cluster's `defaultMemory`, which the node does not publish. So the share is
+    requested explicitly: the whole card, or less when `devmem` is overcommitted.
+    """
+    units, refusal = _devices(raw)
+    if not units and not refusal:
+        return None
+    out: dict = {"resource": "nvidia.com/gpu", "product": labels.get(GPU_PRODUCT_LABEL, "")}
+
+    def refuse(why: str) -> dict:
+        return {**out, "unknown": f"HAMi: {why}. Size this node manually"}
+
+    if refusal:
+        return refuse(refusal)
+    try:
+        cards = [
+            c
+            for c in json.loads(annotation)
+            # `health` is omitted when false, and a `remote` card is not local.
+            if c.get("health") is True and c.get("mode") != "remote"
+        ]
+        modes = {str(c.get("mode", "")) for c in cards}
+        sizes = {_devices(c.get("devmem")) for c in cards}
+        splits = [_devices(c.get("count")) for c in cards]
+    except (ValueError, TypeError, AttributeError, RecursionError):
+        return refuse(f"{HAMI_REGISTER_ANNOTATION} is not a JSON list of cards")
+    out["devices"] = len(cards)
+    if not cards:
+        return refuse(f"{HAMI_REGISTER_ANNOTATION} lists no healthy local card")
+    if modes != {"hami-core"}:
+        return refuse(f"card mode {sorted(modes)} is not the `hami-core` mode we can size")
+    if len(sizes) != 1:
+        return refuse("the cards register different `devmem`, and a pod can land on any of them")
+    ((devmem, bad),) = sizes
+    if bad or not 0 < devmem < BYTES_THRESHOLD_MIB:
+        return refuse(f"unusable `devmem` in {HAMI_REGISTER_ANNOTATION}: {bad or devmem}")
+    if any(why for _, why in splits) or units > sum(n for n, _ in splits):
+        return refuse(
+            f"{units} nvidia.com/gpu advertised, which the split `count` of "
+            f"{len(cards)} card(s) does not account for"
+        )
+    strategy = labels.get("nvidia.com/gpu.sharing-strategy", "") or "none"
+    if strategy != "none":
+        return refuse(f"the node also claims {strategy} sharing, so who limits a pod is unclear")
+    physical, why = _gpu_bytes(labels.get(GPU_MEMORY_LABEL, ""))
+    if physical is None:
+        return refuse(f"{why}, so an overcommitted `devmem` cannot be ruled out")
+    # `deviceMemoryScaling` above 1 registers more than the card holds.
+    percent = min(100, physical // 1024**2 * 100 // devmem)
+    share = devmem * percent // 100 * 1024**2
+    if not share:
+        return refuse(f"`devmem` {devmem} MiB is over 100x what the card holds")
+    note = (
+        f"HAMi: {share / 1024**3:.1f} GiB per card, from `devmem` in "
+        f"{HAMI_REGISTER_ANNOTATION} (capped at {GPU_MEMORY_LABEL}), requested as "
+        f"{HAMI_MEMORY_PERCENTAGE_RESOURCE}={percent} (memory isolation: "
+        f"{MEMORY_ISOLATION['hami']})"
+    )
+    return {
+        **out,
+        "product": out["product"] or str(cards[0].get("type", "")),
+        "device_bytes": share,
+        "limits": {HAMI_MEMORY_PERCENTAGE_RESOURCE: str(percent)},
+        "note": note,
+    }
+
+
+def fraction_refusal(annotations: dict[str, str]) -> str:
+    """Why a KAI Scheduler / Run:ai fraction cannot be sized, or "" if none is asked for."""
+    asked = sorted(k for k in annotations if _FRACTION_ANNOTATION.fullmatch(k))
+    if not asked:
+        return ""
+    return (
+        f"{', '.join(asked)} asks KAI Scheduler or Run:ai for part of a GPU. Whether "
+        f"that limit is enforced, and which total the engine then sees, depends on "
+        f"cluster settings the nodes do not publish (memory isolation: unknown). "
+        f"Remove the annotation to be sized for whole GPUs, or size this one manually"
+    )
+
+
 def _tpu(labels: dict[str, str], devices: int) -> tuple[int | None, float | None, str, str, int]:
     """TPU memory, bandwidth, product, note and chip count, from GKE's labels.
 
@@ -470,6 +601,7 @@ def from_json(payload: dict | str) -> list[Node]:
         meta = item.get("metadata", {})
         name = meta.get("name", "<unnamed>")
         labels = meta.get("labels", {}) or {}
+        hami = (meta.get("annotations") or {}).get(HAMI_REGISTER_ANNOTATION)
         alloc = item.get("status", {}).get("allocatable", {}) or {}
         host_bytes = _quantity(alloc.get("memory"))
         cpus = _count(alloc.get("cpu"))
@@ -478,7 +610,15 @@ def from_json(payload: dict | str) -> list[Node]:
         # and they differ in the one thing sizing depends on. An unreadable count
         # still yields an entry: falling through to the CPU branch would hide an
         # accelerator node rather than refuse it.
-        nvidia = [n for r in sorted(alloc) if (n := _nvidia(r, alloc[r], labels))]
+        nvidia = [
+            n
+            for r in sorted(alloc)
+            if (
+                n := _hami(alloc[r], labels, hami)
+                if hami is not None and r == "nvidia.com/gpu"
+                else _nvidia(r, alloc[r], labels)
+            )
+        ]
         tpus, tpu_refusal = _devices(alloc.get("google.com/tpu"))
 
         if nvidia:
@@ -515,6 +655,26 @@ def from_json(payload: dict | str) -> list[Node]:
                     # on the CRD status.
                     note="" if device_bytes is None else note,
                     labels=labels,
+                )
+            )
+        elif any(labels.get(k) not in (None, "", "0") for k in _GPU_LABELS):
+            # Under DRA (driver `gpu.nvidia.com`) the devices are in
+            # ResourceSlices, so a GPU node advertises none here.
+            out.append(
+                Node(
+                    name=name,
+                    kind="nvidia",
+                    host_bytes=host_bytes,
+                    cpus=cpus,
+                    labels=labels,
+                    product=labels.get(GPU_PRODUCT_LABEL, ""),
+                    unknown=(
+                        "labelled as having NVIDIA GPUs but advertises no nvidia.com "
+                        "GPU resource: a DRA driver, a renamed resource or a device "
+                        "plugin that is not running. onpar does not read DRA "
+                        "ResourceSlices; check `kubectl get resourceslices -o yaml` "
+                        "and size this node manually"
+                    ),
                 )
             )
         else:
@@ -645,6 +805,30 @@ def demo() -> None:
     assert ts.devices == 8, ts.devices
     assert ts.to_hardware().total_bytes == 81559 * 1024**2
     assert "NOT isolated" in ts.note, ts.note
+
+    # HAMi: 80 advertised is 8 cards, and the pod must ask for its share.
+    cards = [{"devmem": 81559, "count": 10, "mode": "hami-core", "health": True}] * 8
+    (h,) = from_json(
+        {
+            "items": [
+                {
+                    "metadata": {
+                        "name": "hami",
+                        "labels": {GPU_MEMORY_LABEL: "81559"},
+                        "annotations": {HAMI_REGISTER_ANNOTATION: json.dumps(cards)},
+                    },
+                    "status": {"allocatable": {"nvidia.com/gpu": "80"}},
+                }
+            ]
+        }
+    )
+    assert h.devices == 8 and h.device_bytes == 81559 * 1024**2, h
+    assert h.limits == {HAMI_MEMORY_PERCENTAGE_RESOURCE: "100"}, h.limits
+
+    # Labelled GPUs that are not in `allocatable` are not a CPU node.
+    (d,) = from_json({"items": [{"metadata": {"labels": {"nvidia.com/gpu.count": "8"}}}]})
+    assert d.kind == "nvidia" and "DRA" in d.unknown, d
+    assert fraction_refusal({"gpu-fraction": "0.5"}) and not fraction_refusal({})
 
     # TPU: chips come from the topology, memory from the generation.
     t = nodes["tpu-a"]
