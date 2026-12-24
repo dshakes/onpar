@@ -656,3 +656,45 @@ def test_mlx_says_a_draft_model_serialises_the_server():
     )
     assert "--draft-model" in argv
     assert any(g.setting is Setting.MAX_CONCURRENT and "one at a time" in g.reason for g in gaps)
+
+
+def test_a_registered_drafter_is_planned_and_each_engine_expresses_or_refuses_it():
+    """Llama 3.1 8B has a published DFlash drafter. On an H100 it fits, so the
+    planner names it; each engine then either emits a runnable form or says why
+    not. The dangerous outcome is the third one: a drafter repo passed to an
+    engine that would load it as an ordinary draft model."""
+    import json as _json
+
+    from onpar.engines import DRAFTERS
+
+    p = plan(H100, Requirements(Workload.INTERACTIVE, 4), catalog.get("llama-3.1-8b"), "fp16")
+    value = p.get(Setting.SPECULATIVE).value
+    assert _json.loads(value)["model"] == DRAFTERS["llama-3.1-8b"]["model"]
+    assert "benchmark" in p.get(Setting.SPECULATIVE).why
+
+    v = adapter_for("vllm").translate(Setting.SPECULATIVE, value)
+    spec = _json.loads(v.argv[1])
+    # vLLM counts draft tokens: one fewer than the trained block of 10.
+    assert spec == {
+        "method": "dflash",
+        "model": "z-lab/LLaMA3.1-8B-Instruct-DFlash-UltraChat",
+        "num_speculative_tokens": 9,
+    }
+    s = SglangAdapter().translate(Setting.SPECULATIVE, value)
+    assert s.argv[:2] == ("--speculative-algorithm", "DFLASH")
+
+    mlx = adapter_for("mlx").translate(Setting.SPECULATIVE, value)
+    assert isinstance(mlx, Unsupported) and "dflash" in mlx.reason
+    gguf = adapter_for("llama.cpp").translate(Setting.SPECULATIVE, value)
+    assert isinstance(gguf, Unsupported) and "GGUF" in gguf.reason
+
+
+def test_a_drafter_that_does_not_fit_is_not_planned():
+    tight = replace(H100, usable_bytes=17 * 2**30)
+    p = plan(
+        tight,
+        Requirements(Workload.INTERACTIVE, 1, context=2048),
+        catalog.get("llama-3.1-8b"),
+        "fp16",
+    )
+    assert not str(p.get(Setting.SPECULATIVE).value).startswith("{")

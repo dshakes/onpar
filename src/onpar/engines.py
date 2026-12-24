@@ -82,6 +82,37 @@ DRAFTLESS = frozenset({"ngram", "ngram_gpu", "suffix"})
 #: Verified: vllm/config/speculative.py `SpeculativeMethod` at v0.35.0 (2026-12-23).
 VLLM_SPECULATIVE = DRAFT_REQUIRED | DRAFTLESS | {"mtp", "dfly"}
 
+#: Trained drafters the planner may name, keyed on catalogue model id. A
+#: drafter is trained against one target, so nothing here can be inferred from
+#: a model's name: each entry was read off the publisher's Hugging Face page.
+#: `block` is the trained block size, `weights_gb` the drafter's weight files
+#: (its KV cache comes on top, and no published formula sizes that).
+#: Verified: huggingface.co/api/models/<repo> (exists, MIT, ungated) and the
+#: z-lab DFlash model list, 2026-12-23. The catalogue's other models have no
+#: drafter for their exact checkpoint, so they have no entry.
+DRAFTERS: dict[str, dict[str, object]] = {
+    "llama-3.1-8b": {
+        "method": "dflash",
+        "model": "z-lab/LLaMA3.1-8B-Instruct-DFlash-UltraChat",
+        "block": 10,
+        "weights_gb": 2.10,
+        "format": "safetensors",
+    },
+}
+
+
+def _spec(value: object) -> object:
+    """A speculative knob as the adapters read it.
+
+    A `Knob` value is a scalar, so the planner carries a drafter as a JSON
+    string. Everything else — a bare method name, a draft path, a dict from the
+    SDK — passes through unchanged.
+    """
+    if isinstance(value, str) and value.startswith("{"):
+        return json.loads(value)
+    return value
+
+
 #: The planner's method name -> SGLang's `--speculative-algorithm` value, for the
 #: methods whose meaning matches. `mtp` and `draft_model` are absent on purpose:
 #: SGLang has NEXTN and STANDALONE, and whether those are the same thing was not
@@ -237,7 +268,15 @@ def _speculative_json(value: object) -> str:
     that "a reasonable starting point", and because for MTP a value above 1 runs
     the same head repeatedly and lowers the acceptance rate.
     """
+    value = _spec(value)
     spec = dict(value) if isinstance(value, dict) else {"method": str(value)}
+    # Registry bookkeeping, not vLLM keys. vLLM counts draft tokens, one fewer
+    # than the trained block (the DFlash card pairs block 8 with 7).
+    block = spec.pop("block", None)
+    spec.pop("weights_gb", None)
+    spec.pop("format", None)
+    if block is not None:
+        spec.setdefault("num_speculative_tokens", int(block) - 1)
     spec.setdefault("num_speculative_tokens", 1)
     # Compact separators: this ends up on a command line a human has to read.
     return json.dumps(spec, separators=(",", ":"), sort_keys=True)
@@ -665,6 +704,7 @@ class SglangAdapter(Adapter):
             case Setting.SPECULATIVE:
                 if not value or value == "off":
                     return Translated((), "speculative decoding is off by default")
+                value = _spec(value)
                 spec = value if isinstance(value, dict) else {"method": str(value)}
                 algorithm = SGLANG_SPECULATIVE.get(str(spec.get("method")))
                 if algorithm is None:
@@ -840,6 +880,15 @@ class MlxAdapter(Adapter):
                 # --draft-model wants a model to load, not a method name. vLLM's
                 # JSON speculative config has no meaning here, and passing one
                 # would produce a server that cannot start.
+                value = _spec(value)
+                if isinstance(value, dict) and value.get("method") not in (None, "draft_model"):
+                    # A DFlash or EAGLE drafter is a repo id too, so it would
+                    # pass the check below and load as if it were a small LM.
+                    return Unsupported(
+                        setting,
+                        f"mlx_lm.server has no {value.get('method')} drafter support; "
+                        "--draft-model takes an ordinary small model only",
+                    )
                 draft = value.get("model") if isinstance(value, dict) else value
                 # A loadable draft is a repo id or a path. `eagle3` and `mtp` are
                 # neither — they are the planner's method names, and the planner
@@ -1025,6 +1074,14 @@ class LlamaCppAdapter(Adapter):
                 # Three shapes arrive. A dict names its method and draft; a bare
                 # method name comes from the planner; any other bare string IS
                 # the draft, a path or a repo id from the Python SDK.
+                value = _spec(value)
+                if isinstance(value, dict) and value.get("format") == "safetensors":
+                    return Unsupported(
+                        setting,
+                        f"the {value.get('method')} drafter {value.get('model')} is published "
+                        "as safetensors; llama.cpp needs it converted to GGUF first "
+                        "(convert_hf_to_gguf.py --target-model-dir)",
+                    )
                 if isinstance(value, dict):
                     method = str(value.get("method") or "draft_model")
                     draft = value.get("model") or value.get("draft_model")

@@ -575,14 +575,21 @@ def test_speculative_config_is_json_not_a_bare_method_name():
         cores=1,
     )
     req = Requirements(workload=Workload.INTERACTIVE, concurrency=4, context=8192)
-    p = plan(hw, req, catalog.get("llama-3.1-8b"))
-    argv, _ = p.command("meta-llama/Llama-3.1-8B")
+    p = plan(hw, req, catalog.get("qwen3-32b"))
+    argv, _ = p.command("Qwen/Qwen3-32B")
 
-    # Llama has no in-checkpoint MTP head, so there is nothing to draft WITH.
-    # The planner still *wants* speculation — that is a load decision — and the
-    # adapter is what refuses, because buildability is its job.
+    # Qwen3 32B has no in-checkpoint MTP head and no registered drafter, so
+    # there is nothing to draft WITH. The planner still *wants* speculation —
+    # that is a load decision — and the adapter is what refuses, because
+    # buildability is its job.
     # See test_eagle_is_never_requested_without_a_draft_checkpoint below.
     assert "--speculative-config" not in argv
+
+    # Llama 3.1 8B does have a registered drafter, and a config that names its
+    # checkpoint is the runnable kind: JSON, with a `model`.
+    argv, _ = plan(hw, req, catalog.get("llama-3.1-8b")).command("meta-llama/Llama-3.1-8B")
+    named = json.loads(argv[argv.index("--speculative-config") + 1])
+    assert named["method"] == "dflash" and "/" in named["model"]
 
     # Where a method IS emitted it must be JSON, not a bare name. DeepSeek's MTP
     # head is resident in the checkpoint, so that path still speculates.
@@ -628,7 +635,9 @@ def test_eagle_is_never_requested_without_a_draft_checkpoint():
     )
     req = Requirements(workload=Workload.INTERACTIVE, concurrency=4, context=8192)
 
-    for model_id in ("llama-3.1-8b", "qwen3-32b", "mistral-small-24b"):
+    # Llama 3.1 8B is absent on purpose: it has a registered drafter, so its
+    # config names a checkpoint (see `engines.DRAFTERS`).
+    for model_id in ("qwen3-32b", "mistral-small-24b"):
         argv, gaps = plan(hw, req, catalog.get(model_id)).command("org/base")
         assert "--speculative-config" not in argv, (
             f"{model_id}: a speculative config was emitted with no draft "
