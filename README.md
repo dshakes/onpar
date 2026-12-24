@@ -12,7 +12,7 @@
 It is for an engineering team that pays for a closed model and needs evidence before it leaves.
 
 [![status](https://img.shields.io/badge/status-beta-22d3ee?style=flat-square)](docs/50-roadmap.md)
-[![tests](https://img.shields.io/badge/tests-3186-34d399?style=flat-square)](#verification)
+[![tests](https://img.shields.io/badge/tests-3187-34d399?style=flat-square)](#verification)
 [![license](https://img.shields.io/badge/license-Apache--2.0-a78bfa?style=flat-square)](LICENSE)
 [![docs](https://img.shields.io/badge/docs-read-fbbf24?style=flat-square)](https://dshakes.github.io/onpar/docs/)
 
@@ -225,10 +225,10 @@ For agents, `onpar-mcp` serves eleven read-only tools, and none can move product
 ```bash
 cargo test --all                                   # 327 Rust
 cargo clippy --all-targets -- -D warnings
-uv run --with pytest --with pyyaml --python 3.13 pytest -q   # 2859 Python
+uv run --with pytest --with pyyaml --python 3.13 pytest -q   # 2860 Python
 ```
 
-**3186 tests.** 2859 Python, 327 Rust. Depth: [field guide](docs/05-field-guide.md#verification-in-depth).
+**3187 tests.** 2860 Python, 327 Rust. Depth: [field guide](docs/05-field-guide.md#verification-in-depth).
 
 ## Docs
 
