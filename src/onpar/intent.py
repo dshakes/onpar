@@ -615,7 +615,7 @@ def _rate_per_second(text: str) -> tuple[float, str] | None:
     unless the sentence states one. See `_little`.
     """
     m = re.search(
-        r"(?<![\d.])(?P<n>\d[\d,]*(?:\.\d+)?)\s*(?P<scale>million|billion)?\s*(?:"
+        r"(?<![\d.])(?P<n>\d[\d,]*(?:\.\d+)?)\s*(?:(?P<scale>million|billion)\s*)?(?:"
         rf"(?:qps|rps|tps)|{_RATE_UNIT}(?:\s+per\s+|\s*/\s*)(?P<unit>{_TIME})\b)",
         text,
     )

@@ -82,6 +82,9 @@ class Event:
     #: For a fact: the tool that produced it. Never empty on a fact.
     source: str = ""
     why: str = ""
+    #: The run this event belongs to, so a host reading several streams can tell
+    #: them apart. Empty on events logged before the field existed.
+    run: str = ""
 
     def to_json(self) -> str:
         return json.dumps({"schema": SCHEMA, **asdict(self)}, default=str, sort_keys=True)
@@ -100,7 +103,7 @@ class Run:
     def _emit(self, role: str, type_: str, name: str, **kw: Any) -> Event:
         if len(self.events) >= MAX_STEPS:
             raise _BudgetSpentError(f"run stopped at its {MAX_STEPS}-step ceiling")
-        return self._write(Event(len(self.events), role, type_, name, **kw))
+        return self._write(Event(len(self.events), role, type_, name, run=self.id, **kw))
 
     def _write(self, e: Event) -> Event:
         """Append to the run, the log and the stream. No ceiling: the event that
@@ -573,7 +576,9 @@ def conduct(
     except _BudgetSpentError as e:
         # A host reading the stream must see why it ended, so this goes to the
         # log and the stream like any other event, only without the ceiling.
-        run._write(Event(len(run.events), "conductor", "verdict", "STOPPED", why=str(e)))
+        run._write(
+            Event(len(run.events), "conductor", "verdict", "STOPPED", why=str(e), run=run.id)
+        )
     return run
 
 
@@ -661,6 +666,7 @@ def demo() -> None:
         lines = run.path.read_text().splitlines()
         assert len(lines) == len(run.events)
         assert all(json.loads(line)["schema"] == SCHEMA for line in lines)
+        assert all(json.loads(line)["run"] == run.id for line in lines)
 
         # Memory: a measurement is recalled for the exact stack and then expires.
         engine = run.get("engine")
@@ -722,7 +728,7 @@ def demo() -> None:
             conduct(run.goal, hw=h100, home=home, persist=False, on_event=seen.append)
         finally:
             MAX_STEPS = ceiling
-        assert seen[-1].name == "STOPPED"
+        assert seen[-1].name == "STOPPED" and seen[-1].run == seen[0].run != ""
 
         ceiling, MAX_STEPS = MAX_STEPS, 3
         try:

@@ -65,7 +65,7 @@ impl Device {
     /// Memory in use as a fraction, `0.0..=1.0`.
     pub fn memory_used(&self) -> Option<f64> {
         (self.memory_total_mib > 0)
-            .then(|| self.memory_used_mib as f64 / self.memory_total_mib as f64)
+            .then_some(self.memory_used_mib as f64 / self.memory_total_mib as f64)
     }
 }
 

@@ -1603,6 +1603,35 @@ def cmd_ui(args: argparse.Namespace) -> int:
     return ui.serve(host=args.host, port=args.port, open_browser=not args.no_open)
 
 
+def cmd_api(args: argparse.Namespace) -> int:
+    """Serve the authenticated job API, or mint a token for it. See ADR-0026."""
+    from . import api
+
+    try:
+        if args.action == "token":
+            token, entry = api.new_token(args.tenant or "", args.role or "", args.name or "")
+            print("token, shown once and stored nowhere by onpar:\n")
+            print(f"  {token}\n")
+            print("entry for the --tokens file, which is a JSON list of these:\n")
+            print(f"  {json.dumps(entry)}\n")
+            return 0
+        if not args.tokens:
+            raise UsageError(
+                "onpar api needs --tokens FILE and has no open mode; "
+                "`onpar api token --tenant T --role R --name N` makes the first entry"
+            )
+        tokens = api.load_tokens(pathlib.Path(args.tokens))
+    except api.TokenFileError as e:
+        raise UsageError(str(e)) from e
+    return api.serve(
+        tokens=tokens,
+        host=args.host,
+        port=args.port,
+        root=pathlib.Path(args.root) if args.root else None,
+        allow_hosts=args.allow_host,
+    )
+
+
 def cmd_models(args: argparse.Namespace) -> int:
     if getattr(args, "json", False):
         # The catalogue is the one thing an agent must enumerate before it can
@@ -2974,6 +3003,36 @@ def build_parser() -> argparse.ArgumentParser:
     u.add_argument("--port", type=int, default=7171, help="local port for the page (default 7171)")
     u.add_argument("--no-open", action="store_true", help="don't open a browser")
     u.set_defaults(fn=cmd_ui)
+
+    ap = sub.add_parser(
+        "api",
+        help="serve crew runs over HTTP to a host platform; tokens required, moves no traffic",
+    )
+    ap.add_argument(
+        "action", nargs="?", choices=["token"], help="omit to serve; token prints a new credential"
+    )
+    ap.add_argument("--tokens", metavar="FILE", help="JSON token file, mode 0600 (required)")
+    ap.add_argument(
+        "--root",
+        metavar="DIR",
+        help="state root, one directory per tenant (default ONPAR_HOME/api)",
+    )
+    ap.add_argument(
+        "--host", default="127.0.0.1", help="bind address; plain HTTP, so keep it on loopback"
+    )
+    ap.add_argument("--port", type=int, default=7272, help="port to listen on (default 7272)")
+    ap.add_argument(
+        "--allow-host",
+        action="append",
+        default=[],
+        dest="allow_host",
+        metavar="NAME",
+        help="also accept this exact Host header, e.g. the name a proxy forwards; repeatable",
+    )
+    ap.add_argument("--tenant", help="with token: the tenant it belongs to")
+    ap.add_argument("--role", help="with token: viewer (read) or operator (read and start runs)")
+    ap.add_argument("--name", help="with token: the caller's name in the audit log")
+    ap.set_defaults(fn=cmd_api)
 
     m = sub.add_parser("models", help="list the catalog")
     m.add_argument("--json", action="store_true", help="machine-readable")
