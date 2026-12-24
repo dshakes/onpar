@@ -1346,6 +1346,9 @@ Qwen3 30B-A3B (MoE) @ q8, 32,768 ctx, concurrency 8
 <span class="u">onpar learn</span>        inference in five tracks, every figure from this machine
   basics … hosting       the five tracks; add a number for one lesson
   --model MODEL        use this catalogue model as the worked example
+<span class="u">onpar crew GOAL</span>    state a goal; agents size, configure and check it. Moves no traffic
+  --json               one event per line as the run proceeds
+  --brain-endpoint, --brain-model    an optional model to classify the goal; off by default
 <span class="u">onpar version</span>      what you have, and where it came from
 <span class="u">onpar upgrade</span>      how to move, for the way you installed it
 
@@ -1369,6 +1372,8 @@ Qwen3 30B-A3B (MoE) @ q8, 32,768 ctx, concurrency 8
 <span class="u">onpar advise</span>       what to change, and where production diverged
   --seen-concurrency, --seen-prefix-sharing, --seen-ttft-ms,
   --seen-peak-context, --seen-kv-utilisation    what you actually observed
+  --use-case           chat, rag, agent, extraction, batch, completion, voice,
+                       embeddings, reasoning: which optimisations apply, and why
 
 <span class="c">## run</span>
 <span class="u">onpar run MODEL</span>    resolve weights, launch the engine, wait for healthy

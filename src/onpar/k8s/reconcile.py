@@ -135,7 +135,10 @@ def select_node(
 
     best = max(
         usable,
-        key=lambda n: ((n.device_bytes or 0) * max(n.devices, 1), n.devices, n.name),
+        # `pod_devices`, not `devices`: 56 MIG slices are not one 56-slice GPU.
+        # `resource` last, because a MIG `mixed` node is several candidates
+        # under one name.
+        key=lambda n: ((n.device_bytes or 0) * n.pod_devices, n.devices, n.name, n.resource),
     )
     return best, f"largest usable accelerator memory among {len(usable)} candidate node(s)"
 
@@ -177,6 +180,8 @@ def _requirements(spec: dict[str, Any]) -> Requirements:
         itl_ms=_num(spec, "itlMs", 0) or None,
         prefix_sharing=min(1.0, max(0.0, _num(spec, "prefixSharing", 0.0, float))),
         structured_output=bool(spec.get("structuredOutput") or False),
+        tool_calling=bool(spec.get("toolCalling") or False),
+        thinking=bool(spec.get("thinking") or False),
     )
 
 
@@ -237,7 +242,13 @@ def _does_not_fit(p: Plan, node: Node) -> str:
 
 
 def deployment_for(
-    name: str, namespace: str, model: str, p: Plan, replicas: int = 1, node: str = ""
+    name: str,
+    namespace: str,
+    model: str,
+    p: Plan,
+    replicas: int = 1,
+    node: str = "",
+    gpu_resource: str = "nvidia.com/gpu",
 ) -> tuple[dict[str, Any], list[str]]:
     """Build the Deployment for a plan, plus any intents it could not express.
 
@@ -265,7 +276,7 @@ def deployment_for(
     # model that fits on one is how a cluster runs out of GPUs it had.
     tp = p.get(Setting.TENSOR_PARALLEL)
     count = str(tp.value if tp else 1)
-    resource = "google.com/tpu" if p.engine is Engine.VLLM_TPU else "nvidia.com/gpu"
+    resource = "google.com/tpu" if p.engine is Engine.VLLM_TPU else gpu_resource
     resources: dict[str, Any] = {"limits": {resource: count}}
 
     return {
@@ -412,7 +423,9 @@ def reconcile(
         )
 
     p = plan(hw, _requirements(spec), spec_model)
-    obj_dep, gaps = deployment_for(name, namespace, model, p, node=node.name)
+    obj_dep, gaps = deployment_for(
+        name, namespace, model, p, node=node.name, gpu_resource=node.resource
+    )
 
     status: dict[str, Any] = {
         "engine": p.engine.value,

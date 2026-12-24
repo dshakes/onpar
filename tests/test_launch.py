@@ -941,3 +941,34 @@ def test_padding_that_does_not_fit_shrinks_to_what_was_checked_not_refuses(tmp_p
     assert 1 <= slots < 32, slots
     assert ("OLLAMA_NUM_PARALLEL", str(slots)) in out.env
     assert any(f"{slots} slots" in n and "1 was asked for" in n for n in out.notes), out.notes
+
+
+def test_a_use_case_changes_what_the_server_is_tuned_for(tmp_path):
+    """`onpar run` tuned every server for interactive chat whatever it was for.
+    A batch job got 32 slots and a voice bot got the same 32."""
+    from onpar.hardware import Hardware
+
+    h100 = Hardware(
+        kind="nvidia",
+        name="H100 80GB",
+        total_bytes=80 * 2**30,
+        usable_bytes=76 * 2**30,
+        bandwidth_gbps=3350.0,
+        cores=32,
+    )
+
+    def slots(use_case):
+        p = launch.plan(
+            "llama-3.1-8b",
+            hw=h100,
+            use_case=use_case,
+            exists=lambda repo: True,
+            cache=tmp_path / "w.json",
+        )
+        flag = "--max-num-seqs" if "--max-num-seqs" in p.argv else "--max-running-requests"
+        return int(p.argv[p.argv.index(flag) + 1])
+
+    assert slots("voice") < slots(None) < slots("batch")
+    assert slots("chat") == slots(None)
+    with pytest.raises(ValueError):
+        slots("embeddings")

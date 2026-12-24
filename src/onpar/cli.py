@@ -601,6 +601,7 @@ def cmd_run(args: argparse.Namespace) -> int:
         tag=args.tag,
         thinking=args.thinking,
         structured_output=args.structured_output,
+        use_case=args.use_case,
     )
     print()
     print(p.render())
@@ -1336,10 +1337,24 @@ def cmd_measure(args: argparse.Namespace) -> int:
             )
         result = dataclasses.replace(result, roofline_tokens_per_sec=tps, roofline_basis=basis)
 
+    remembered = ""
+    if getattr(args, "engine", None) and spec is not None and quant and result.usable:
+        # Only a usable measurement, only when the caller named the engine: an
+        # endpoint does not say what serves it, and a figure filed under the
+        # wrong engine would be recalled as evidence for a stack nobody ran.
+        from .crew import remember_measurement
+
+        remember_measurement(
+            hw.name, args.engine, spec.id, quant, float(result.median), basis=quant_basis
+        )
+        remembered = f"  Remembered for the crew: {spec.id} at {quant} on {args.engine}.\n"
+
     if args.json:
         print(result.to_json())
     else:
         print(result.render())
+        if remembered:
+            print(remembered, end="")
         if result.roofline_tokens_per_sec is None and args.model:
             print(
                 f"  No roofline to compare against: {args.model!r} is not in the\n"
@@ -1475,6 +1490,31 @@ def cmd_discover(args: argparse.Namespace) -> int:
         "\n  run `onpar where <model>` and prove it on your traffic first.\n"
     )
     return 0
+
+
+def cmd_crew(args: argparse.Namespace) -> int:
+    """State a goal; role agents size, configure and check it. Proves nothing.
+
+    Exit 0 when the run ends ready to serve, 1 when a requirement cannot be met.
+    """
+    from . import crew
+
+    brain = None
+    if args.brain_endpoint:
+        if not args.brain_model:
+            raise UsageError("--brain-endpoint needs --brain-model: the server must be told which")
+        brain = crew.endpoint_brain(args.brain_endpoint, args.brain_model)
+
+    if not " ".join(args.goal).strip():
+        raise UsageError("the goal is empty; say what you are building")
+    stream = (lambda e: print(e.to_json(), flush=True)) if args.json else None
+    run = crew.conduct(" ".join(args.goal), brain=brain, on_event=stream)
+    if not args.json:
+        print()
+        print(run.render())
+        if run.path is not None:
+            print(f"\n  run log   {run.path}\n")
+    return 0 if run.verdict.startswith("READY") else 1
 
 
 def cmd_ui(args: argparse.Namespace) -> int:
@@ -1617,6 +1657,18 @@ def cmd_advise(args: argparse.Namespace) -> int:
         structured_output=args.structured_output,
         tool_calling=args.tool_calling,
     )
+    assumed: tuple[str, ...] = ()
+    techniques = ""
+    if args.use_case:
+        from .techniques import UseCase, render, requirements_for
+
+        try:
+            req, assumed = requirements_for(UseCase(args.use_case), req)
+        except ValueError as e:
+            # Well-formed, and the answer is no: this use case is not sized.
+            print(f"onpar: {e}", file=sys.stderr)
+            return 1
+        techniques = render(UseCase(args.use_case), hw.kind)
     p = plan(hw, req)
 
     seen = Observed(
@@ -1634,6 +1686,8 @@ def cmd_advise(args: argparse.Namespace) -> int:
             json.dumps(
                 {
                     "engine": p.engine.value,
+                    "use_case": args.use_case,
+                    "assumed": list(assumed),
                     # `asdict`, not `__dict__`: Suggestion is a slots dataclass
                     # and has no `__dict__`, so the only machine-readable path
                     # for this command was a traceback.
@@ -1647,6 +1701,11 @@ def cmd_advise(args: argparse.Namespace) -> int:
         return 0
 
     print(f"\n  {hw.name} · {p.engine.value}\n")
+    if assumed:
+        print(f"  ASSUMED FOR {args.use_case}\n")
+        for note in assumed:
+            print(f"  · {note}")
+        print()
     if drift:
         print("  PRODUCTION DIVERGED FROM THE PLAN\n")
         for s in drift:
@@ -1657,6 +1716,8 @@ def cmd_advise(args: argparse.Namespace) -> int:
             print(f"  {s.render()}\n")
     if not drift and not ideas:
         print("  Nothing to suggest — the plan matches the requirements as stated.\n")
+    if techniques:
+        print("  " + techniques.replace("\n", "\n  ") + "\n")
 
     # Nonzero only when production has diverged, so this is usable as a probe.
     return 1 if drift else 0
@@ -2725,6 +2786,12 @@ def build_parser() -> argparse.ArgumentParser:
         "whose chat template thinks first, e.g. Qwen3)",
     )
     r.add_argument(
+        "--use-case",
+        dest="use_case",
+        choices=["chat", "rag", "agent", "extraction", "batch", "completion", "voice", "reasoning"],
+        help="what the traffic is; tunes the server for it (default: interactive chat)",
+    )
+    r.add_argument(
         "--structured-output",
         action="store_true",
         dest="structured_output",
@@ -2808,6 +2875,20 @@ def build_parser() -> argparse.ArgumentParser:
     d.add_argument("--limit", type=int, default=40, help="how many index entries to consider")
     d.add_argument("--json", action="store_true", help="machine-readable")
     d.set_defaults(fn=cmd_discover)
+
+    cr = sub.add_parser(
+        "crew", help="state a goal; agents size, configure and check it (moves no traffic)"
+    )
+    cr.add_argument("goal", nargs="+", help="what you are building, in your own words")
+    cr.add_argument("--json", action="store_true", help="one event per line as the run proceeds")
+    cr.add_argument(
+        "--brain-endpoint",
+        dest="brain_endpoint",
+        help="an OpenAI-compatible base URL for a model that may classify the goal and "
+        "write the summary; without it nothing leaves this machine",
+    )
+    cr.add_argument("--brain-model", dest="brain_model", help="the model name at that endpoint")
+    cr.set_defaults(fn=cmd_crew)
 
     u = sub.add_parser("ui", help="launch the local workbench")
     u.add_argument("--host", default="127.0.0.1", help="bind address (loopback by default)")
@@ -2974,6 +3055,12 @@ def build_parser() -> argparse.ArgumentParser:
     ms.add_argument("--endpoint", required=True, help="an OpenAI-compatible base URL")
     ms.add_argument("--model", default="", help="catalogue id, for the roofline comparison")
     ms.add_argument(
+        "--engine",
+        choices=["vllm", "sglang", "llm-d", "llama.cpp", "mlx", "ollama", "vllm-tpu"],
+        help="the engine behind the endpoint; with --model, a usable measurement is "
+        "then remembered for `onpar crew` (it expires after 30 days)",
+    )
+    ms.add_argument(
         "--served-model",
         dest="served_model",
         default="",
@@ -3079,6 +3166,23 @@ def build_parser() -> argparse.ArgumentParser:
         action="store_true",
         dest="tool_calling",
         help="the plan under review serves requests that offer tools",
+    )
+    ad.add_argument(
+        "--use-case",
+        dest="use_case",
+        choices=[
+            "chat",
+            "rag",
+            "agent",
+            "extraction",
+            "batch",
+            "completion",
+            "voice",
+            "embeddings",
+            "reasoning",
+        ],
+        help="what the traffic is for; fills unstated requirements and lists the "
+        "techniques that apply, each with the evidence behind it",
     )
     # Observed reality — any subset. Telemetry arrives in pieces.
     ad.add_argument(

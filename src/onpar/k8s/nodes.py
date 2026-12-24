@@ -24,6 +24,14 @@ memory and cheerfully declare that every model fits. So the unit is inferred
 from magnitude and the inference is stated: no accelerator has a billion MiB of
 memory, so anything above that threshold is bytes.
 
+## A count of GPUs is not a count of cards
+
+Under NVIDIA time-slicing with 10 replicas, an 8-card node advertises
+`nvidia.com/gpu: 80`. Under MIG the same resource counts slices. Either way, the
+number times the card's memory is capacity that does not exist. The sharing
+scheme is published in labels, so [`_nvidia`] reads those, cross-checks the
+advertised count against them, and refuses the node when the two disagree.
+
 Sources, checked 2026-07-27:
 - <https://github.com/NVIDIA/k8s-device-plugin/blob/main/docs/gpu-feature-discovery/README.md>
 - <https://github.com/NVIDIA/gpu-feature-discovery/issues/26> (the bytes bug)
@@ -33,6 +41,7 @@ from __future__ import annotations
 
 import json
 import math
+import re
 import subprocess
 from dataclasses import dataclass, field
 
@@ -42,6 +51,7 @@ __all__ = [
     "BYTES_THRESHOLD_MIB",
     "GPU_MEMORY_LABEL",
     "GPU_PRODUCT_LABEL",
+    "MEMORY_ISOLATION",
     "Node",
     "demo",
     "from_json",
@@ -52,6 +62,27 @@ __all__ = [
 GPU_MEMORY_LABEL = "nvidia.com/gpu.memory"
 #: Label carrying the GPU product name, e.g. `A100-SXM4-40GB`.
 GPU_PRODUCT_LABEL = "nvidia.com/gpu.product"
+#: The resources NVIDIA's device plugin advertises: whole cards (or, under MIG
+#: strategy `single`, slices), and one resource per slice type under `mixed`.
+#: `.shared` is what `renameByDefault: true` appends.
+_NVIDIA_RESOURCE = re.compile(r"(?P<base>nvidia\.com/(?:gpu|mig-.+?))(?P<shared>\.shared)?")
+
+#: Whether anything stops a neighbour on the same card taking this pod's memory.
+#: `hard` is enforced by the GPU itself, `soft` by software, `none` by nothing.
+#:
+#: Keys other than `mig` are the values of `nvidia.com/gpu.sharing-strategy`.
+#: That label and `.count`, `.memory`, `.product` and `.replicas` are written per
+#: resource (`nvidia.com/gpu.*`, `nvidia.com/mig-<profile>.*`). `.count` is
+#: physical and `.replicas` is the multiplier per device; the docs table calls it
+#: a total, but `getReplicas` in the source does not.
+#:
+#: Sources, checked 2026-12-23, NVIDIA/k8s-device-plugin at tag v0.20.2:
+#: - time-slicing, mps: README.md, "Shared Access to GPUs"
+#: - label keys: internal/lm/resource.go, internal/lm/mig-strategy.go
+#: - strategy values: api/config/v1/sharing.go
+#: - mig: docs.nvidia.com/datacenter/tesla/mig-user-guide/introduction.html
+MEMORY_ISOLATION = {"mig": "hard", "mps": "soft", "time-slicing": "none"}
+
 #: GKE's TPU accelerator label, e.g. `tpu-v6e-slice`.
 TPU_ACCELERATOR_LABEL = "cloud.google.com/gke-tpu-accelerator"
 #: GKE's TPU topology label, e.g. `2x4` — the chip count is its product.
@@ -97,6 +128,18 @@ class Node:
     #: but somebody should know why the number looks like it does.
     note: str = ""
     labels: dict[str, str] = field(default_factory=dict)
+    #: The extended resource a pod requests to get one of `devices`.
+    resource: str = "nvidia.com/gpu"
+    #: Whether the devices are replicas or slices rather than whole cards. A pod
+    #: is then sized to one: asking for two replicas can return the same card
+    #: twice, and serving one model across MIG slices is not something we have
+    #: confirmed any engine supports.
+    divided: bool = False
+
+    @property
+    def pod_devices(self) -> int:
+        """How many of `devices` a single pod may be sized across."""
+        return 1 if self.divided else max(self.devices, 1)
 
     @property
     def schedulable(self) -> bool:
@@ -118,7 +161,7 @@ class Node:
             usable = int(total * 0.75)
         else:
             assert self.device_bytes is not None  # schedulable implies this
-            total = self.device_bytes * max(self.devices, 1)
+            total = self.device_bytes * self.pod_devices
             # Engines reserve some of the card. 0.92 mirrors vLLM's own default
             # and is a starting point the planner then refines from real sizing.
             usable = int(total * 0.92)
@@ -129,7 +172,7 @@ class Node:
             usable_bytes=usable,
             bandwidth_gbps=self.bandwidth_gbps,
             cores=self.cpus,
-            devices=max(self.devices, 1),
+            devices=self.pod_devices,
             note=f"from cluster node {self.name}",
         )
 
@@ -253,13 +296,13 @@ def _devices(v: str | int | None) -> tuple[int, str]:
     return int(n), ""
 
 
-def _gpu_bytes(raw: str) -> tuple[int | None, str]:
+def _gpu_bytes(raw: str, label: str = GPU_MEMORY_LABEL) -> tuple[int | None, str]:
     """Per-GPU memory in bytes, and a note when the units had to be inferred.
 
     See the module docstring: the label is MiB except when it is bytes.
     """
     if not raw:
-        return None, f"the cluster does not publish {GPU_MEMORY_LABEL} for this node"
+        return None, f"the cluster does not publish {label} for this node"
     # Through `_finite`, like the other three parsers. This one kept its own
     # `int(float(...))` and caught only TypeError/ValueError, so a label of
     # "inf" or "1e309" raised OverflowError straight out of the cluster read —
@@ -268,18 +311,117 @@ def _gpu_bytes(raw: str) -> tuple[int | None, str]:
     # grepping for the pattern.
     value_f = _finite(str(raw))
     if value_f is None:
-        return None, f"{GPU_MEMORY_LABEL}={raw!r} is not a number"
+        return None, f"{label}={raw!r} is not a number"
     value = int(value_f)
     if value <= 0:
-        return None, f"{GPU_MEMORY_LABEL}={raw!r} is not a usable capacity"
+        return None, f"{label}={raw!r} is not a usable capacity"
     if value >= BYTES_THRESHOLD_MIB:
         # The known GFD bug. Treating this as MiB would read a 40 GB card as
         # 42 petabytes and declare that everything fits.
         return value, (
-            f"{GPU_MEMORY_LABEL}={value} is far too large for MiB, so it was read "
+            f"{label}={value} is far too large for MiB, so it was read "
             f"as bytes — a known GPU Feature Discovery bug"
         )
     return value * 1024**2, ""
+
+
+def _nvidia(resource: str, raw: str | int | None, labels: dict[str, str]) -> dict | None:
+    """What one advertised NVIDIA resource really is, as `Node` fields.
+
+    None when the node advertises zero of it. Otherwise the advertised count is
+    only believed once the labels account for it: see "A count of GPUs is not a
+    count of cards" in the module docstring.
+    """
+    match = _NVIDIA_RESOURCE.fullmatch(resource)
+    if match is None:
+        return None
+    units, refusal = _devices(raw)
+    if not units and not refusal:
+        return None
+
+    base = match["base"]
+    product = labels.get(f"{base}.product", "")
+    # Not `nvidia.com/mig.strategy`: it reads `single` on a node where MIG is
+    # switched off too, and there the devices are whole cards.
+    mig = base != "nvidia.com/gpu" or "-MIG-" in product
+    strategy = labels.get(f"{base}.sharing-strategy", "") or "none"
+    if strategy == "none" and (match["shared"] or product.endswith("-SHARED")):
+        strategy = "unknown"
+    out: dict = {
+        "resource": resource,
+        "product": product,
+        "devices": units,
+        "divided": mig or strategy != "none",
+    }
+
+    def refuse(why: str) -> dict:
+        return {**out, "unknown": why}
+
+    if refusal:
+        return refuse(refusal)
+
+    count, count_refusal = _devices(labels.get(f"{base}.count"))
+    replicas, replicas_refusal = _devices(labels.get(f"{base}.replicas"))
+    if count_refusal or replicas_refusal:
+        return refuse(f"{base} sharing labels: {count_refusal or replicas_refusal}")
+
+    if strategy != "none":
+        # Never leave the advertised figure behind as a device count.
+        out["devices"] = count
+        if strategy not in MEMORY_ISOLATION:
+            return refuse(
+                f"{resource} is shared by a scheme the labels do not identify "
+                f"({base}.sharing-strategy={labels.get(f'{base}.sharing-strategy', '')!r}), "
+                f"so how much memory a pod gets is unknown"
+            )
+        if not count or replicas < 2 or units > count * replicas:
+            return refuse(
+                f"{units} {resource} advertised under {strategy}, which "
+                f"{base}.count={count} and {base}.replicas={replicas} do not account for"
+            )
+        # `.count` includes MIG-enabled cards of the same model under strategy
+        # `mixed`, and those are not behind this resource. Bound it by what is.
+        out["devices"] = min(count, math.ceil(units / replicas))
+    elif count and units > count:
+        return refuse(
+            f"{units} {resource} advertised but {base}.count={count}, and no sharing "
+            f"scheme we recognise explains the difference. Not sizing it as {units} "
+            f"full devices"
+        )
+
+    memory_label = f"{base}.memory"
+    device_bytes, note = _gpu_bytes(labels.get(memory_label, ""), memory_label)
+    if device_bytes is None:
+        # The profile name is not a fallback: `1g.5gb` is a 4.75 GiB slice, so
+        # sizing from the name says a model fits when it does not.
+        return refuse(f"{note} — install GPU Feature Discovery or size this node manually")
+
+    notes = [note] if note else []
+    if mig:
+        notes.append(
+            f"MIG: sized to one {device_bytes / 1024**3:.1f} GiB slice, not the card "
+            f"(memory isolation: {MEMORY_ISOLATION['mig']})"
+        )
+    if strategy == "mps":
+        # The limit is real, so full-card sizing would be killed by it. Sizing to
+        # the share is not enough either: engines take a FRACTION of device
+        # memory, and whether they see the card or the share as the total under
+        # the plugin's MPS mode is unconfirmed. A fraction of the wrong one is
+        # an OOM, so no flag is emitted.
+        return refuse(
+            f"MPS caps each pod at 1/{replicas} of a card, about "
+            f"{device_bytes / replicas / 1024**3:.1f} GiB (memory isolation: "
+            f"{MEMORY_ISOLATION['mps']}). The engine's memory fraction cannot be "
+            f"derived until it is known which total it sees; size this node manually"
+        )
+    if strategy == "time-slicing":
+        notes.append(
+            f"time-slicing: {units} {resource} is {out['devices']} physical device(s) "
+            f"x {replicas} replicas. Memory is NOT isolated per replica (memory "
+            f"isolation: {MEMORY_ISOLATION['time-slicing']}), so this sizing to one "
+            f"full device is only safe if you know what else runs on it"
+        )
+    return {**out, "device_bytes": device_bytes, "note": "; ".join(notes)}
 
 
 def _tpu(labels: dict[str, str], devices: int) -> tuple[int | None, float | None, str, str, int]:
@@ -332,39 +474,24 @@ def from_json(payload: dict | str) -> list[Node]:
         host_bytes = _quantity(alloc.get("memory"))
         cpus = _count(alloc.get("cpu"))
 
-        gpus, gpu_refusal = _devices(alloc.get("nvidia.com/gpu"))
+        # One `Node` per resource, because a MIG `mixed` node advertises several
+        # and they differ in the one thing sizing depends on. An unreadable count
+        # still yields an entry: falling through to the CPU branch would hide an
+        # accelerator node rather than refuse it.
+        nvidia = [n for r in sorted(alloc) if (n := _nvidia(r, alloc[r], labels))]
         tpus, tpu_refusal = _devices(alloc.get("google.com/tpu"))
 
-        # `or refusal` on the branch test, not just the count: a node whose
-        # accelerator count we could not read is still an accelerator node, and
-        # falling through to the CPU branch would hide it rather than refuse it.
-        if gpus or gpu_refusal:
-            device_bytes, note = _gpu_bytes(labels.get(GPU_MEMORY_LABEL, ""))
-            unsized = device_bytes is None
-            out.append(
+        if nvidia:
+            out.extend(
                 Node(
                     name=name,
                     kind="nvidia",
-                    devices=gpus,
-                    device_bytes=device_bytes,
-                    product=labels.get(GPU_PRODUCT_LABEL, ""),
                     host_bytes=host_bytes,
                     cpus=cpus,
-                    # A parse failure is a refusal; a reinterpreted unit is a
-                    # caveat on a node we *can* size. Different fields, because
-                    # collapsing them would either hide the caveat or reject a
-                    # perfectly usable node.
-                    unknown=(
-                        gpu_refusal
-                        or (
-                            f"{note} — install GPU Feature Discovery or size this node manually"
-                            if unsized
-                            else ""
-                        )
-                    ),
-                    note="" if unsized else note,
                     labels=labels,
+                    **fields,
                 )
+                for fields in nvidia
             )
         elif tpus or tpu_refusal:
             device_bytes, bw, product, note, chips = _tpu(labels, tpus)
@@ -372,6 +499,7 @@ def from_json(payload: dict | str) -> list[Node]:
                 Node(
                     name=name,
                     kind="tpu",
+                    resource="google.com/tpu",
                     devices=chips,
                     device_bytes=device_bytes,
                     bandwidth_gbps=bw,
@@ -468,13 +596,26 @@ def demo() -> None:
                 },
             },
             {
+                # 8 cards, 10 replicas each: 80 advertised, 8 real.
+                "metadata": {
+                    "name": "gpu-sliced",
+                    "labels": {
+                        GPU_MEMORY_LABEL: "81559",
+                        "nvidia.com/gpu.count": "8",
+                        "nvidia.com/gpu.replicas": "10",
+                        "nvidia.com/gpu.sharing-strategy": "time-slicing",
+                    },
+                },
+                "status": {"allocatable": {"nvidia.com/gpu": "80", "memory": "2000Gi"}},
+            },
+            {
                 "metadata": {"name": "plain", "labels": {}},
                 "status": {"allocatable": {"memory": "64Gi", "cpu": "16"}},
             },
         ]
     }
     nodes = {n.name: n for n in from_json(payload)}
-    assert len(nodes) == 5
+    assert len(nodes) == 6
 
     # A normal GPU node sizes correctly.
     a = nodes["gpu-a"]
@@ -497,6 +638,13 @@ def demo() -> None:
     u = nodes["gpu-unlabelled"]
     assert not u.schedulable and u.to_hardware() is None
     assert "GPU Feature Discovery" in u.unknown
+
+    # A time-sliced node is its physical cards, sized one card at a time, and the
+    # lack of memory isolation is stated.
+    ts = nodes["gpu-sliced"]
+    assert ts.devices == 8, ts.devices
+    assert ts.to_hardware().total_bytes == 81559 * 1024**2
+    assert "NOT isolated" in ts.note, ts.note
 
     # TPU: chips come from the topology, memory from the generation.
     t = nodes["tpu-a"]

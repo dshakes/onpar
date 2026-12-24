@@ -1,8 +1,8 @@
 # Competitive landscape
 
-**Dated 16 Dec 2026.** Stars, release tags and release dates come from the GitHub API on that day, and ownership changes were checked at the acquirer's or the project's own page. Pricing, feature notes, the coverage matrix and the agentic-era section are from the 31 Oct 2026 scan and were not re-checked. Pricing is from the vendor page where one exists, otherwise a third-party tracker (marked 3P). onpar itself: v1.5.3, 1 star.
+**Dated 23 Dec 2026.** The 23 Dec pass added rightmodeler, llmfit, the agentic operators in section 6 and LM Studio's current feature list, from the linked pages. It did not re-check anything else. In the rest of the page, stars, release tags and release dates come from the GitHub API on that day, and ownership changes were checked at the acquirer's or the project's own page. Pricing, feature notes, the coverage matrix and the agentic-era section are from the 31 Oct 2026 scan and were not re-checked. Pricing is from the vendor page where one exists, otherwise a third-party tracker (marked 3P). onpar itself: v1.5.7; 1 star on 16 Dec.
 
-**The finding:** no product below covers more than one of the six capabilities in the matrix, and three cover none. The nearest one, Kitaru, replays sessions but sizes no hardware and signs no receipt. Nobody ships the whole path from your traffic to a statistical verdict to a rollback.
+**The finding:** none of the five products in the matrix covers more than one of its six capabilities, and three cover none. The nearest on proof, [rightmodeler](https://github.com/rightmodeler/rightmodeler), is newer than the matrix. It replays recorded steps and can abstain, but it sizes no hardware and moves no traffic. No product on this page ships the whole path from your traffic to a statistical verdict to a rollback.
 
 <img src="assets/landscape-2026.svg" alt="Coverage matrix for the five closest products and onpar across six capabilities: capture proxy, session replay with recorded tool results, statistical verdict, hardware sizing, native serving config, and a cutover gate with rollback. Coverage from the 31 Oct 2026 scan, stars from 16 Dec 2026." width="100%">
 
@@ -12,11 +12,14 @@
 
 | # | Product | Overlap | What it lacks |
 |---|---|---|---|
-| 1 | [Kitaru](https://github.com/zenml-io/kitaru) (ZenML) | Replay, model swap, regression cohorts | Sizing, self-host serving config, Wilson intervals, receipt, redaction proxy. Needs an SDK wrap or a trace platform |
-| 2 | [Langfuse](https://github.com/langfuse/langfuse) (ClickHouse) | Experiments on production traces, CI gate, OSS | Capture proxy, statistics, hardware, cutover |
-| 3 | Braintrust | Trace to eval to playground swap | Closed, hosted, per-score billing |
-| 4 | [promptfoo](https://github.com/promptfoo/promptfoo) | CLI, local providers, OSS | Output-level only, no capture, OpenAI-owned |
-| 5 | [LiteLLM](https://github.com/BerriAI/litellm) | The proxy already in place. Could add shadow | Zero quality judgement |
+| 1 | [rightmodeler](https://github.com/rightmodeler/rightmodeler) | Step replay, model swap, judge, abstention, draft PR | Hardware sizing, serving config, shadow, canary, rollback |
+| 2 | [Kitaru](https://github.com/zenml-io/kitaru) (ZenML) | Replay, model swap, regression cohorts | Sizing, self-host serving config, Wilson intervals, receipt, redaction proxy. Needs an SDK wrap or a trace platform |
+| 3 | [Langfuse](https://github.com/langfuse/langfuse) (ClickHouse) | Experiments on production traces, CI gate, OSS | Capture proxy, statistics, hardware, cutover |
+| 4 | Braintrust | Trace to eval to playground swap | Closed, hosted, per-score billing |
+| 5 | [promptfoo](https://github.com/promptfoo/promptfoo) | CLI, local providers, OSS | Output-level only, no capture, OpenAI-owned |
+| 6 | [LiteLLM](https://github.com/BerriAI/litellm) | The proxy already in place. Could add shadow | Zero quality judgement |
+
+[rightmodeler](https://github.com/rightmodeler/rightmodeler) (MIT, last push 14 Dec) is the closest to `onpar prove`. It replays each recorded step on cheaper catalogue models and runs no tools. It can answer abstain or inconclusive. It opens a draft PR that changes only model identifiers, and it cannot merge. It has local stages that need no key, a cost cap (`--max-cost-usd`), checkpoint resume, a daily drift check and no telemetry. It is ahead of onpar in two places: it requires the judge to come from a different vendor than the models it grades, and the change arrives as a PR in your repo. It does not size hardware, emit serving config, shadow, canary or roll back. onpar does those, and its receipt is content-addressed.
 
 Kitaru (337 stars, Apache-2.0, Python v0.31.0 and TypeScript v0.11.0 on 15 Dec) is the one to watch. It replays recorded sessions with tool results answered from the recording, swaps the model, and treats cohorts as regression gates. It can fail on a miss with `on_miss="fail"`. It [imports Langfuse, LangSmith, Braintrust, Logfire, Phoenix and MLflow traces](https://docs.zenml.io/kitaru). Cloud starts at [$39/mo (3P)](https://www.zenml.io/blog/opik-vs-langfuse). We could not verify Kitaru's hosted pricing page.
 
@@ -67,7 +70,19 @@ onpar emits native config for seven engines. Here is where each stands. Versions
 - [llm-d](https://newsroom.ibm.com/2026-10-20-llm-d-1-0-advances-open,-cost-efficient-ai-inference-for-production-scale): 5.5k, v1.0.0 on 20 Oct, v1.1.0 on 7 Dec. [CNCF Sandbox since 12 Mar 2026](https://www.cncf.io/projects/llm-d/), which is the entry tier. Multi-tenant QoS, session-aware routing, v1 config API. The [Gateway API Inference Extension](https://github.com/kubernetes-sigs/gateway-api-inference-extension) it builds on is GA (v1.6.2, 17 Sep), and its endpoint picker has moved into the llm-d repos.
 - [Ollama](https://github.com/ollama/ollama): 190k, v0.40.22 on 5 Dec. Cloud [Pro $20 / Max $100 / Team $500, pay-as-you-go since 26 Oct, peak-hour pricing](https://ollamatps.com/pricing/).
 - [llama.cpp](https://github.com/ggml-org/llama.cpp): 139k, v1.2.0 on 16 Dec. [Serves Anthropic `/v1/messages`](https://github.com/ggml-org/llama.cpp/blob/master/tools/server/README.md).
-- **Desktop and packaging:** LM Studio is closed and free, with [`lms`](https://github.com/lmstudio-ai/lms) at 5.5k stars and [Bionic $20 / Pro $100, enterprise quote](https://toolradar.com/tools/lm-studio/pricing). [Ramalama](https://github.com/containers/ramalama) 3.1k, v0.26.0. [Docker Model Runner](https://github.com/docker/model-runner) 670 stars, v1.2.10. [Lemonade](https://github.com/lemonade-sdk/lemonade) 6.5k, v2026.50.10, OpenAI + Anthropic + Ollama APIs, AMD NPU.
+- **Desktop and packaging:** LM Studio has its own entry below, with [`lms`](https://github.com/lmstudio-ai/lms) at 5.5k stars. [Ramalama](https://github.com/containers/ramalama) 3.1k, v0.26.0. [Docker Model Runner](https://github.com/docker/model-runner) 670 stars, v1.2.10. [Lemonade](https://github.com/lemonade-sdk/lemonade) 6.5k, v2026.50.10, OpenAI + Anthropic + Ollama APIs, AMD NPU.
+
+### LM Studio
+
+LM Studio is more than a desktop model browser, as of 23 Dec:
+
+- [llama.cpp on Mac, Windows and Linux, and MLX on Apple silicon](https://lmstudio.ai/docs/app).
+- [A headless daemon, parallel requests with continuous batching, a stateful `/v1/chat` and permission keys](https://lmstudio.ai/blog/0.4.0) (0.4.0, Jan 2026).
+- [Speculative decoding](https://lmstudio.ai/docs/app/advanced/speculative-decoding) with a draft model, and [multi-GPU allocation controls](https://lmstudio.ai/blog/lmstudio-v0.3.14).
+- [Bionic](https://lmstudio.ai/blog/introducing-lm-studio-bionic), an agent for code and documents with sandboxed projects, checkpoints and remote control (Jul 2026).
+- [Free, with Bionic+ at $20 and Pro at $100 a month](https://lmstudio.ai/pricing). Its [enterprise page](https://lmstudio.ai/enterprise) lists team organisations, SSO and SOC 2 Type 2, which is the vendor's claim.
+
+It is far better than onpar at chat, model browsing and running a model on a desktop, and onpar builds none of that. The pages read on 23 Dec show no proof against your incumbent on your own traffic, no statistical gate, no shadow or canary and no fleet sizing. Those are what onpar is for.
 
 ## 5. Fit calculators
 
@@ -81,7 +96,26 @@ What they get wrong:
 - **Pre-quantized MXFP4 gpt-oss.**
 - **No runtime overhead.** [accelerate reports 64 GB for Llama-3.1-70B against about 140 GB real](https://github.com/huggingface/accelerate/issues/3379).
 
-None picks a runtime or emits config. `onpar fit` already handles MoE totals, GQA `kv_heads` and MLA `kv_lora_rank`. The gap there is distribution, not correctness.
+None of these calculators picks a runtime or emits config. `onpar fit` already handles MoE totals, GQA `kv_heads` and MLA `kv_lora_rank`. The gap there is distribution, not correctness.
+
+[llmfit](https://github.com/AlexsJones/llmfit) is a different class of tool (MIT, v1.1.27 on 21 Dec, 41,881 stars on 23 Dec). It has a terminal UI, a CLI, a web dashboard and a REST API. It detects NVIDIA, AMD, Intel and Apple hardware, handles MoE and dynamic quantization, plans for hardware you do not have and sizes concurrency and agent turns. It benchmarks locally, shares community results by pull request, and shows each estimate's inputs with a command to check it. It works with Ollama, llama.cpp, MLX, Docker Model Runner and LM Studio. Its Kubernetes and Ray cluster mode is a preview that launches nothing. It does not test your traffic or migrate it.
+
+For "what runs on this box", llmfit is ahead of onpar on interfaces and shared benchmark data. `onpar fit` alone is not a reason to choose onpar. The reason is what follows it: `plan`, `prove` and a gated cutover.
+
+---
+
+## 6. Agentic operators and tuners
+
+These tools choose or tune a serving setup. None of the pages read on 23 Dec shows a comparison of the answers against the model you pay for today.
+
+| Tool | Does | Does not | Where it beats onpar |
+|---|---|---|---|
+| [dstack presets](https://dstack.ai/blog/presets/) (preview) | Your own `claude` or `codex` CLI [runs tuning trials](https://dstack.ai/docs/concepts/presets/) on your fleet, under limits you set, and may patch the engine | No model-quality gate found in the [source](https://github.com/dstackai/dstack) read on 23 Dec. Throughput figures come from the agent's own report | Measured tuning loop on real GPUs. `onpar crew` sizes and plans, and runs no trials |
+| [Modal Auto Endpoints](https://modal.com/blog/introducing-auto-endpoints) | One command creates a hosted endpoint from a recipe, with metrics and visible code | Hosted only. No comparison against your incumbent found. A self-improving loop is described as the goal | A running endpoint with no hardware of your own. onpar hosts no inference |
+| [NVIDIA AIConfigurator](https://github.com/ai-dynamo/aiconfigurator) | A deterministic [performance model plus search](https://arxiv.org/abs/2601.06288) over serving configs. No LLM | Predictions, not measurements. The repo is maintenance-only and points to [AISimulate](https://github.com/ai-dynamo/aisimulate) | Searches configurations in a performance model. onpar's throughput figure is a memory-bandwidth roofline |
+| [GPUStack](https://github.com/gpustack/gpustack) v2.3.1 | A self-hosted GPU cluster manager whose Auto Tune finds peak or SLO-bound load. An [Assistant](https://github.com/gpustack/gpustack/blob/main/docs/user-guide/assistant.md), documented on `main` and not in a release, diagnoses and proposes deploys behind a confirmation card | No output comparison or traffic proof found | Cluster management, and identity-scoped tool calls in the unreleased Assistant. onpar has no authentication or RBAC |
+
+---
 
 ---
 
@@ -101,11 +135,11 @@ Agent traffic changes what a migration proof must check. Each point maps to some
 
 ## Where onpar stands
 
-Features none of them ship, and onpar does:
+What onpar ships that the products on this page do not, as far as the sources above show:
 
 1. A serve command that carries the tool-calling config (parser, strict level, chat template per family) next to the memory fit. The planner sets it as one of thirteen knobs.
 2. A statistical verdict with a confidence interval and a content-addressed, local-only receipt.
-3. Teacher-forced step replay and whole-session replay from the recording. A miss stops the run. It never makes a live tool call. See [ADR-0020](adr/0020-agentic-evals-replay-the-step-not-the-prompt.md).
+3. Teacher-forced step replay and whole-session replay from the recording. A miss stops the run. It never makes a live tool call. rightmodeler also replays steps without running tools. See [ADR-0020](adr/0020-agentic-evals-replay-the-step-not-the-prompt.md).
 4. Capture of Responses and Messages traffic, including tool_use and tool_result blocks, in one record.
 5. A per-span judge disclosed with a human-agreement rate measured through `onpar label`.
 6. A cutover gate that pays for every repeated look, so a nightly check cannot pass by persistence. See [ADR-0021](adr/0021-an-advance-pays-for-every-look.md). A search on 16 Dec found papers and one blog post on sequential statistics for model canaries, and no maintained tool that applies them to a model swap. The search did not cover Eppo, Statsig or Optimizely by name.

@@ -99,7 +99,7 @@ tool error comes back as content with `isError: true` and the same sentence.
 
 ## Ask for JSON
 
-These commands take `--json`: `fit`, `where`, `models`, `catalog`, `build`,
+These commands take `--json`: `crew`, `fit`, `where`, `models`, `catalog`, `build`,
 `distill`, `prove`, `receipt`, `guard`, `measure`, `advise`, `doctor`, `learn`,
 `migrate`, `host`, `box`, `cache`, `watch`, `discover`, `catalog-sources` and
 `version`. Parse that, not the human table. `fit --json` carries
@@ -108,3 +108,5 @@ the pipe.
 
 Next: [say what you are building](20-conversation.md) and let `onpar build` ask
 the rest.
+
+Building a product on top of onpar? Read [how to embed it](30-embed.md).

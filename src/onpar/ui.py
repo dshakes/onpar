@@ -49,6 +49,12 @@ def _fit(ctx: str, conc: int) -> dict:
     return report.to_dict()
 
 
+def _crew(goal: str) -> dict:
+    from . import crew
+
+    return crew.conduct(goal, persist=False).to_dict()
+
+
 def _where(model_id: str, ctx: str, conc: int) -> dict:
     m = catalog.get(model_id)
     places = fit.where(m, sdk.parse_size(ctx), conc)
@@ -168,6 +174,10 @@ ROUTES = {
     "/api/build": lambda q: _build(
         q.get("say", [""])[0], q.get("state", [""])[0], q.get("machine", [""])[0]
     ),
+    # A run computes from the goal and writes nothing: `persist=False`. The
+    # workbench is an unauthenticated loopback page, so it gets no route that
+    # leaves state behind and none that takes a model endpoint.
+    "/api/crew": lambda q: _crew(q.get("goal", [""])[0]),
     "/api/explain": lambda q: _explain(
         q["model"][0], q.get("context", ["32k"])[0], int(q.get("concurrency", ["1"])[0])
     ),
@@ -293,7 +303,9 @@ def demo() -> None:
     # needed it from their path, and half that guess ("model" in path) was never
     # true of any route.
     for fn in ROUTES.values():
-        json.dumps(fn({"model": ["qwen3-32b"]}), default=_json_default)
+        json.dumps(
+            fn({"model": ["qwen3-32b"], "goal": ["chat for my team"]}), default=_json_default
+        )
 
     # No route hands the serialiser a raw object today, so its fallback is only
     # reachable from here.

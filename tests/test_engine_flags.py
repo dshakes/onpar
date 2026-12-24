@@ -126,7 +126,7 @@ _CASES = (
         Requirements(Workload.INTERACTIVE, 8, tool_calling=True),
     ),
     (
-        # SGLang tool calling on a Qwen model: --tool-call-parser qwen25.
+        # SGLang tool calling on a Qwen model: --tool-call-parser qwen.
         "sglang tool calling, qwen3, high prefix sharing",
         "qwen3-32b",
         "q4",
@@ -462,13 +462,13 @@ def test_the_value_the_planner_actually_emits_is_accepted():
 @pytest.mark.parametrize(
     ("repo", "vllm_parser", "sglang_parser"),
     [
-        ("Qwen/Qwen3-32B", "hermes", "qwen25"),
+        ("Qwen/Qwen3-32B", "hermes", "qwen"),
         ("Qwen/Qwen3-Coder-480B-A35B-Instruct", "qwen3_xml", "qwen3_coder"),
         ("meta-llama/Llama-3.1-8B-Instruct", "llama3_json", "llama3"),
         ("meta-llama/Llama-3.3-70B-Instruct", "llama3_json", "llama3"),
         ("mistralai/Mistral-Small-24B-Instruct-2501", "mistral", "mistral"),
         ("deepseek-ai/DeepSeek-V3", "deepseek_v3", "deepseekv3"),
-        ("THUDM/glm-4.5-9b", "glm45", "glm45"),
+        ("zai-org/GLM-4.5-Air", "glm45", "glm"),
         ("moonshotai/Kimi-K2-Instruct", "kimi_k2", "kimi_k2"),
     ],
 )
@@ -563,3 +563,141 @@ def test_deepseek_v31_does_not_match_v3_parser():
     s_out = SglangAdapter().translate(Setting.TOOL_CALLING, v31_repo)
     assert isinstance(s_out, Translated), s_out
     assert s_out.argv[s_out.argv.index("--tool-call-parser") + 1] == "deepseekv31"
+
+
+# --- December 2026: flags that drifted under us --------------------------------
+
+
+def test_a_flag_help_lists_only_to_refuse_is_not_an_accepted_flag():
+    """llama-server keeps removed flags in `--help` to explain the removal.
+    Counting them as accepted is how `--draft-max` stayed green after the
+    binary stopped taking it."""
+    from onpar.engines import _declared_flags
+
+    text = (
+        "--spec-draft-n-max N     number of tokens to draft (default: 3)\n"
+        "--draft, --draft-n, --draft-max N   the argument has been removed. "
+        "use --spec-draft-n-max or\n"
+        "                                        --spec-ngram-mod-n-max\n"
+    )
+    flags = _declared_flags(text)
+    assert "--draft-max" not in flags and "--draft" not in flags
+    assert {"--spec-draft-n-max", "--spec-ngram-mod-n-max"} <= flags
+
+
+def test_llamacpp_draft_command_is_one_the_installed_binary_accepts():
+    """The draft path was never in `_CASES`, because the planner cannot name a
+    draft GGUF. So it is asked directly: every flag for every speculative shape
+    must be declared by the real binary."""
+    from onpar.engines import installed_flags
+
+    a = adapter_for("llama.cpp")
+    shapes = (
+        "draft.gguf",
+        {"method": "dflash", "model": "dflash.gguf"},
+        {"method": "eagle3", "model": "head.gguf"},
+        "ngram",
+    )
+    emitted = set()
+    for shape in shapes:
+        out = a.translate(Setting.SPECULATIVE, shape)
+        assert isinstance(out, Translated), out
+        assert "--spec-type" in out.argv, "without a type the draft loads and never drafts"
+        emitted |= {f for f in out.argv if f.startswith("--")}
+    emitted |= {f for f in a.translate(Setting.PREFILL_CHUNK, 8192).argv if f.startswith("--")}
+    assert "--draft-max" not in emitted
+
+    have = installed_flags(a)
+    if have is None:
+        if os.environ.get(REQUIRE):
+            pytest.fail("llama-server could not be asked")
+        pytest.skip("llama-server is not installed")
+    assert emitted <= have, sorted(emitted - have)
+
+
+def test_llamacpp_prefill_chunk_raises_the_logical_batch_too():
+    """The physical batch is min(--batch-size, --ubatch-size) and the logical
+    one defaults to 2048, so a chunk above that needs both."""
+    argv = adapter_for("llama.cpp").translate(Setting.PREFILL_CHUNK, 8192).argv
+    assert argv == ("--batch-size", "8192", "--ubatch-size", "8192")
+
+
+def test_vllm_prefix_caching_off_needs_a_flag_because_it_defaults_on():
+    out = adapter_for("vllm").translate(Setting.PREFIX_REUSE, False)
+    # `--no-enable-prefix-caching` is also accepted, but vLLM hides it from
+    # `--help`; the spelling it documents is the one the installed-engine check
+    # can confirm.
+    assert out.argv == ("--disable-prefix-caching",)
+
+
+def test_vllm_refuses_a_speculative_method_it_removed():
+    out = adapter_for("vllm").translate(Setting.SPECULATIVE, "medusa")
+    assert isinstance(out, Unsupported) and "medusa" in out.reason
+    # Draftless methods are a complete config on their own.
+    assert isinstance(adapter_for("vllm").translate(Setting.SPECULATIVE, "ngram"), Translated)
+    # DFlash is a trained drafter: no checkpoint named, no command.
+    assert isinstance(adapter_for("vllm").translate(Setting.SPECULATIVE, "dflash"), Unsupported)
+
+
+def test_sglang_speculation_is_expressed_and_dflash_needs_its_drafter():
+    s = SglangAdapter()
+    out = s.translate(Setting.SPECULATIVE, {"method": "dflash", "model": "org/drafter"})
+    assert out.argv == (
+        "--speculative-algorithm",
+        "DFLASH",
+        "--speculative-draft-model-path",
+        "org/drafter",
+    )
+    assert s.translate(Setting.SPECULATIVE, "ngram").argv == ("--speculative-algorithm", "NGRAM")
+    assert isinstance(s.translate(Setting.SPECULATIVE, "eagle3"), Unsupported)
+    assert isinstance(s.translate(Setting.SPECULATIVE, "mtp"), Unsupported)
+
+
+def test_mlx_says_a_draft_model_serialises_the_server():
+    argv, gaps = adapter_for("mlx").command(
+        "org/model", {Setting.MAX_CONCURRENT: 8, Setting.SPECULATIVE: "org/draft"}
+    )
+    assert "--draft-model" in argv
+    assert any(g.setting is Setting.MAX_CONCURRENT and "one at a time" in g.reason for g in gaps)
+
+
+def test_a_registered_drafter_is_planned_and_each_engine_expresses_or_refuses_it():
+    """Llama 3.1 8B has a published DFlash drafter. On an H100 it fits, so the
+    planner names it; each engine then either emits a runnable form or says why
+    not. The dangerous outcome is the third one: a drafter repo passed to an
+    engine that would load it as an ordinary draft model."""
+    import json as _json
+
+    from onpar.engines import DRAFTERS
+
+    p = plan(H100, Requirements(Workload.INTERACTIVE, 4), catalog.get("llama-3.1-8b"), "fp16")
+    value = p.get(Setting.SPECULATIVE).value
+    assert _json.loads(value)["model"] == DRAFTERS["llama-3.1-8b"]["model"]
+    assert "benchmark" in p.get(Setting.SPECULATIVE).why
+
+    v = adapter_for("vllm").translate(Setting.SPECULATIVE, value)
+    spec = _json.loads(v.argv[1])
+    # vLLM counts draft tokens: one fewer than the trained block of 10.
+    assert spec == {
+        "method": "dflash",
+        "model": "z-lab/LLaMA3.1-8B-Instruct-DFlash-UltraChat",
+        "num_speculative_tokens": 9,
+    }
+    s = SglangAdapter().translate(Setting.SPECULATIVE, value)
+    assert s.argv[:2] == ("--speculative-algorithm", "DFLASH")
+
+    mlx = adapter_for("mlx").translate(Setting.SPECULATIVE, value)
+    assert isinstance(mlx, Unsupported) and "dflash" in mlx.reason
+    gguf = adapter_for("llama.cpp").translate(Setting.SPECULATIVE, value)
+    assert isinstance(gguf, Unsupported) and "GGUF" in gguf.reason
+
+
+def test_a_drafter_that_does_not_fit_is_not_planned():
+    tight = replace(H100, usable_bytes=17 * 2**30)
+    p = plan(
+        tight,
+        Requirements(Workload.INTERACTIVE, 1, context=2048),
+        catalog.get("llama-3.1-8b"),
+        "fp16",
+    )
+    assert not str(p.get(Setting.SPECULATIVE).value).startswith("{")

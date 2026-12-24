@@ -43,11 +43,12 @@ defaults here are calibration, not physics.
 
 from __future__ import annotations
 
+import json
 from dataclasses import dataclass, field, replace
 from enum import StrEnum
 
 from onpar.catalog import ModelSpec
-from onpar.engines import MTP_NATIVE, LoraFleet, Setting
+from onpar.engines import DRAFTERS, MTP_NATIVE, LoraFleet, Setting
 from onpar.fit import Fit, best_quant, quant_preference, solve
 from onpar.hardware import Hardware
 
@@ -73,6 +74,13 @@ __all__ = [
 #: room for the fact that a real workload's concurrency is a distribution, not a
 #: number.
 MAX_SPEC_DECODE_CONCURRENCY = 16
+
+#: Free memory required before a trained drafter is planned, as a multiple of
+#: its weight files. The drafter also allocates a KV cache, and nobody has
+#: published a formula for it, so this is a margin, not arithmetic. Raise it if
+#: drafter plans run out of memory at start-up; replace it with real sizing
+#: once the draft KV can be computed from the drafter's config.
+DRAFTER_HEADROOM = 1.25
 
 #: Fraction of prompt tokens shared across requests at which RadixAttention's
 #: prefix reuse outweighs vLLM's broader ecosystem support.
@@ -468,6 +476,22 @@ def _speculative(req: Requirements, fit: Fit | None) -> Knob:
     model_id = fit.model.id if fit is not None else ""
     native_mtp = any(k in model_id for k in MTP_NATIVE)
     method = "mtp" if native_mtp else "eagle3"
+
+    # A drafter trained for exactly this model, when one is registered and its
+    # weights fit in what the sizing left over.
+    drafter = DRAFTERS.get(model_id)
+    if drafter is not None and fit is not None and not native_mtp:
+        need = float(drafter["weights_gb"]) * DRAFTER_HEADROOM  # type: ignore[arg-type]
+        free = fit.headroom_bytes / 2**30
+        if free >= need:
+            return Knob(
+                Setting.SPECULATIVE,
+                json.dumps(drafter, separators=(",", ":"), sort_keys=True),
+                f"a {drafter['method']} drafter trained for this model is published "
+                f"({drafter['model']}), and its {drafter['weights_gb']} GB of weights fit "
+                f"in the {free:.1f} GB the sizing leaves free. Published speedups were "
+                f"measured on other hardware: benchmark it on against off before keeping it.",
+            )
 
     why = (
         f"concurrency {req.concurrency} leaves compute idle between tokens, which "

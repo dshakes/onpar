@@ -28,6 +28,17 @@ LLM inference curriculum grounded in this machine's numbers
 | `--no-quiz` | show answers without prompting |
 | `--json` | machine-readable output |
 
+### `onpar crew`
+
+state a goal; agents size, configure and check it (moves no traffic)
+
+| flag | what it does |
+|---|---|
+| `GOAL` | what you are building, in your own words |
+| `--json` | one event per line as the run proceeds |
+| `--brain-endpoint BRAIN_ENDPOINT` | an OpenAI-compatible base URL for a model that may classify the goal and write the summary; without it nothing leaves this machine |
+| `--brain-model BRAIN_MODEL` | the model name at that endpoint |
+
 ### `onpar version`
 
 print the installed version
@@ -121,6 +132,7 @@ what to change, and where production diverged
 | `--prefix-sharing PREFIX_SHARING` | share of prompt tokens that repeat a prefix, 0 to 1, as planned |
 | `--structured-output` | the plan under review serves requests that carry response_format |
 | `--tool-calling` | the plan under review serves requests that offer tools |
+| `--use-case USE_CASE` | what the traffic is for; fills unstated requirements and lists the techniques that apply, each with the evidence behind it |
 | `--seen-concurrency SEEN_CONCURRENCY` | peak concurrency production showed |
 | `--seen-prefix-sharing SEEN_PREFIX_SHARING` | prefix sharing production showed, 0 to 1 |
 | `--seen-ttft-ms SEEN_TTFT_MS` | time to first token production showed, in ms |
@@ -226,6 +238,7 @@ serve a model here: resolve weights, launch, wait for healthy
 | `--engine ENGINE` | force this engine rather than letting the planner pick one (e.g. ollama, which has no hardware signature to be auto-selected by) |
 | `--tag TAG` | the Ollama tag to pull, e.g. llama3.1:8b-instruct-q8_0 — required with --engine ollama, since its registry names are not the catalogue's ids |
 | `--thinking` | keep a reasoning model's thinking phase on (default: off for models whose chat template thinks first, e.g. Qwen3) |
+| `--use-case USE_CASE` | what the traffic is; tunes the server for it (default: interactive chat) |
 | `--structured-output` | requests carry response_format; the server must enforce it (constrained decoding) |
 | `--dry-run` | print the plan and the exact command; start nothing |
 
@@ -292,6 +305,7 @@ measure real decode throughput, or refuse to
 |---|---|
 | `--endpoint ENDPOINT` | an OpenAI-compatible base URL |
 | `--model MODEL` | catalogue id, for the roofline comparison |
+| `--engine ENGINE` | the engine behind the endpoint; with --model, a usable measurement is then remembered for `onpar crew` (it expires after 30 days) |
 | `--served-model SERVED_MODEL` | the name the endpoint knows it by, when it differs from the catalogue id |
 | `--samples SAMPLES` | timed requests; the median is reported |
 | `--max-tokens MAX_TOKENS` | tokens to generate per request |
