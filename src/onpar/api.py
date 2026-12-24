@@ -974,7 +974,10 @@ def demo() -> None:
 
             # Connections: a client that opens hundreds is refused, in JSON.
             taken = 0
-            while taken < 200 and srv._slots.acquire(blocking=False):
+            # The wait is for a thread from a call above that has answered and
+            # not yet given its slot back: on a slow machine that one slot let
+            # the connection below in.
+            while taken < 200 and srv._slots.acquire(timeout=0.5):
                 taken += 1
             assert taken < 200, "no ceiling on threads"
             with socket.create_connection(srv.server_address[:2], timeout=30) as s:
