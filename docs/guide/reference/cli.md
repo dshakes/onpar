@@ -299,7 +299,7 @@ scaffold a vLLM plugin and its proof plan
 
 ### `onpar measure`
 
-measure real decode throughput, or refuse to
+measure decode throughput or behaviour under load, or refuse to
 
 | flag | what it does |
 |---|---|
@@ -313,6 +313,10 @@ measure real decode throughput, or refuse to
 | `--warmup N` | decodes to run and discard before sampling, to reach thermal equilibrium. On hardware that throttles the first samples are the fastest, so a cold run measures the burst rate rather than what the machine sustains |
 | `--quant QUANT` | quantisation the endpoint actually serves (q4, q8, ...); without it the roofline assumes the best fit, which may be a different model |
 | `--concurrency CONCURRENCY` | concurrency for the roofline estimate; requests are still sent one at a time |
+| `--load LEVELS` | load test instead: comma-separated concurrent streams per level (e.g. 1,4,16); reports TTFT and inter-token latency percentiles and goodput |
+| `--requests REQUESTS` | with --load: requests per level (default 100; a p95 needs 100, a p99 500) |
+| `--slo-ttft-ms SLO_TTFT_MS` | with --load: time to first token a request must meet to count (default 500) |
+| `--slo-itl-ms SLO_ITL_MS` | with --load: mean time per token a request must meet to count (default 50) |
 | `--out OUT` | write the measurement as JSON |
 | `--json` | machine-readable output |
 

@@ -31,19 +31,37 @@ request time, which includes prefill and would understate decode by an amount
 that depends on prompt length — and the roofline it is compared against models a
 decode step, so anything else is comparing two different quantities and calling
 the difference an error.
+
+## Load mode
+
+:func:`measure_load` runs N streams at once and reports latency percentiles and
+goodput per level. It is closed-loop: a worker sends its next request when the
+last one finishes, so it describes N busy users, not an arrival rate.
+
+A percentile is printed only when :data:`MIN_TAIL_SAMPLES` observations lie at
+or beyond it: p50 needs 10 requests, p95 needs 100, p99 needs 500. A level is
+NOT A MEASUREMENT when too many requests fail, too few complete, or the two
+halves of the run disagree by more than :data:`SPREAD_LIMIT`. The host load gate
+is not applied: the load is the point, and a local engine would always trip it.
 """
 
 from __future__ import annotations
 
+import http.client
 import json
+import math
 import os
 import shutil
 import statistics
 import subprocess
 import time
 import urllib.request
+from collections.abc import Callable, Sequence
+from concurrent.futures import ThreadPoolExecutor
 from dataclasses import asdict, dataclass, field
 from typing import Any
+
+from .term import printable
 
 
 def _decline(rates: list[float], *, floor: float = -0.7) -> tuple[float, float, float] | None:
@@ -82,10 +100,14 @@ def _decline(rates: list[float], *, floor: float = -0.7) -> tuple[float, float, 
 __all__ = [
     "LOAD_PER_CORE_LIMIT",
     "Load",
+    "LoadLevel",
+    "LoadReport",
     "Measurement",
     "SPREAD_LIMIT",
     "Sample",
     "measure",
+    "measure_load",
+    "percentile",
     "read_load",
 ]
 
@@ -119,6 +141,27 @@ DEFAULT_SAMPLES = 5
 #: Tokens to ask for per sample. Long enough that decode dominates the timed
 #: window and one slow token cannot define the rate.
 DEFAULT_MAX_TOKENS = 128
+
+DEFAULT_PROMPT = "Count slowly from one to two hundred, one number per line."
+
+#: Requests per concurrency level in load mode: the fewest that supports a p95.
+DEFAULT_REQUESTS = 100
+
+#: A percentile needs this many observations in its tail. **A knob**: raise it
+#: for tighter percentiles, at the price of longer runs.
+MIN_TAIL_SAMPLES = 5
+
+#: Requests per level must be at least this many times the concurrency, or the
+#: run is mostly ramp-up and drain and never holds the level it is labelled with.
+MIN_WAVES = 4
+
+#: Share of failed requests above which a level is not a measurement.
+MAX_FAILURE_RATE = 0.05
+
+#: Latency objectives a request must meet to count towards goodput. Placeholders
+#: for an interactive chat; the report always states the ones it used.
+DEFAULT_SLO_TTFT_MS = 500.0
+DEFAULT_SLO_ITL_MS = 50.0
 
 
 @dataclass(frozen=True, slots=True)
@@ -362,8 +405,15 @@ def _decode_once(
     max_tokens: int,
     timeout: float,
     api_key: str = "",
+    gaps: list[float] | None = None,
+    strict: bool = False,
 ) -> Sample:
-    """One streamed completion, timed from first token to last."""
+    """One streamed completion, timed from first token to last.
+
+    `gaps` collects the seconds between successive content frames. `strict`
+    fails a stream that carries an error frame or stops without saying it
+    finished, which under load is a failed request rather than a short one.
+    """
     from .prove.collect import OPENER, chat_url
 
     payload = json.dumps(
@@ -398,6 +448,7 @@ def _decode_once(
     content_frames = 0
     usage_tokens: int | None = None
     usage_prompt: int | None = None
+    finished = False
     # No redirects: urllib would carry the Authorization header to the new host.
     with OPENER.open(req, timeout=timeout) as resp:
         for raw in resp:
@@ -406,6 +457,7 @@ def _decode_once(
                 continue
             data = line[5:].strip()
             if data == "[DONE]":
+                finished = True
                 break
             try:
                 event = json.loads(data)
@@ -414,6 +466,8 @@ def _decode_once(
             if not isinstance(event, dict):
                 # A compliant server sends an object; do not assume it.
                 continue
+            if strict and event.get("error"):
+                raise ValueError(f"error frame in stream: {str(event['error'])[:200]}")
             usage = event.get("usage")
             if isinstance(usage, dict):
                 # Independent fields: an endpoint that reports prompt usage in
@@ -426,6 +480,8 @@ def _decode_once(
                     usage_prompt = usage["prompt_tokens"]
             choices = event.get("choices") or [{}]
             delta = (choices[0] or {}).get("delta") or {}
+            if (choices[0] or {}).get("finish_reason"):
+                finished = True
             if not delta.get("content"):
                 # Role-only preamble and usage frames are not tokens. Counting
                 # them would inflate the rate by a couple of free "tokens".
@@ -436,8 +492,12 @@ def _decode_once(
                 first = now
             else:
                 tokens += 1
+                if gaps is not None:
+                    gaps.append(now - last)
             last = now
 
+    if strict and not finished:
+        raise ValueError("stream ended without [DONE] or a finish_reason")
     if usage_tokens is not None:
         # Authoritative when the endpoint reports it: the frame count above is
         # a lower bound, not the true token count, whenever frames and tokens
@@ -485,7 +545,7 @@ def measure(
     #: for warmup gets exactly what it got before, so this cannot change a
     #: number underneath anyone.
     warmup: int = 0,
-    prompt: str = "Count slowly from one to two hundred, one number per line.",
+    prompt: str = DEFAULT_PROMPT,
     timeout: float = 300.0,
     roofline: float | None = None,
     roofline_basis: str = "",
@@ -645,6 +705,363 @@ def measure(
     )
 
 
+def _min_samples(q: int) -> int:
+    """Fewest observations that put :data:`MIN_TAIL_SAMPLES` in the q-th tail."""
+    return math.ceil(MIN_TAIL_SAMPLES * 100 / (100 - q))
+
+
+@dataclass(frozen=True, slots=True)
+class Percentile:
+    """A percentile with its sample count, or a refusal to print one."""
+
+    #: `None` when `n` or `requests` is below `min_requests`.
+    value: float | None
+    n: int
+    #: Independent requests behind the `n` observations.
+    requests: int
+    min_requests: int
+
+    def render(self, digits: int = 0) -> str:
+        if self.value is None:
+            return f"-- (n={self.requests}, needs {self.min_requests})"
+        return f"{self.value:.{digits}f} (n={self.n})"
+
+
+def percentile(values: Sequence[float], q: int, *, requests: int | None = None) -> Percentile:
+    """Nearest-rank q-th percentile, withheld when the sample cannot support it.
+
+    `requests` is for values that are not independent, such as the token gaps
+    inside a stream: the minimum then applies to the requests they came from.
+    """
+    n = len(values)
+    independent = n if requests is None else requests
+    need = _min_samples(q)
+    value = None
+    if n and independent >= need:
+        value = sorted(values)[math.ceil(q * n / 100) - 1]
+    return Percentile(value, n, independent, need)
+
+
+@dataclass(frozen=True, slots=True)
+class _Outcome:
+    """One request under load: a timed sample, or why there is none."""
+
+    sample: Sample | None
+    gaps: tuple[float, ...] = ()
+    error: str = ""
+
+
+@dataclass(frozen=True, slots=True)
+class LoadLevel:
+    """What one concurrency level did."""
+
+    concurrency: int
+    requests: int
+    completed: int
+    failed: int
+    wall_seconds: float
+    ttft_ms_p50: Percentile
+    ttft_ms_p95: Percentile
+    ttft_ms_p99: Percentile
+    itl_ms_p50: Percentile
+    itl_ms_p95: Percentile
+    request_tokens_per_sec_p50: Percentile
+    output_tokens_per_sec: float
+    #: Requests that met BOTH objectives. A failed request met neither.
+    met_slo: int
+    #: `met_slo / requests`.
+    goodput: float
+    goodput_tokens_per_sec: float
+    errors: tuple[str, ...] = ()
+    refused: tuple[str, ...] = ()
+    caveats: tuple[str, ...] = ()
+
+    @property
+    def usable(self) -> bool:
+        return not self.refused
+
+    def render(self) -> list[str]:
+        lines = [
+            f"  concurrency {self.concurrency}: {self.completed} completed, "
+            f"{self.failed} failed, {self.wall_seconds:.1f} s",
+            f"    TTFT ms     p50 {self.ttft_ms_p50.render()}   p95 {self.ttft_ms_p95.render()}"
+            f"   p99 {self.ttft_ms_p99.render()}",
+            f"    ITL ms      p50 {self.itl_ms_p50.render(1)}   p95 {self.itl_ms_p95.render(1)}",
+            f"    tok/s/req   p50 {self.request_tokens_per_sec_p50.render(1)}",
+            f"    aggregate   {self.output_tokens_per_sec:.1f} output tok/s",
+            f"    goodput     {self.goodput * 100:.0f}% ({self.met_slo}/{self.requests}) met both"
+            f" SLOs, {self.goodput_tokens_per_sec:.1f} tok/s from those requests",
+        ]
+        lines += [f"    error: {printable(e)}" for e in self.errors]
+        lines += [f"    note: {c}" for c in self.caveats]
+        if self.refused:
+            lines.append("    NOT A MEASUREMENT:")
+            lines += [f"      · {r}" for r in self.refused]
+        return [*lines, ""]
+
+
+@dataclass(frozen=True, slots=True)
+class LoadReport:
+    """Every level, and a description of the load that produced them."""
+
+    model: str
+    endpoint: str
+    levels: tuple[LoadLevel, ...]
+    requests_per_level: int
+    max_tokens: int
+    warmup: int
+    prompt: str
+    slo_ttft_ms: float
+    slo_itl_ms: float
+    notes: tuple[str, ...] = ()
+
+    @property
+    def usable(self) -> bool:
+        """Whether at least one level may be reported as a measurement."""
+        return any(level.usable for level in self.levels)
+
+    def to_json(self) -> str:
+        d = asdict(self)
+        d["measured"] = self.usable
+        for out, level in zip(d["levels"], self.levels, strict=True):
+            out["measured"] = level.usable
+        return json.dumps(d, indent=2, sort_keys=True) + "\n"
+
+    def render(self) -> str:
+        lines = [
+            "",
+            f"  {self.model} via {self.endpoint}, under load",
+            "",
+            f"  {self.requests_per_level} requests per level, max {self.max_tokens} tokens, "
+            f"closed loop, {self.warmup} warmup",
+            f"  prompt: {printable(self.prompt)!r}",
+            f"  SLOs: TTFT <= {self.slo_ttft_ms:g} ms and mean time per token <= "
+            f"{self.slo_itl_ms:g} ms, per request",
+            "",
+        ]
+        for level in self.levels:
+            lines += level.render()
+        lines += [f"  · {n}" for n in self.notes]
+        return "\n".join([*lines, ""])
+
+
+def _level(
+    concurrency: int,
+    outcomes: list[_Outcome],
+    wall: float,
+    *,
+    slo_ttft_ms: float,
+    slo_itl_ms: float,
+) -> LoadLevel:
+    """Summarise one level's outcomes, and decide whether they count."""
+    done = [o.sample for o in outcomes if o.sample is not None]
+    failed = len(outcomes) - len(done)
+    ttft = [s.ttft_seconds * 1000 for s in done]
+    gaps = [g * 1000 for o in outcomes if o.sample is not None for g in o.gaps]
+    # Mean per token, not the worst gap: `decode_seconds / tokens` stays right
+    # when a server packs several tokens into one frame.
+    good = [
+        s
+        for s in done
+        if s.ttft_seconds * 1000 <= slo_ttft_ms and s.decode_seconds / s.tokens * 1000 <= slo_itl_ms
+    ]
+
+    refused: list[str] = []
+    if failed > MAX_FAILURE_RATE * len(outcomes):
+        refused.append(
+            f"{failed} of {len(outcomes)} requests failed, over the "
+            f"{MAX_FAILURE_RATE * 100:.0f}% limit"
+        )
+    if len(done) < _min_samples(50):
+        refused.append(f"only {len(done)} requests completed; even a p50 needs {_min_samples(50)}")
+    else:
+        half = len(done) // 2
+        first = statistics.median(s.tokens_per_sec for s in done[:half])
+        second = statistics.median(s.tokens_per_sec for s in done[half:])
+        med = statistics.median(s.tokens_per_sec for s in done)
+        if med <= 0:
+            refused.append("the median request decoded at no measurable rate")
+        elif abs(first - second) / med > SPREAD_LIMIT:
+            refused.append(
+                f"the run was not steady: median tok/s per request was {first:.1f} in the "
+                f"first half and {second:.1f} in the second, over the "
+                f"{SPREAD_LIMIT * 100:.0f}% limit"
+            )
+
+    caveats: list[str] = []
+    # `tokens` excludes the first one, so 1:1 framing gives len(gaps) == tokens.
+    if sum(s.tokens for s in done) > len(gaps):
+        caveats.append(
+            "some frames carried more than one token, so ITL percentiles are gaps between "
+            "frames and overstate the gap between tokens"
+        )
+    unreported = sum(s.prompt_tokens is None for s in done)
+    if unreported:
+        caveats.append(
+            f"{unreported} responses reported no prompt usage; if completion usage is missing "
+            "too, tok/s counts frames and is a lower bound"
+        )
+
+    output = sum(s.tokens + 1 for s in done)
+    good_output = sum(s.tokens + 1 for s in good)
+    return LoadLevel(
+        concurrency=concurrency,
+        requests=len(outcomes),
+        completed=len(done),
+        failed=failed,
+        wall_seconds=wall,
+        ttft_ms_p50=percentile(ttft, 50),
+        ttft_ms_p95=percentile(ttft, 95),
+        ttft_ms_p99=percentile(ttft, 99),
+        itl_ms_p50=percentile(gaps, 50, requests=len(done)),
+        itl_ms_p95=percentile(gaps, 95, requests=len(done)),
+        request_tokens_per_sec_p50=percentile([s.tokens_per_sec for s in done], 50),
+        output_tokens_per_sec=output / wall if wall > 0 else 0.0,
+        met_slo=len(good),
+        goodput=len(good) / len(outcomes),
+        goodput_tokens_per_sec=good_output / wall if wall > 0 else 0.0,
+        errors=tuple(dict.fromkeys(o.error for o in outcomes if o.error))[:3],
+        refused=tuple(refused),
+        caveats=tuple(caveats),
+    )
+
+
+def measure_load(
+    endpoint: str,
+    model: str,
+    levels: Sequence[int],
+    *,
+    requests: int | None = None,
+    max_tokens: int = DEFAULT_MAX_TOKENS,
+    warmup: int = 0,
+    prompt: str = DEFAULT_PROMPT,
+    timeout: float = 300.0,
+    slo_ttft_ms: float | None = None,
+    slo_itl_ms: float | None = None,
+    api_key: str = "",
+    requester: Callable[[str], tuple[Sample, Sequence[float]]] | None = None,
+    clock: Callable[[], float] = time.perf_counter,
+) -> LoadReport:
+    """Run `requests` streaming completions at each concurrency level.
+
+    `requester` takes a prompt and returns a sample and its frame gaps; it and
+    `clock` exist so the arithmetic can be checked against known timings.
+
+    Stops after a level in which nothing completed: the endpoint is down or
+    refusing, and higher levels would only repeat that.
+    """
+    requests = DEFAULT_REQUESTS if requests is None else requests
+    slo_ttft_ms = DEFAULT_SLO_TTFT_MS if slo_ttft_ms is None else slo_ttft_ms
+    slo_itl_ms = DEFAULT_SLO_ITL_MS if slo_itl_ms is None else slo_itl_ms
+    if not levels or min(levels) < 1:
+        raise ValueError(f"concurrency levels must be positive integers, got {list(levels)}")
+    if requests < max(levels) * MIN_WAVES:
+        raise ValueError(
+            f"requests must be at least {MIN_WAVES} x the highest concurrency "
+            f"({max(levels) * MIN_WAVES} for {max(levels)}), got {requests}"
+        )
+    if max_tokens < 2:
+        raise ValueError(f"max_tokens must be >= 2 to time a decode, got {max_tokens}")
+
+    def real(text: str) -> tuple[Sample, Sequence[float]]:
+        gaps: list[float] = []
+        sample = _decode_once(
+            endpoint,
+            model,
+            text,
+            max_tokens=max_tokens,
+            timeout=timeout,
+            api_key=api_key,
+            gaps=gaps,
+            strict=True,
+        )
+        return sample, gaps
+
+    send = requester or real
+
+    def attempt(tag: str) -> _Outcome:
+        try:
+            # The tag leads, so no two requests share a prompt prefix.
+            sample, gaps = send(f"[{tag}] {prompt}")
+        except (OSError, ValueError, http.client.HTTPException) as e:
+            return _Outcome(None, error=f"{type(e).__name__}: {e}"[:300])
+        return _Outcome(sample, tuple(gaps))
+
+    notes = [
+        "Each prompt starts with its own request number, so prefix caching cannot share "
+        "them. A second run sends the same prompts again, which a still-warm cache can "
+        "serve and flatter TTFT.",
+        "One short prompt: TTFT for long prompts will be higher.",
+        "Timed by this Python client with one thread per stream; at high concurrency "
+        "the client itself can be the limit.",
+    ]
+    warm_failed = sum(attempt(f"warmup {i}").sample is None for i in range(warmup))
+    if warm_failed:
+        notes.append(f"{warm_failed} of {warmup} warmup requests failed.")
+
+    results: list[LoadLevel] = []
+    sent = 0
+    for n in levels:
+        tags = [str(i) for i in range(sent + 1, sent + requests + 1)]
+        sent += requests
+        started = clock()
+        with ThreadPoolExecutor(max_workers=n) as pool:
+            outcomes = list(pool.map(attempt, tags))
+        wall = clock() - started
+        results.append(_level(n, outcomes, wall, slo_ttft_ms=slo_ttft_ms, slo_itl_ms=slo_itl_ms))
+        if not results[-1].completed:
+            if len(results) < len(levels):
+                notes.append(f"Stopped after concurrency {n}: nothing completed.")
+            break
+
+    return LoadReport(
+        model=model,
+        endpoint=endpoint,
+        levels=tuple(results),
+        requests_per_level=requests,
+        max_tokens=max_tokens,
+        warmup=warmup,
+        prompt=prompt,
+        slo_ttft_ms=slo_ttft_ms,
+        slo_itl_ms=slo_itl_ms,
+        notes=tuple(notes),
+    )
+
+
+def _demo_load() -> None:
+    """Load mode against known timings, with no server and a counted clock."""
+    assert percentile(range(1, 101), 95).value == 95
+    assert percentile(range(1, 21), 99).value is None, "a p99 from 20 samples"
+    assert percentile(range(1, 500), 99).value is None
+    assert percentile(range(1, 501), 99).value == 495
+    assert percentile(range(1000), 50, requests=9).value is None
+
+    def run(ttft: float, *, fail_every: int = 0, slow_after: int = 10**9) -> LoadReport:
+        def fake(text: str) -> tuple[Sample, Sequence[float]]:
+            i = int(text[1 : text.index("]")])
+            if fail_every and i % fail_every == 0:
+                raise OSError("refused")
+            per_token = 0.04 if i <= slow_after else 0.08
+            return Sample(10, 10 * per_token, ttft, prompt_tokens=8), [per_token] * 10
+
+        ticks = iter([0.0, 10.0])
+        return measure_load("http://x/v1", "m", [16], requester=fake, clock=lambda: next(ticks))
+
+    fast = run(0.4)
+    level = fast.levels[0]
+    assert fast.requests_per_level == 100 and level.usable, level.refused
+    assert level.ttft_ms_p95.value == 400 and level.ttft_ms_p99.value is None
+    assert level.goodput == 1.0 and level.output_tokens_per_sec == 110.0
+    assert "p99 -- (n=100, needs 500)" in fast.render()
+    assert run(0.6).levels[0].goodput == 0.0, "600 ms must miss a 500 ms TTFT objective"
+    slow = run(0.4, slow_after=50).levels[0]
+    assert slow.goodput == 0.5, "80 ms per token must miss a 50 ms objective"
+    assert not slow.usable and "not steady" in slow.refused[0], slow.refused
+    broken = run(0.4, fail_every=10).levels[0]
+    assert broken.failed == 10 and not broken.usable and broken.goodput == 0.9
+    assert json.loads(fast.to_json())["levels"][0]["measured"] is True
+
+
 def demo() -> None:
     """Self-check: the refusals, without an inference server *or* a quiet host.
 
@@ -727,6 +1144,7 @@ def demo() -> None:
         assert "spread" in str(e)
     else:  # pragma: no cover
         raise AssertionError("one sample has no spread and must be refused")
+    _demo_load()
     print("measure: ok")
 
 

@@ -1409,6 +1409,8 @@ Qwen3 30B-A3B (MoE) @ q8, 32,768 ctx, concurrency 8
   --incumbent-cost / --candidate-cost / --traffic-window   the money, as a range
 <span class="u">onpar label LEDGER</span>  blind A/B over the judge's calls; the human-agreement rate
 <span class="u">onpar measure</span>       tok/s and TTFT of a live endpoint against its roofline estimate
+  --load 1,4,16        concurrent streams: latency percentiles and goodput per level
+  --requests N         requests per level; --slo-ttft-ms and --slo-itl-ms set what counts as good
 <span class="u">onpar migrate</span>       one step of the migration per run; --status says where it is
 <span class="u">onpar receipt</span>       render or verify a migration receipt
 <span class="u">onpar brief RECEIPT</span> one self-contained page for whoever signs off; what is unproven first
