@@ -441,6 +441,22 @@ launch the local workbench
 | `--port PORT` | local port for the page (default 7171) |
 | `--no-open` | don't open a browser |
 
+### `onpar api`
+
+serve crew runs over HTTP to a host platform; tokens required, moves no traffic
+
+| flag | what it does |
+|---|---|
+| `ACTION` | omit to serve; token prints a new credential |
+| `--tokens FILE` | JSON token file, mode 0600 (required) |
+| `--root DIR` | state root, one directory per tenant (default ONPAR_HOME/api) |
+| `--host HOST` | bind address; plain HTTP, so keep it on loopback |
+| `--port PORT` | port to listen on (default 7272) |
+| `--allow-host NAME` | also accept this exact Host header, e.g. the name a proxy forwards; repeatable |
+| `--tenant TENANT` | with token: the tenant it belongs to |
+| `--role ROLE` | with token: viewer (read) or operator (read and start runs) |
+| `--name NAME` | with token: the caller's name in the audit log |
+
 ### `onpar desktop`
 
 install a double-clickable launcher

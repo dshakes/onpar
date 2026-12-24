@@ -1,8 +1,114 @@
 # How do you embed onpar in your own platform?
 
-You run a multi-tenant product and want onpar behind it. You call it as a
-subprocess, or you speak MCP to it over stdio. onpar brings the sizing, the plan
-and the proof. Your platform brings users, tenancy and authentication.
+You run a multi-tenant product and want onpar behind it. You call its HTTP API,
+run it as a subprocess, or speak MCP to it over stdio. onpar brings the sizing,
+the plan and the proof. Your platform brings the users and signs them in.
+
+## Call the crew over HTTP
+
+`onpar api` starts crew runs and streams their events. It needs a token file and
+has no open mode. Make a token for each tenant.
+
+```bash
+onpar api token --tenant acme --role operator --name ci-bot
+```
+
+It prints the token once, and an entry that holds only the token's SHA-256
+digest. Paste the entry into a JSON list, make the file private, and serve.
+
+```bash
+chmod 600 tokens.json
+onpar api --tokens tokens.json
+```
+
+The server binds `127.0.0.1:7272` and speaks plain HTTP. `--host` binds another
+address and prints a warning: terminate TLS in front of it. Behind a proxy, name
+the `Host` it forwards with `--allow-host`.
+
+| Request | What it returns | Role |
+|---|---|---|
+| `POST /v1/runs` with `{"goal": "..."}` | 202, the run's id and status | `operator` |
+| `GET /v1/runs` | The tenant's newest 100 runs, and whether there are more | either |
+| `GET /v1/runs/{id}` | The run, its events and its status | either |
+| `GET /v1/runs/{id}/events` | The events as Server-Sent Events | either |
+| `GET /v1/fit?context=32k&concurrency=4` | What runs on the server's machine | either |
+| `GET /v1/models` | The catalogue | either |
+| `GET /v1/where?model=<model-id>` | Which hardware would run a model | either |
+| `GET /healthz` | `{"ok": true}` | no token |
+
+These exchanges are from one server on an M4 Max with 96 GB usable, on
+23 Dec 2026. The token is replaced and the response headers are left out.
+
+```bash
+curl -H "Authorization: Bearer <token>" -d '{"goal": "chat for my team"}' http://127.0.0.1:7272/v1/runs
+```
+
+```text
+{"id": "20261223-232148-36c4ee", "status": "running"}
+```
+
+Follow the run. The stream replays from the first event and closes when the run
+ends. The `id:` line is the event's `seq`. Send the last one you saw as
+`Last-Event-ID` and the stream resumes after it. This is the first of 19:
+
+```text
+id: 0
+data: {"kind": "", "name": "chat for my team", "role": "conductor", "run": "20261223-232148-36c4ee", "schema": "onpar.crew/v1", "seq": 0, "source": "", "type": "goal", "value": null, "why": ""}
+```
+
+A client that already has the last event gets a 204, which tells an
+`EventSource` to stop reconnecting. `GET /v1/runs` lists the run afterwards:
+
+```text
+{"runs": [{"id": "20261223-232148-36c4ee", "goal": "chat for my team", "verdict": "READY TO SERVE, NOT TO CUT OVER", "started": "2026-12-24T04:21:48+00:00", "status": "finished"}], "truncated": false}
+```
+
+`status` is `running`, `finished` or `incomplete`. An incomplete run ended with
+no verdict, because it failed or the server stopped.
+
+Every error has one shape. Read `code`, not `message`.
+
+```text
+{"error": {"code": "unauthorized", "message": "a valid bearer token is required"}}
+{"error": {"code": "run_not_found", "message": "no such run"}}
+```
+
+| Status | What it means |
+|---|---|
+| 400 | The body or a parameter is wrong. `goal` is the only field a body may have |
+| 401, 403 | No valid token, or a role that may not do this |
+| 404 | No such route, run or model. Another tenant's run gets this too |
+| 405, 408, 411, 413 | Wrong method, too slow, no `Content-Length`, or over 64 KiB |
+| 421 | The `Host` header names some other server |
+| 429, 503 | Two runs are in flight for the tenant, eight overall, or 128 connections. Wait for `Retry-After` |
+| 500 | The server failed, or could not write its audit log. Its stderr says where |
+
+Each tenant's state lives in its own directory under `--root`, which defaults to
+`ONPAR_HOME/api`. The token decides the tenant. Nothing in a request can.
+
+### Read the audit log
+
+`audit.jsonl` in the root gets a line for every authenticated request. Failed
+authentications get at most five lines a second; a `dropped` field on a line
+says how many were left out before it.
+
+```text
+{"ts": "2026-12-24T04:21:48.947509+00:00", "name": "ci-bot", "tenant": "acme", "role": "operator", "method": "POST", "path": "/v1/runs", "status": 202, "run": "20261223-232148-36c4ee", "remote": "127.0.0.1"}
+{"ts": "2026-12-24T04:21:51.146607+00:00", "name": null, "tenant": null, "role": null, "method": "GET", "path": "/v1/runs", "status": 401, "run": null, "remote": "127.0.0.1"}
+```
+
+It never holds a goal, a query string or a token. It does record the path, so do
+not put a secret there. The log is not signed and not tamper-evident: whoever can
+write the file can change it. The goals themselves are in each run's own log.
+
+### Sign people in on your side
+
+onpar has no SSO. Your platform, or an identity-aware proxy, authenticates the
+person and decides what they may do. It then calls onpar with that tenant's
+service token. onpar trusts no identity header, so do not send one and expect it
+to count. Record the person in your own log, because onpar's names the token.
+
+To revoke a token, remove its entry and restart the server.
 
 ## Give each tenant its own `ONPAR_HOME`
 
@@ -12,6 +118,7 @@ to `~/.onpar`, which every tenant would then share. Always set it.
 | File under `ONPAR_HOME` | What it holds | Written by |
 |---|---|---|
 | `crew/<run-id>/events.jsonl` | One crew run, one event per line | `onpar crew` |
+| `api/<tenant>/`, `api/audit.jsonl` | Each API tenant's runs, and the API's audit log | `onpar api` |
 | `crew/memory.json` | Throughput measurements, keyed to the exact stack | `onpar measure` with `--engine` and `--model` |
 | `captures.log` | Redacted, encrypted traffic | `onpar observe` |
 | `capture.key` | The key that reads `captures.log` | `onpar observe` |
@@ -48,14 +155,13 @@ line as the run proceeds.
 ONPAR_HOME=/srv/tenants/acme onpar crew --json chat for my team
 ```
 
-These are four of the 19 lines from a run on an M4 Max with 96 GB, on
+These are three of the 19 lines from a run on an M4 Max with 96 GB usable, on
 23 Dec 2026:
 
 ```text
-{"kind": "", "name": "chat for my team", "role": "conductor", "schema": "onpar.crew/v1", "seq": 0, "source": "", "type": "goal", "value": null, "why": ""}
-{"kind": "assumed", "name": "concurrency", "role": "profiler", "schema": "onpar.crew/v1", "seq": 3, "source": "intent.read", "type": "fact", "value": 4, "why": "not stated in the goal; say it to change the sizing"}
-{"kind": "estimate", "name": "decode tok/s", "role": "scout", "schema": "onpar.crew/v1", "seq": 8, "source": "sdk.fit", "type": "fact", "value": 60.28314795860504, "why": "memory-bandwidth roofline, not measured"}
-{"kind": "", "name": "READY TO SERVE, NOT TO CUT OVER", "role": "critic", "schema": "onpar.crew/v1", "seq": 18, "source": "", "type": "verdict", "value": ["onpar run qwen3-30b-a3b --context 32768 --concurrency 4   # serve it", "onpar measure   # turn the estim
+{"kind": "", "name": "chat for my team", "role": "conductor", "run": "20261223-232148-36c4ee", "schema": "onpar.crew/v1", "seq": 0, "source": "", "type": "goal", "value": null, "why": ""}
+{"kind": "assumed", "name": "concurrency", "role": "profiler", "run": "20261223-232148-36c4ee", "schema": "onpar.crew/v1", "seq": 3, "source": "intent.read", "type": "fact", "value": 4, "why": "not stated in the goal; say it to change the sizing"}
+{"kind": "estimate", "name": "decode tok/s", "role": "scout", "run": "20261223-232148-36c4ee", "schema": "onpar.crew/v1", "seq": 8, "source": "sdk.fit", "type": "fact", "value": 49.28056438292579, "why": "memory-bandwidth roofline, not measured"}
 ```
 
 Every line carries all of these fields.
@@ -63,6 +169,7 @@ Every line carries all of these fields.
 | Field | Meaning |
 |---|---|
 | `schema` | `onpar.crew/v1`. A new field is compatible. A renamed or removed field is not |
+| `run` | The run's id, which is also its directory name under `crew/`. Logs from before this field replay without it |
 | `seq` | Position in the run, from 0 |
 | `role` | `profiler`, `scout`, `tuner`, `critic`, or `narrator` when a brain is set |
 | `type` | `goal` (always the first line; `name` is the goal), `fact`, `note`, `block` or `verdict` |
@@ -101,7 +208,8 @@ The summary is a `note` named `summary`. Label it as model-written.
 | 2 | The invocation was wrong: an unknown flag, no goal, or `--brain-endpoint` without `--brain-model` | Fix your caller. Do not retry |
 
 The same split holds across verbs. A model that does not fit exits 1, and so
-does an unknown model id. Errors are plain text on stderr, also under `--json`.
+does an unknown model id. CLI errors are plain text on stderr, also under
+`--json`. The HTTP API answers errors in JSON.
 
 ## Ask other verbs for JSON
 
@@ -164,20 +272,27 @@ state root as an argument, so one process can serve several tenants.
 - **Nothing sent by default.** onpar has no telemetry. Some commands reach the
   network because that is their job: `observe` forwards to your provider, and
   `run` and `catalog update` query huggingface.co.
-- **No authentication, SSO or RBAC.** Authenticate users and map them to tenants
-  in your platform. Do not expose `onpar ui`, which has no login.
+- **No user accounts and no SSO.** The API knows service tokens with two roles.
+  Authenticate people and map them to tenants in your platform. Do not expose
+  `onpar ui`, which has no login.
 
 ## Limits today
 
 None of these is built.
 
-- No job API. A run is a process you start, watch and kill.
-- No event stream over HTTP. The stream is stdout.
-- No run id in the events. It is only the directory name under `crew/`.
-- No resume or replay of a crew run from its log.
-- No hardware override for `onpar crew`.
-- No JSON form for errors.
+- No TLS and no SSO in the API. Put both in front of it.
+- No way to cancel an API run, and no deletion of old ones. Remove a run's
+  directory yourself.
+- No brain over the API. A caller that could name a URL could make the server
+  call it.
+- No rate limit beyond the caps above.
+- No token reload. A change to the file needs a restart.
+- No signature on the audit log. A crew run started from the CLI has no audit
+  line at all.
+- No continuing an interrupted crew run. Its log replays, and the work does not
+  resume.
+- No hardware override for `onpar crew` or the API's runs.
+- No JSON form for CLI errors.
 - No MCP over HTTP, and no `ping` method.
-- No audit log. A crew log names no user and is not signed.
 
 Next: [what an agent may call](10-mcp.md).

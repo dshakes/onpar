@@ -42,7 +42,7 @@ GROUPS: tuple[tuple[str, tuple[str, ...]], ...] = (
     ("Serve", ("run", "host", "box", "cache", "kernel", "measure")),
     ("Prove", ("prove", "label", "receipt", "brief")),
     ("Migrate and guard", ("migrate", "guard")),
-    ("Interfaces", ("ui", "desktop")),
+    ("Interfaces", ("ui", "api", "desktop")),
 )
 
 
