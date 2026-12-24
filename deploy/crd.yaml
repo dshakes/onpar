@@ -111,6 +111,20 @@ spec:
                   description: >-
                     Whether outputs must be schema-valid. Constrains the sampler,
                     which is a guarantee — retry-until-it-parses is not.
+                toolCalling:
+                  type: boolean
+                  default: false
+                  description: >-
+                    Whether the workload issues tool calls. Turns on the
+                    engine's parser for this model family; without it calls come
+                    back as plain text. No verified parser is reported as a gap.
+                thinking:
+                  type: boolean
+                  default: false
+                  description: >-
+                    Keep a reasoning model's thinking phase on. Off by default
+                    because thinking can spend the whole max_tokens budget before
+                    the answer. Ignored for models that do not reason.
                 ttftMs:
                   type: integer
                   minimum: 1

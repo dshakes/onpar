@@ -25,7 +25,7 @@ from onpar.k8s.nodes import (
     TPU_TOPOLOGY_LABEL,
     from_json,
 )
-from onpar.k8s.reconcile import PHASE_ORDER, reconcile, select_node
+from onpar.k8s.reconcile import PHASE_ORDER, _requirements, reconcile, select_node
 
 
 def node_json(name, **kw):
@@ -971,3 +971,182 @@ def test_the_provenance_annotations_are_all_still_there():
     ann = dep["metadata"]["annotations"]
     for key in ("onpar.dev/engine", "onpar.dev/engine-reason", "onpar.dev/standalone"):
         assert key in ann
+
+
+# --- a count of GPUs is not a count of cards -------------------------------------
+# Label keys and values are what GPU Feature Discovery writes at v0.20.2
+# (NVIDIA/k8s-device-plugin, internal/lm/resource.go and mig-strategy.go).
+
+MIB = 1024**2
+H100 = 81559 * MIB
+
+
+def nvidia_labels(base="nvidia.com/gpu", **kv):
+    """`count=8` becomes `nvidia.com/gpu.count: "8"`; `_` becomes `-` in the key."""
+    return {f"{base}.{k.replace('_', '-')}": str(v) for k, v in kv.items()}
+
+
+def read(labels, **alloc):
+    alloc = {k: str(v) for k, v in alloc.pop("alloc").items()} | {"memory": "2Ti"}
+    return from_json({"items": [node_json("n", labels=labels, alloc=alloc)]})
+
+
+@pytest.mark.parametrize("resource", ["nvidia.com/gpu", "nvidia.com/gpu.shared"])
+def test_a_time_sliced_node_is_its_physical_cards_and_says_memory_is_not_isolated(resource):
+    labels = nvidia_labels(count=8, replicas=10, sharing_strategy="time-slicing", memory=81559)
+    (n,) = read(labels, alloc={resource: 80})
+    assert n.schedulable and n.devices == 8 and n.resource == resource
+    assert "NOT isolated" in n.note and "8 physical" in n.note
+    # One card per pod: two replicas can be the same card.
+    hw = n.to_hardware()
+    assert (hw.devices, hw.total_bytes) == (1, H100)
+
+
+def test_cards_behind_mig_are_not_counted_as_time_sliced_cards():
+    # Under `mixed`, gpu.count covers MIG-enabled cards of the same model too.
+    labels = nvidia_labels(count=8, replicas=10, sharing_strategy="time-slicing", memory=81559)
+    (n,) = read(labels, alloc={"nvidia.com/gpu": 20})
+    assert n.devices == 2
+
+
+def test_mps_counts_physical_cards_but_refuses_to_size_them():
+    labels = nvidia_labels(count=8, replicas=10, sharing_strategy="mps", memory=81559)
+    (n,) = read(labels, alloc={"nvidia.com/gpu": 80})
+    assert n.devices == 8 and n.to_hardware() is None
+    assert "MPS caps each pod at 1/10" in n.unknown and "8.0 GiB" in n.unknown
+
+
+def test_mig_single_is_sized_to_one_slice():
+    labels = nvidia_labels(
+        count=56, replicas=1, sharing_strategy="none", memory=4864, product="A100-MIG-1g.5gb"
+    ) | {"nvidia.com/mig.strategy": "single"}
+    (n,) = read(labels, alloc={"nvidia.com/gpu": 56})
+    hw = n.to_hardware()
+    assert n.devices == 56
+    assert (hw.devices, hw.total_bytes) == (1, 4864 * MIB)
+    assert "slice" in n.note
+
+
+def test_mig_strategy_single_with_mig_switched_off_is_still_whole_cards():
+    labels = nvidia_labels(count=8, replicas=1, sharing_strategy="none", memory=81559)
+    (n,) = read(labels | {"nvidia.com/mig.strategy": "single"}, alloc={"nvidia.com/gpu": 8})
+    assert n.to_hardware().devices == 8 and not n.note
+
+
+def test_mig_mixed_yields_one_candidate_per_resource():
+    labels = (
+        nvidia_labels(count=8, replicas=1, sharing_strategy="none", memory=81559)
+        | nvidia_labels("nvidia.com/mig-1g.10gb", count=7, memory=9728)
+        | nvidia_labels("nvidia.com/mig-3g.40gb", count=2, memory=40448)
+    )
+    alloc = {"nvidia.com/gpu": 0, "nvidia.com/mig-1g.10gb": 7, "nvidia.com/mig-3g.40gb": 2}
+    nodes = {n.resource: n for n in read(labels, alloc=alloc)}
+    assert set(nodes) == {"nvidia.com/mig-1g.10gb", "nvidia.com/mig-3g.40gb"}
+    assert nodes["nvidia.com/mig-3g.40gb"].to_hardware().total_bytes == 40448 * MIB
+    # 7 small slices add up to more than one big one, and must not win for it.
+    assert select_node(list(nodes.values()))[0].resource == "nvidia.com/mig-3g.40gb"
+
+
+def test_a_time_sliced_mig_slice_carries_both_facts():
+    base = "nvidia.com/mig-3g.40gb"
+    labels = nvidia_labels(base, count=2, replicas=4, sharing_strategy="time-slicing", memory=40448)
+    (n,) = read(labels, alloc={f"{base}.shared": 8})
+    assert n.devices == 2 and n.to_hardware().total_bytes == 40448 * MIB
+    assert "slice" in n.note and "NOT isolated" in n.note
+
+
+SHARED = {"count": 8, "replicas": 10, "memory": 81559}
+
+
+@pytest.mark.parametrize(
+    ("labels", "alloc", "why"),
+    [
+        # e.g. a third-party plugin that inflates the count and labels nothing.
+        (
+            nvidia_labels(count=8, replicas=1, sharing_strategy="none", memory=81559),
+            {"nvidia.com/gpu": 80},
+            "no sharing scheme we recognise",
+        ),
+        (nvidia_labels(count=8, memory=81559), {"nvidia.com/gpu": 9}, "gpu.count=8"),
+        # Shared by name, with no label saying how.
+        (nvidia_labels(**SHARED), {"nvidia.com/gpu.shared": 80}, "do not identify"),
+        (nvidia_labels(**SHARED, product="H100-SHARED"), {"nvidia.com/gpu": 80}, "do not identify"),
+        (nvidia_labels(**SHARED, sharing_strategy="new"), {"nvidia.com/gpu": 80}, "'new'"),
+        # A known scheme whose arithmetic does not add up.
+        (
+            nvidia_labels(**SHARED, sharing_strategy="time-slicing"),
+            {"nvidia.com/gpu": 81},
+            "do not account for",
+        ),
+        (
+            nvidia_labels(memory=81559, replicas=10, sharing_strategy="time-slicing"),
+            {"nvidia.com/gpu": 80},
+            "do not account for",
+        ),
+        (nvidia_labels(count="junk", memory=81559), {"nvidia.com/gpu": 8}, "unreadable"),
+        # MIG with no slice size: the profile name is not a substitute.
+        ({GPU_MEMORY_LABEL: "81559"}, {"nvidia.com/mig-1g.10gb": 7}, "mig-1g.10gb.memory"),
+        (nvidia_labels(memory=81559), {"nvidia.com/gpu": "1500m"}, "fractional"),
+    ],
+)
+def test_a_count_the_labels_do_not_explain_is_refused_with_the_reason(labels, alloc, why):
+    (n,) = read(labels, alloc=alloc)
+    assert n.kind == "nvidia" and not n.schedulable and n.to_hardware() is None
+    assert why in n.unknown, n.unknown
+
+
+@pytest.mark.parametrize(
+    ("resource", "labels", "count"),
+    [
+        (
+            "nvidia.com/gpu.shared",
+            nvidia_labels(count=8, replicas=2, sharing_strategy="time-slicing", memory=81559),
+            16,
+        ),
+        ("nvidia.com/mig-3g.40gb", nvidia_labels("nvidia.com/mig-3g.40gb", memory=40448), 2),
+    ],
+)
+def test_the_deployment_requests_one_of_the_resource_the_node_advertises(resource, labels, count):
+    # `nvidia.com/gpu` does not exist on these nodes; asking for it pends forever.
+    nodes = read(labels, alloc={resource: count})
+    r = reconcile(workload(model="meta-llama/Llama-3.1-8B-Instruct"), nodes)
+    pod = r.objects[0]["spec"]["template"]["spec"]
+    assert pod["containers"][0]["resources"]["limits"] == {resource: "1"}
+    assert nodes[0].note in r.status["warnings"]
+
+
+# --- planner inputs the CRD carries ----------------------------------------------
+
+
+@pytest.mark.parametrize(
+    ("spec", "tool_calling", "thinking"),
+    [
+        ({}, False, False),
+        ({"toolCalling": True}, True, False),
+        ({"thinking": True}, False, True),
+        ({"toolCalling": None, "thinking": None}, False, False),
+    ],
+)
+def test_tool_calling_and_thinking_reach_the_planner(spec, tool_calling, thinking):
+    req = _requirements(spec)
+    assert (req.tool_calling, req.thinking) == (tool_calling, thinking)
+
+
+def test_tool_calling_and_thinking_change_the_plan():
+    def knobs(**over):
+        r = reconcile(workload(**over), CLUSTER)
+        return {k["setting"]: k["value"] for k in r.status["knobs"]}
+
+    off, on = knobs(), knobs(toolCalling=True, thinking=True)
+    assert "tool_calling" not in off and "tool_calling" in on
+    assert (off["thinking"], on["thinking"]) == ("False", "True")
+
+
+def test_the_crd_types_the_new_fields_as_booleans_defaulting_off():
+    import yaml
+
+    text = (pathlib.Path(__file__).resolve().parents[1] / "deploy" / "crd.yaml").read_text()
+    version = yaml.safe_load(text)["spec"]["versions"][0]
+    props = version["schema"]["openAPIV3Schema"]["properties"]["spec"]["properties"]
+    for field in ("toolCalling", "thinking"):
+        assert (props[field]["type"], props[field]["default"]) == ("boolean", False)
