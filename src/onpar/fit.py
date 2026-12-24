@@ -168,7 +168,8 @@ class Fit:
                         f"a {m.kv_window:,}-token window, "
                         f"{m.kv_window_bytes() / GB:.2f} GB per sequence (included)"
                         if m.kv_window
-                        else "a fixed-size state that is not counted (inside overhead)"
+                        else f"a fixed-size state, {m.kv_window_bytes() / GB:.3f} GB per "
+                        f"sequence (included)"
                     )
                 ]
                 if m.kv_full_layers is not None

@@ -310,7 +310,8 @@
       "verified": true,
       "repo": "Qwen/Qwen3.5-4B",
       "reasoning": true,
-      "kv_full_layers": 8
+      "kv_full_layers": 8,
+      "kv_state_elems": 13172736
     },
     {
       "id": "qwen3.5-9b",
@@ -332,7 +333,8 @@
       "verified": true,
       "repo": "Qwen/Qwen3.5-9B",
       "reasoning": true,
-      "kv_full_layers": 8
+      "kv_full_layers": 8,
+      "kv_state_elems": 13172736
     },
     {
       "id": "granite-4.2-8b",
@@ -437,7 +439,8 @@
       "verified": true,
       "repo": "Qwen/Qwen3.8-27B",
       "reasoning": true,
-      "kv_full_layers": 16
+      "kv_full_layers": 16,
+      "kv_state_elems": 39223296
     },
     {
       "id": "glm-4.7-flash",
@@ -505,7 +508,8 @@
       "verified": true,
       "repo": "Qwen/Qwen3.6-35B-A3B",
       "reasoning": true,
-      "kv_full_layers": 10
+      "kv_full_layers": 10,
+      "kv_state_elems": 16465920
     },
     {
       "id": "qwen4-35b-a3b",
@@ -526,7 +530,8 @@
       ],
       "verified": true,
       "repo": "Qwen/Qwen4-35B-A3B",
-      "kv_full_layers": 10
+      "kv_full_layers": 10,
+      "kv_state_elems": 16465920
     },
     {
       "id": "mistral-small-4-119b",
@@ -588,7 +593,8 @@
       "verified": true,
       "repo": "Qwen/Qwen3.5-122B-A10B",
       "reasoning": true,
-      "kv_full_layers": 12
+      "kv_full_layers": 12,
+      "kv_state_elems": 39075840
     }
   ]
 }

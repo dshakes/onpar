@@ -56,6 +56,8 @@ class Architecture:
     #: Hybrid attention, from the config's `layer_types`. See `ModelSpec`.
     kv_full_layers: int | None = None
     kv_window: int = 0
+    kv_state_elems: int = 0
+    kv_shared_layers: int = 0
     kv_full_heads: int | None = None
     kv_full_head_dim: int | None = None
 
@@ -65,6 +67,8 @@ class Architecture:
             "kv_lora_rank": self.kv_lora_rank,
             "kv_full_layers": self.kv_full_layers,
             "kv_window": self.kv_window,
+            "kv_state_elems": self.kv_state_elems,
+            "kv_shared_layers": self.kv_shared_layers,
             "kv_full_heads": self.kv_full_heads,
             "kv_full_head_dim": self.kv_full_head_dim,
         }
@@ -178,7 +182,18 @@ def parse_config(cfg: dict[str, Any]) -> Architecture:
     # might cache nothing or everything, and either guess is a wrong number.
     hybrid: dict[str, int] = {}
     kinds = cfg.get("layer_types")
-    if isinstance(kinds, list) and len(kinds) == layers and len(set(map(str, kinds))) > 1:
+    # The last `num_kv_shared_layers` reuse an earlier layer's cache and keep
+    # none (Gemma 4 E-series: 20 of 35). llama.cpp logs "does not have KV
+    # cache" for exactly those layers.
+    shared = _first_int(cfg, "num_kv_shared_layers") or 0
+    if shared:
+        if shared >= layers:
+            raise ConfigError(f"num_kv_shared_layers {shared} leaves no layer with a cache")
+        hybrid["kv_shared_layers"] = shared
+        if isinstance(kinds, list) and len(kinds) == layers:
+            kinds = kinds[: layers - shared]
+    own = layers - shared
+    if isinstance(kinds, list) and len(kinds) == own and len(set(map(str, kinds))) > 1:
         known = {"full_attention", "sliding_attention", "linear_attention"}
         if strange := sorted(set(map(str, kinds)) - known):
             raise ConfigError(
@@ -191,6 +206,29 @@ def parse_config(cfg: dict[str, Any]) -> Architecture:
             if not window:
                 raise ConfigError("layer_types has sliding_attention but no sliding_window")
             hybrid["kv_window"] = window
+        if "linear_attention" in kinds:
+            # The state one sequence holds per linear layer: a short convolution
+            # history and one matrix per value head. Formula from vLLM v0.35.0,
+            # `MambaStateShapeCalculator.gated_delta_net_state_shape` in
+            # vllm/model_executor/layers/mamba/mamba_utils.py (read 2026-12-23),
+            # without speculative tokens or the optional replay buffers.
+            nk, nv, hk, hv, kernel = (
+                _first_int(cfg, key)
+                for key in (
+                    "linear_num_key_heads",
+                    "linear_num_value_heads",
+                    "linear_key_head_dim",
+                    "linear_value_head_dim",
+                    "linear_conv_kernel_dim",
+                )
+            )
+            if not (nk and nv and hk and hv and kernel):
+                raise ConfigError(
+                    "layer_types has linear_attention but the linear_* shape fields "
+                    "are missing; its per-sequence state cannot be sized"
+                )
+            per_layer = (2 * hk * nk + hv * nv) * (kernel - 1) + nv * hv * hk
+            hybrid["kv_state_elems"] = per_layer * kinds.count("linear_attention")
         for field_, keys in (
             ("kv_full_heads", ("num_global_key_value_heads",)),
             ("kv_full_head_dim", ("global_head_dim",)),
@@ -283,6 +321,8 @@ SOLVER_FIELDS: tuple[str, ...] = (
     "kv_lora_rank",
     "kv_full_layers",
     "kv_window",
+    "kv_state_elems",
+    "kv_shared_layers",
     "kv_full_heads",
     "kv_full_head_dim",
 )
@@ -587,6 +627,33 @@ def demo() -> None:
         "kv_full_heads": 4,
         "kv_full_head_dim": 512,
     }
+    # Shared-cache layers keep nothing: 6 layers, the last 2 shared, so the
+    # counts come from the first 4 only.
+    shared = parse_config(
+        {
+            **qwen,
+            "num_hidden_layers": 6,
+            "layer_types": ["sliding_attention", "full_attention"] * 3,
+            "sliding_window": 512,
+            "num_kv_shared_layers": 2,
+        }
+    )
+    assert (shared.kv_full_layers, shared.kv_shared_layers) == (2, 2), shared
+
+    # Linear attention: (2*128*16 + 128*32) * 3 + 32*128*128 elements per layer.
+    lin = parse_config(
+        {
+            **qwen,
+            "num_hidden_layers": 4,
+            "layer_types": ["linear_attention"] * 3 + ["full_attention"],
+            "linear_num_key_heads": 16,
+            "linear_num_value_heads": 32,
+            "linear_key_head_dim": 128,
+            "linear_value_head_dim": 128,
+            "linear_conv_kernel_dim": 4,
+        }
+    )
+    assert lin.kv_state_elems == 3 * (8192 * 3 + 524288), lin.kv_state_elems
     try:
         parse_config({**qwen, "num_hidden_layers": 2, "layer_types": ["full_attention", "novel"]})
         raise AssertionError("an unknown layer type must be refused, not sized")

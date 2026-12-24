@@ -23,6 +23,21 @@ QUANT_BITS = {
 }
 
 
+#: Bytes per element of linear-attention state. Measured, not assumed:
+#: llama.cpp build 10210 loading Qwen3.5-4B reports `R (f32)` and `S (f32)`,
+#: 50.25 MiB for the 13,172,736 elements this module counts (2026-12-23). An
+#: engine that keeps the state in 16 bits uses half; this is the safe side.
+STATE_BYTES = 4
+
+#: Tokens an engine keeps in a sliding-window layer beyond the window itself.
+#: llama.cpp allocates the window plus one micro-batch: Gemma 4 E2B, window
+#: 512, got 1024 cells with the default `--ubatch-size 512` (build 10210,
+#: 2026-12-23). A calibration knob, not a truth: it follows the engine's batch
+#: setting, and vLLM's block allocator has not been measured. Upgrade path:
+#: take it from the planned engine's batch size.
+WINDOW_SLACK_TOKENS = 512
+
+
 @dataclass(frozen=True, slots=True)
 class ModelSpec:
     id: str
@@ -50,9 +65,15 @@ class ModelSpec:
     kv_full_layers: int | None = None
     #: What each of the OTHER layers keeps, in tokens: a sliding window's width
     #: (Gemma 4: 1024, gpt-oss: 128). 0 for linear-attention layers (Qwen3.5),
-    #: whose recurrent state does not grow with context and is megabytes per
-    #: sequence. That state is not counted here; it sits inside the overhead.
+    #: which keep `kv_state_elems` instead.
     kv_window: int = 0
+    #: Layers that reuse another layer's cache and keep none of their own
+    #: (Gemma 4 E-series: `num_kv_shared_layers`).
+    kv_shared_layers: int = 0
+    #: Linear attention: elements of recurrent state one sequence holds across
+    #: all linear layers, whatever its context. About 50 MB for Qwen3.5, which
+    #: is nothing for one user and 13 GB for 256 of them.
+    kv_state_elems: int = 0
     #: The full-attention layers' own shape, when the config gives them one
     #: (Gemma 4: `num_global_key_value_heads`, `global_head_dim`).
     kv_full_heads: int | None = None
@@ -82,19 +103,26 @@ class ModelSpec:
         # Only full-attention layers grow with context. Charging a sliding or
         # linear layer for the whole context overstated Qwen3.5 by 4x and
         # Gemma 4 at long context by more: the fourth way to get this wrong.
-        full = self.layers if self.kv_full_layers is None else self.kv_full_layers
+        full = (
+            self.layers - self.kv_shared_layers
+            if self.kv_full_layers is None
+            else self.kv_full_layers
+        )
         return per_layer * full * kv_dtype_bytes
 
     def kv_window_bytes(self, kv_dtype_bytes: int = 2) -> int:
-        """KV a sequence holds whatever its context: the sliding-window layers.
+        """What a sequence holds whatever its context: sliding windows and
+        linear-attention state.
 
         Charged in full even for a context shorter than the window, which
         overstates a very short context by at most this figure.
         """
         if self.kv_full_layers is None:
             return 0
-        local = self.layers - self.kv_full_layers
-        return 2 * self.kv_heads * self.head_dim * local * self.kv_window * kv_dtype_bytes
+        local = self.layers - self.kv_full_layers - self.kv_shared_layers
+        cells = self.kv_window + WINDOW_SLACK_TOKENS if self.kv_window else 0
+        window = 2 * self.kv_heads * self.head_dim * local * cells
+        return window * kv_dtype_bytes + self.kv_state_elems * STATE_BYTES
 
     def kv_bytes(self, context: int, kv_dtype_bytes: int = 2) -> int:
         """KV cache for one sequence at `context` tokens."""
@@ -201,6 +229,8 @@ _TYPES: dict[str, tuple[tuple[type, ...], bool]] = {
     "reasoning": ((bool,), False),
     "kv_full_layers": ((int,), True),
     "kv_window": ((int,), False),
+    "kv_state_elems": ((int,), False),
+    "kv_shared_layers": ((int,), False),
     "kv_full_heads": ((int,), True),
     "kv_full_head_dim": ((int,), True),
 }
@@ -286,10 +316,24 @@ def _check_invariants(spec: ModelSpec, path: Path) -> None:
             f"{path}: model {spec.id!r} has kv_scheme {spec.kv_scheme!r}, which the "
             f"solver cannot size. Known: {', '.join(sorted(_KNOWN_KV_SCHEMES))}"
         )
-    if spec.kv_full_layers is not None and spec.kv_full_layers > spec.layers:
+    if not 0 <= spec.kv_shared_layers < spec.layers:
         raise ValueError(
-            f"{path}: model {spec.id!r} has kv_full_layers {spec.kv_full_layers}, "
-            f"more than its {spec.layers} layers"
+            f"{path}: model {spec.id!r} has kv_shared_layers {spec.kv_shared_layers}; "
+            f"it must be >= 0 and leave at least one of its {spec.layers} layers a cache"
+        )
+    if (
+        spec.kv_full_layers is not None
+        and spec.kv_full_layers > spec.layers - spec.kv_shared_layers
+    ):
+        raise ValueError(
+            f"{path}: model {spec.id!r} has kv_full_layers {spec.kv_full_layers}, more "
+            f"than the {spec.layers - spec.kv_shared_layers} of its layers that keep a cache"
+        )
+    if spec.kv_state_elems < 0 or (spec.kv_state_elems and spec.kv_full_layers is None):
+        raise ValueError(
+            f"{path}: model {spec.id!r} has kv_state_elems {spec.kv_state_elems} but it "
+            f"must be >= 0 and needs kv_full_layers: the state belongs to the layers "
+            f"that are not full attention, and none were declared"
         )
     if spec.kv_window < 0 or (spec.kv_window and spec.kv_full_layers is None):
         raise ValueError(
@@ -397,10 +441,37 @@ def demo() -> None:
     hybrid = replace(dense, layers=24, kv_full_layers=12, kv_window=128)
     per_layer = 2 * 8 * 128 * 2
     assert hybrid.kv_bytes_per_token() == 12 * per_layer
-    assert hybrid.kv_window_bytes() == 12 * per_layer * 128
-    assert hybrid.kv_bytes(8192) == 12 * per_layer * 8192 + 12 * per_layer * 128
+    assert hybrid.kv_window_bytes() == 12 * per_layer * (128 + WINDOW_SLACK_TOKENS)
+    assert hybrid.kv_bytes(8192) == 12 * per_layer * (8192 + 128 + WINDOW_SLACK_TOKENS)
     assert dense.kv_window_bytes() == 0 and dense.kv_bytes(100) == dense.kv_bytes_per_token() * 100
     # Full layers with their own shape (Gemma 4's global heads).
+    # Linear-attention state is a fixed cost per sequence, like a window.
+    linear = replace(dense, layers=4, kv_full_layers=1, kv_state_elems=1000)
+    assert linear.kv_window_bytes() == 1000 * STATE_BYTES
+    assert linear.kv_bytes(10) == per_layer * 10 + 1000 * STATE_BYTES
+    # Two figures a real engine printed. llama.cpp build 10210, Qwen3.5-4B,
+    # 8192-token context, one sequence: KV 256.00 MiB, recurrent state 50.25 MiB.
+    q35 = get("qwen3.5-4b")
+    assert q35.kv_bytes_per_token() * 8192 == 256 * 2**20
+    assert q35.kv_window_bytes() == int(50.25 * 2**20)
+    # Gemma 4 E2B, same engine and context: 35 layers of which 20 share a
+    # cache, 3 are full attention and 12 slide over 512 tokens. It printed
+    # 48.00 MiB for the full layers and 12.00 MiB for the sliding ones.
+    e2b = replace(
+        dense,
+        layers=35,
+        kv_heads=1,
+        head_dim=256,
+        kv_full_layers=3,
+        kv_shared_layers=20,
+        kv_window=512,
+        kv_full_head_dim=512,
+    )
+    assert e2b.kv_bytes_per_token() * 8192 == 48 * 2**20
+    assert e2b.kv_window_bytes() == 12 * 2**20
+    # And the dense formula: Qwen3-4B (36 layers, 8 KV heads, 128 dim) at 8192
+    # tokens printed 1152.00 MiB.
+    assert 2 * 8 * 128 * 36 * 2 * 8192 == 1152 * 2**20
     shaped = replace(hybrid, kv_full_heads=4, kv_full_head_dim=512)
     assert shaped.kv_bytes_per_token() == 12 * 2 * 4 * 512 * 2
 

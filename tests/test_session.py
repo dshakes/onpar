@@ -669,7 +669,7 @@ def test_it_says_which_setting_to_change_and_what_that_buys():
 
     s = Session()
     s.tell("a chatbot")
-    s.on(_small(4.4))
+    s.on(_small(4.5))
     s.set(concurrency=2, context=8192)
     tips = s._optimizations()
     assert tips, "nothing suggested on a machine where nothing fits"
@@ -695,7 +695,7 @@ def test_the_nothing_fits_turn_names_the_change_rather_than_gesturing_at_it():
 
     s = Session()
     s.tell("a chatbot")
-    s.on(_small(4.4))
+    s.on(_small(4.5))
     s.set(concurrency=2, context=8192)
     turn = s.step()
     assert turn.stage == Stage.CHOOSE

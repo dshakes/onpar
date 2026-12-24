@@ -1,5 +1,5 @@
 
-Qwen3.5 122B-A10B (MoE) at q4 on M4 Max — 75.3 GB of 96.0 GB, 21 candidates fit. Engine: mlx.
+Qwen3.5 122B-A10B (MoE) at q4 on M4 Max — 75.9 GB of 96.0 GB, 21 candidates fit. Engine: mlx.
 
   understood:
     · workload = interactive   (from "chat")
@@ -12,7 +12,7 @@ Qwen3.5 122B-A10B (MoE) at q4 on M4 Max — 75.3 GB of 96.0 GB, 21 candidates fi
 
   ? How many requests will be in flight at once?
 
-MODEL     Qwen3.5 122B-A10B (MoE) @ q4   (75.3 GB)
+MODEL     Qwen3.5 122B-A10B (MoE) @ q4   (75.9 GB)
 MACHINE   M4 Max   (detected locally)
 ENGINE    mlx   Apple silicon: the CUDA engines cannot run here at all. MLX has the better batching story of the two Metal options.
 
