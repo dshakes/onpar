@@ -648,15 +648,15 @@ def test_a_finished_session_stays_finished():
 # --- the optimizer: computed, not curated ----------------------------------------
 
 
-def _small(usable_gb: int):
+def _small(usable_gb: float):
     from onpar.hardware import Hardware
 
     gb = 1024**3
     return Hardware(
         kind="apple",
         name=f"{usable_gb}GB",
-        total_bytes=(usable_gb + 5) * gb,
-        usable_bytes=usable_gb * gb,
+        total_bytes=int((usable_gb + 5) * gb),
+        usable_bytes=int(usable_gb * gb),
         bandwidth_gbps=400.0,
         cores=12,
     )
@@ -669,7 +669,7 @@ def test_it_says_which_setting_to_change_and_what_that_buys():
 
     s = Session()
     s.tell("a chatbot")
-    s.on(_small(8))
+    s.on(_small(4.4))
     s.set(concurrency=2, context=8192)
     tips = s._optimizations()
     assert tips, "nothing suggested on a machine where nothing fits"
@@ -695,7 +695,7 @@ def test_the_nothing_fits_turn_names_the_change_rather_than_gesturing_at_it():
 
     s = Session()
     s.tell("a chatbot")
-    s.on(_small(8))
+    s.on(_small(4.4))
     s.set(concurrency=2, context=8192)
     turn = s.step()
     assert turn.stage == Stage.CHOOSE

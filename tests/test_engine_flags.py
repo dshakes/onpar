@@ -470,6 +470,13 @@ def test_the_value_the_planner_actually_emits_is_accepted():
         ("deepseek-ai/DeepSeek-V3", "deepseek_v3", "deepseekv3"),
         ("zai-org/GLM-4.5-Air", "glm45", "glm"),
         ("moonshotai/Kimi-K2-Instruct", "kimi_k2", "kimi_k2"),
+        ("Qwen/Qwen3.5-9B", "qwen3_coder", "qwen3_coder"),
+        ("Qwen/Qwen3.6-35B-A3B", "qwen3_coder", "qwen3_coder"),
+        ("Qwen/Qwen3.8-27B", "qwen3_coder", "qwen3_coder"),
+        ("openai/gpt-oss-20b", "openai", "gpt-oss"),
+        ("zai-org/GLM-4.7-Flash", "glm47", "glm47"),
+        ("ibm-granite/granite-4.2-8b", "granite_toolcall_parser", "granite_toolcall_parser"),
+        ("google/gemma-4-31B-it", "gemma4", "gemma4"),
     ],
 )
 def test_known_family_maps_to_cited_parser_on_both_engines(repo, vllm_parser, sglang_parser):
@@ -701,3 +708,14 @@ def test_a_drafter_that_does_not_fit_is_not_planned():
         "fp16",
     )
     assert not str(p.get(Setting.SPECULATIVE).value).startswith("{")
+
+
+def test_a_family_one_engine_has_no_parser_for_is_refused_there_only():
+    """vLLM v0.35.0 registers no Qwen4 parser; SGLang 1.0.1 does. Without an
+    explicit refusal the `Qwen/` catch-all gave Qwen4 the Hermes parser."""
+    from onpar.engines import Setting, SglangAdapter, Translated, Unsupported, VllmAdapter
+
+    repo = "Qwen/Qwen4-35B-A3B"
+    assert isinstance(VllmAdapter().translate(Setting.TOOL_CALLING, repo), Unsupported)
+    out = SglangAdapter().translate(Setting.TOOL_CALLING, repo)
+    assert isinstance(out, Translated) and out.argv == ("--tool-call-parser", "qwen4")

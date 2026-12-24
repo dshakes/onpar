@@ -198,7 +198,7 @@ def dns_label(name: str) -> str:
         a DNS-1035 label must consist of lower case alphanumeric characters…
 
     The pod then runs and nothing can reach it, which is worse than failing.
-    Four of fourteen catalogue models hit this, including Llama 3.1 and 3.3 —
+    Four of the fourteen models then in the catalogue hit this, including Llama 3.1 and 3.3 —
     any version number with a dot in it does.
 
     Also enforced: a leading letter (labels may not start with a digit) and the

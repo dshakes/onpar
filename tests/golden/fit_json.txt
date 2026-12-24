@@ -15,6 +15,71 @@
   "concurrency": 8,
   "feasible": [
     {
+      "id": "qwen3.5-122b-a10b",
+      "quant": "q4",
+      "verified": true,
+      "weights_gb": 65.5,
+      "kv_gb": 6.0,
+      "total_gb": 78.3,
+      "headroom_gb": 17.7,
+      "tokens_per_sec": 49,
+      "estimate_basis": "memory-bandwidth roofline, not measured",
+      "license": "Apache-2.0",
+      "license_ok": true
+    },
+    {
+      "id": "mistral-small-4-119b",
+      "quant": "q4",
+      "verified": true,
+      "weights_gb": 62.5,
+      "kv_gb": 4.5,
+      "total_gb": 73.6,
+      "headroom_gb": 22.4,
+      "tokens_per_sec": 86,
+      "estimate_basis": "memory-bandwidth roofline, not measured",
+      "license": "Apache-2.0",
+      "license_ok": true
+    },
+    {
+      "id": "gpt-oss-120b",
+      "quant": "q4",
+      "verified": true,
+      "weights_gb": 61.2,
+      "kv_gb": 9.0,
+      "total_gb": 76.6,
+      "headroom_gb": 19.4,
+      "tokens_per_sec": 88,
+      "estimate_basis": "memory-bandwidth roofline, not measured",
+      "license": "Apache-2.0",
+      "license_ok": true
+    },
+    {
+      "id": "qwen4-35b-a3b",
+      "quant": "q8",
+      "verified": true,
+      "weights_gb": 52.9,
+      "kv_gb": 5.0,
+      "total_gb": 63.6,
+      "headroom_gb": 32.4,
+      "tokens_per_sec": 68,
+      "estimate_basis": "memory-bandwidth roofline, not measured",
+      "license": "Apache-2.0",
+      "license_ok": true
+    },
+    {
+      "id": "qwen3.6-35b-a3b",
+      "quant": "q8",
+      "verified": true,
+      "weights_gb": 33.5,
+      "kv_gb": 5.0,
+      "total_gb": 42.7,
+      "headroom_gb": 53.3,
+      "tokens_per_sec": 73,
+      "estimate_basis": "memory-bandwidth roofline, not measured",
+      "license": "Apache-2.0",
+      "license_ok": true
+    },
+    {
       "id": "qwen3-32b",
       "quant": "q4",
       "verified": true,
@@ -28,6 +93,32 @@
       "license_ok": true
     },
     {
+      "id": "gemma-4-31b",
+      "quant": "q8",
+      "verified": true,
+      "weights_gb": 29.2,
+      "kv_gb": 26.2,
+      "total_gb": 59.2,
+      "headroom_gb": 36.8,
+      "tokens_per_sec": 11,
+      "estimate_basis": "memory-bandwidth roofline, not measured",
+      "license": "Apache-2.0",
+      "license_ok": true
+    },
+    {
+      "id": "glm-4.7-flash",
+      "quant": "q8",
+      "verified": true,
+      "weights_gb": 29.1,
+      "kv_gb": 11.8,
+      "total_gb": 44.6,
+      "headroom_gb": 51.4,
+      "tokens_per_sec": 58,
+      "estimate_basis": "memory-bandwidth roofline, not measured",
+      "license": "MIT",
+      "license_ok": true
+    },
+    {
       "id": "qwen3-30b-a3b",
       "quant": "q8",
       "verified": true,
@@ -36,6 +127,45 @@
       "total_gb": 56.2,
       "headroom_gb": 39.8,
       "tokens_per_sec": 60,
+      "estimate_basis": "memory-bandwidth roofline, not measured",
+      "license": "Apache-2.0",
+      "license_ok": true
+    },
+    {
+      "id": "qwen3.8-27b",
+      "quant": "q8",
+      "verified": true,
+      "weights_gb": 25.9,
+      "kv_gb": 16.0,
+      "total_gb": 45.5,
+      "headroom_gb": 50.5,
+      "tokens_per_sec": 13,
+      "estimate_basis": "memory-bandwidth roofline, not measured",
+      "license": "Apache-2.0",
+      "license_ok": true
+    },
+    {
+      "id": "gemma-4-26b-a4b",
+      "quant": "q8",
+      "verified": true,
+      "weights_gb": 24.0,
+      "kv_gb": 6.6,
+      "total_gb": 34.0,
+      "headroom_gb": 62.0,
+      "tokens_per_sec": 74,
+      "estimate_basis": "memory-bandwidth roofline, not measured",
+      "license": "Apache-2.0",
+      "license_ok": true
+    },
+    {
+      "id": "devstral-small-2-24b",
+      "quant": "fp8",
+      "verified": true,
+      "weights_gb": 22.4,
+      "kv_gb": 40.0,
+      "total_gb": 65.6,
+      "headroom_gb": 30.4,
+      "tokens_per_sec": 13,
       "estimate_basis": "memory-bandwidth roofline, not measured",
       "license": "Apache-2.0",
       "license_ok": true
@@ -54,6 +184,19 @@
       "license_ok": true
     },
     {
+      "id": "gpt-oss-20b",
+      "quant": "q4",
+      "verified": true,
+      "weights_gb": 10.9,
+      "kv_gb": 6.0,
+      "total_gb": 19.3,
+      "headroom_gb": 76.7,
+      "tokens_per_sec": 124,
+      "estimate_basis": "memory-bandwidth roofline, not measured",
+      "license": "Apache-2.0",
+      "license_ok": true
+    },
+    {
       "id": "phi-4-14b",
       "quant": "q8",
       "verified": true,
@@ -64,6 +207,32 @@
       "tokens_per_sec": 18,
       "estimate_basis": "memory-bandwidth roofline, not measured",
       "license": "MIT",
+      "license_ok": true
+    },
+    {
+      "id": "qwen3.5-9b",
+      "quant": "q8",
+      "verified": true,
+      "weights_gb": 9.0,
+      "kv_gb": 8.0,
+      "total_gb": 19.2,
+      "headroom_gb": 76.8,
+      "tokens_per_sec": 37,
+      "estimate_basis": "memory-bandwidth roofline, not measured",
+      "license": "Apache-2.0",
+      "license_ok": true
+    },
+    {
+      "id": "granite-4.2-8b",
+      "quant": "q8",
+      "verified": true,
+      "weights_gb": 8.2,
+      "kv_gb": 40.0,
+      "total_gb": 50.3,
+      "headroom_gb": 45.7,
+      "tokens_per_sec": 28,
+      "estimate_basis": "memory-bandwidth roofline, not measured",
+      "license": "Apache-2.0",
       "license_ok": true
     },
     {
@@ -78,6 +247,19 @@
       "estimate_basis": "memory-bandwidth roofline, not measured",
       "license": "Llama 3.1",
       "license_ok": false
+    },
+    {
+      "id": "qwen3.5-4b",
+      "quant": "q8",
+      "verified": true,
+      "weights_gb": 4.3,
+      "kv_gb": 8.0,
+      "total_gb": 14.2,
+      "headroom_gb": 81.8,
+      "tokens_per_sec": 69,
+      "estimate_basis": "memory-bandwidth roofline, not measured",
+      "license": "Apache-2.0",
+      "license_ok": true
     }
   ],
   "rejected": [

@@ -19,7 +19,7 @@ Full picture: [README](README.md) · [PRD](docs/20-prd.md) · [architecture](doc
 
 ```bash
 cargo test && cargo clippy --all-targets && cargo fmt --check   # Rust gate (327 tests)
-uv run --with pytest --with pyyaml --python 3.13 pytest -q   # Python gate (2667 tests)
+uv run --with pytest --with pyyaml --python 3.13 pytest -q   # Python gate (2695 tests)
 uv run --with ruff   --python 3.13 ruff check src tests
 uv run --with ruff   --python 3.13 ruff format src tests
 python3 tools/release_preflight.py                     # before tagging a release
@@ -57,12 +57,15 @@ PYTHONPATH=src python3 -m onpar.fit                # module self-check
 8. **Nothing authorizes a cutover except shadow mode.** An LLM judge alone never
    moves production traffic.
 
-## Sizing math — the three ways to get it wrong
+## Sizing math — the four ways to get it wrong
 The solver is the auditable core; these errors are all common in the wild:
 - **MoE**: weights need **total** params resident. Sparsity cuts compute, not memory.
 - **GQA**: use `kv_heads`, not attention heads — up to 8× overestimate otherwise.
 - **MLA** (DeepSeek family): stores a compressed `kv_lora_rank` latent. Using the GQA
   formula overestimates KV by ~64×.
+- **Hybrid attention** (Qwen3.5+, Gemma 4, gpt-oss): only full-attention layers grow
+  with context. Charging every layer overestimates KV by up to 4× and more. Set
+  `kv_full_layers` (and `kv_window`) from the config's `layer_types` ([ADR-0025](docs/adr/0025-kv-grows-only-in-full-attention-layers.md)).
 
 Any new catalog entry with `kv_scheme: mla` **must** set `kv_lora_rank` — enforced by a test.
 

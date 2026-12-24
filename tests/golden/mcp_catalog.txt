@@ -153,6 +153,160 @@
       "license": "MIT",
       "license_clean_commercial": true,
       "architecture_verified": false
+    },
+    {
+      "id": "qwen3.5-4b",
+      "name": "Qwen3.5 4B",
+      "params_b": 4.66,
+      "active_b": null,
+      "is_moe": false,
+      "max_context": 262144,
+      "license": "Apache-2.0",
+      "license_clean_commercial": true,
+      "architecture_verified": true
+    },
+    {
+      "id": "qwen3.5-9b",
+      "name": "Qwen3.5 9B",
+      "params_b": 9.65,
+      "active_b": null,
+      "is_moe": false,
+      "max_context": 262144,
+      "license": "Apache-2.0",
+      "license_clean_commercial": true,
+      "architecture_verified": true
+    },
+    {
+      "id": "granite-4.2-8b",
+      "name": "Granite 4.2 8B",
+      "params_b": 8.79,
+      "active_b": null,
+      "is_moe": false,
+      "max_context": 131072,
+      "license": "Apache-2.0",
+      "license_clean_commercial": true,
+      "architecture_verified": true
+    },
+    {
+      "id": "gpt-oss-20b",
+      "name": "gpt-oss 20B (MoE)",
+      "params_b": 20.9,
+      "active_b": 4.19,
+      "is_moe": true,
+      "max_context": 131072,
+      "license": "Apache-2.0",
+      "license_clean_commercial": true,
+      "architecture_verified": true
+    },
+    {
+      "id": "devstral-small-2-24b",
+      "name": "Devstral Small 2 24B",
+      "params_b": 24.0,
+      "active_b": null,
+      "is_moe": false,
+      "max_context": 393216,
+      "license": "Apache-2.0",
+      "license_clean_commercial": true,
+      "architecture_verified": true
+    },
+    {
+      "id": "gemma-4-26b-a4b",
+      "name": "Gemma 4 26B-A4B (MoE)",
+      "params_b": 25.8,
+      "active_b": 4.4,
+      "is_moe": true,
+      "max_context": 262144,
+      "license": "Apache-2.0",
+      "license_clean_commercial": true,
+      "architecture_verified": true
+    },
+    {
+      "id": "qwen3.8-27b",
+      "name": "Qwen3.8 27B",
+      "params_b": 27.8,
+      "active_b": null,
+      "is_moe": false,
+      "max_context": 262144,
+      "license": "Apache-2.0",
+      "license_clean_commercial": true,
+      "architecture_verified": true
+    },
+    {
+      "id": "glm-4.7-flash",
+      "name": "GLM-4.7 Flash (MoE, MLA)",
+      "params_b": 31.2,
+      "active_b": 5.17,
+      "is_moe": true,
+      "max_context": 202752,
+      "license": "MIT",
+      "license_clean_commercial": true,
+      "architecture_verified": true
+    },
+    {
+      "id": "gemma-4-31b",
+      "name": "Gemma 4 31B",
+      "params_b": 31.3,
+      "active_b": null,
+      "is_moe": false,
+      "max_context": 262144,
+      "license": "Apache-2.0",
+      "license_clean_commercial": true,
+      "architecture_verified": true
+    },
+    {
+      "id": "qwen3.6-35b-a3b",
+      "name": "Qwen3.6 35B-A3B (MoE)",
+      "params_b": 36.0,
+      "active_b": 4.75,
+      "is_moe": true,
+      "max_context": 262144,
+      "license": "Apache-2.0",
+      "license_clean_commercial": true,
+      "architecture_verified": true
+    },
+    {
+      "id": "qwen4-35b-a3b",
+      "name": "Qwen4 35B-A3B (MoE)",
+      "params_b": 56.8,
+      "active_b": 5.14,
+      "is_moe": true,
+      "max_context": 1048576,
+      "license": "Apache-2.0",
+      "license_clean_commercial": true,
+      "architecture_verified": true
+    },
+    {
+      "id": "mistral-small-4-119b",
+      "name": "Mistral Small 4 119B (MoE, MLA)",
+      "params_b": 119.4,
+      "active_b": 7.06,
+      "is_moe": true,
+      "max_context": 1048576,
+      "license": "Apache-2.0",
+      "license_clean_commercial": true,
+      "architecture_verified": true
+    },
+    {
+      "id": "gpt-oss-120b",
+      "name": "gpt-oss 120B (MoE)",
+      "params_b": 116.8,
+      "active_b": 5.75,
+      "is_moe": true,
+      "max_context": 131072,
+      "license": "Apache-2.0",
+      "license_clean_commercial": true,
+      "architecture_verified": true
+    },
+    {
+      "id": "qwen3.5-122b-a10b",
+      "name": "Qwen3.5 122B-A10B (MoE)",
+      "params_b": 125.1,
+      "active_b": 12.75,
+      "is_moe": true,
+      "max_context": 262144,
+      "license": "Apache-2.0",
+      "license_clean_commercial": true,
+      "architecture_verified": true
     }
   ]
 }

@@ -289,6 +289,306 @@
         "q4"
       ],
       "verified": false
+    },
+    {
+      "id": "qwen3.5-4b",
+      "name": "Qwen3.5 4B",
+      "params_b": 4.66,
+      "active_b": 4.66,
+      "layers": 32,
+      "kv_heads": 4,
+      "head_dim": 256,
+      "kv_scheme": "gqa",
+      "max_context": 262144,
+      "license": "Apache-2.0",
+      "license_ok": true,
+      "quants": [
+        "fp16",
+        "q8",
+        "q4"
+      ],
+      "verified": true,
+      "repo": "Qwen/Qwen3.5-4B",
+      "reasoning": true,
+      "kv_full_layers": 8
+    },
+    {
+      "id": "qwen3.5-9b",
+      "name": "Qwen3.5 9B",
+      "params_b": 9.65,
+      "active_b": 9.65,
+      "layers": 32,
+      "kv_heads": 4,
+      "head_dim": 256,
+      "kv_scheme": "gqa",
+      "max_context": 262144,
+      "license": "Apache-2.0",
+      "license_ok": true,
+      "quants": [
+        "fp16",
+        "q8",
+        "q4"
+      ],
+      "verified": true,
+      "repo": "Qwen/Qwen3.5-9B",
+      "reasoning": true,
+      "kv_full_layers": 8
+    },
+    {
+      "id": "granite-4.2-8b",
+      "name": "Granite 4.2 8B",
+      "params_b": 8.79,
+      "active_b": 8.79,
+      "layers": 40,
+      "kv_heads": 8,
+      "head_dim": 128,
+      "kv_scheme": "gqa",
+      "max_context": 131072,
+      "license": "Apache-2.0",
+      "license_ok": true,
+      "quants": [
+        "fp16",
+        "q8",
+        "q4"
+      ],
+      "verified": true,
+      "repo": "ibm-granite/granite-4.2-8b"
+    },
+    {
+      "id": "gpt-oss-20b",
+      "name": "gpt-oss 20B (MoE)",
+      "params_b": 20.9,
+      "active_b": 4.19,
+      "layers": 24,
+      "kv_heads": 8,
+      "head_dim": 64,
+      "kv_scheme": "gqa",
+      "max_context": 131072,
+      "license": "Apache-2.0",
+      "license_ok": true,
+      "quants": [
+        "q4"
+      ],
+      "verified": true,
+      "repo": "openai/gpt-oss-20b",
+      "kv_full_layers": 12,
+      "kv_window": 128
+    },
+    {
+      "id": "devstral-small-2-24b",
+      "name": "Devstral Small 2 24B",
+      "params_b": 24.0,
+      "active_b": 24.0,
+      "layers": 40,
+      "kv_heads": 8,
+      "head_dim": 128,
+      "kv_scheme": "gqa",
+      "max_context": 393216,
+      "license": "Apache-2.0",
+      "license_ok": true,
+      "quants": [
+        "fp8",
+        "q4"
+      ],
+      "verified": true,
+      "repo": "mistralai/Devstral-Small-2-24B-Instruct-2512"
+    },
+    {
+      "id": "gemma-4-26b-a4b",
+      "name": "Gemma 4 26B-A4B (MoE)",
+      "params_b": 25.8,
+      "active_b": 4.4,
+      "layers": 30,
+      "kv_heads": 8,
+      "head_dim": 256,
+      "kv_scheme": "gqa",
+      "max_context": 262144,
+      "license": "Apache-2.0",
+      "license_ok": true,
+      "quants": [
+        "fp16",
+        "q8",
+        "q4"
+      ],
+      "verified": true,
+      "repo": "google/gemma-4-26B-A4B-it",
+      "kv_full_layers": 5,
+      "kv_window": 1024,
+      "kv_full_heads": 2,
+      "kv_full_head_dim": 512
+    },
+    {
+      "id": "qwen3.8-27b",
+      "name": "Qwen3.8 27B",
+      "params_b": 27.8,
+      "active_b": 27.8,
+      "layers": 64,
+      "kv_heads": 4,
+      "head_dim": 256,
+      "kv_scheme": "gqa",
+      "max_context": 262144,
+      "license": "Apache-2.0",
+      "license_ok": true,
+      "quants": [
+        "fp16",
+        "q8",
+        "q4"
+      ],
+      "verified": true,
+      "repo": "Qwen/Qwen3.8-27B",
+      "reasoning": true,
+      "kv_full_layers": 16
+    },
+    {
+      "id": "glm-4.7-flash",
+      "name": "GLM-4.7 Flash (MoE, MLA)",
+      "params_b": 31.2,
+      "active_b": 5.17,
+      "layers": 47,
+      "kv_heads": 20,
+      "head_dim": 102,
+      "kv_scheme": "mla",
+      "kv_lora_rank": 512,
+      "max_context": 202752,
+      "license": "MIT",
+      "license_ok": true,
+      "quants": [
+        "fp16",
+        "q8",
+        "q4"
+      ],
+      "verified": true,
+      "repo": "zai-org/GLM-4.7-Flash",
+      "reasoning": true
+    },
+    {
+      "id": "gemma-4-31b",
+      "name": "Gemma 4 31B",
+      "params_b": 31.3,
+      "active_b": 31.3,
+      "layers": 60,
+      "kv_heads": 16,
+      "head_dim": 256,
+      "kv_scheme": "gqa",
+      "max_context": 262144,
+      "license": "Apache-2.0",
+      "license_ok": true,
+      "quants": [
+        "fp16",
+        "q8",
+        "q4"
+      ],
+      "verified": true,
+      "repo": "google/gemma-4-31B-it",
+      "kv_full_layers": 10,
+      "kv_window": 1024,
+      "kv_full_heads": 4,
+      "kv_full_head_dim": 512
+    },
+    {
+      "id": "qwen3.6-35b-a3b",
+      "name": "Qwen3.6 35B-A3B (MoE)",
+      "params_b": 36.0,
+      "active_b": 4.75,
+      "layers": 40,
+      "kv_heads": 2,
+      "head_dim": 256,
+      "kv_scheme": "gqa",
+      "max_context": 262144,
+      "license": "Apache-2.0",
+      "license_ok": true,
+      "quants": [
+        "fp16",
+        "q8",
+        "q4"
+      ],
+      "verified": true,
+      "repo": "Qwen/Qwen3.6-35B-A3B",
+      "reasoning": true,
+      "kv_full_layers": 10
+    },
+    {
+      "id": "qwen4-35b-a3b",
+      "name": "Qwen4 35B-A3B (MoE)",
+      "params_b": 56.8,
+      "active_b": 5.14,
+      "layers": 40,
+      "kv_heads": 2,
+      "head_dim": 256,
+      "kv_scheme": "gqa",
+      "max_context": 1048576,
+      "license": "Apache-2.0",
+      "license_ok": true,
+      "quants": [
+        "fp16",
+        "q8",
+        "q4"
+      ],
+      "verified": true,
+      "repo": "Qwen/Qwen4-35B-A3B",
+      "kv_full_layers": 10
+    },
+    {
+      "id": "mistral-small-4-119b",
+      "name": "Mistral Small 4 119B (MoE, MLA)",
+      "params_b": 119.4,
+      "active_b": 7.06,
+      "layers": 36,
+      "kv_heads": 32,
+      "head_dim": 128,
+      "kv_scheme": "mla",
+      "kv_lora_rank": 256,
+      "max_context": 1048576,
+      "license": "Apache-2.0",
+      "license_ok": true,
+      "quants": [
+        "fp8",
+        "q4"
+      ],
+      "verified": true,
+      "repo": "mistralai/Mistral-Small-4-119B-2603"
+    },
+    {
+      "id": "gpt-oss-120b",
+      "name": "gpt-oss 120B (MoE)",
+      "params_b": 116.8,
+      "active_b": 5.75,
+      "layers": 36,
+      "kv_heads": 8,
+      "head_dim": 64,
+      "kv_scheme": "gqa",
+      "max_context": 131072,
+      "license": "Apache-2.0",
+      "license_ok": true,
+      "quants": [
+        "q4"
+      ],
+      "verified": true,
+      "repo": "openai/gpt-oss-120b",
+      "kv_full_layers": 18,
+      "kv_window": 128
+    },
+    {
+      "id": "qwen3.5-122b-a10b",
+      "name": "Qwen3.5 122B-A10B (MoE)",
+      "params_b": 125.1,
+      "active_b": 12.75,
+      "layers": 48,
+      "kv_heads": 2,
+      "head_dim": 256,
+      "kv_scheme": "gqa",
+      "max_context": 262144,
+      "license": "Apache-2.0",
+      "license_ok": true,
+      "quants": [
+        "fp16",
+        "q8",
+        "q4"
+      ],
+      "verified": true,
+      "repo": "Qwen/Qwen3.5-122B-A10B",
+      "reasoning": true,
+      "kv_full_layers": 12
     }
   ]
 }

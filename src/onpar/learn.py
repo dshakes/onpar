@@ -226,8 +226,9 @@ def _basics_2(ctx: Context) -> LessonResult:
         "  vectors (K and V) for each layer.",
         "",
         f"  For {m.name} ({m.kv_scheme.upper()}):",
-        f"    per-token KV = {m.layers} layers × 2 × {m.kv_heads} KV-heads"
-        f" × {m.head_dim} dim × 2 bytes",
+        f"    per-token KV = {m.layers if m.kv_full_layers is None else m.kv_full_layers}"
+        f" layers × 2 × {m.kv_full_heads or m.kv_heads} KV-heads"
+        f" × {m.kv_full_head_dim or m.head_dim} dim × 2 bytes",
         f"               = {kv_per_tok:,} bytes/token",
         "",
         f"  At {ctx_tokens:,} tokens context, concurrency 1:",
@@ -985,7 +986,7 @@ def _servable(ctx: Context) -> ModelSpec:
 
 def _read_gb(m: ModelSpec, quant: str, context: int) -> float:
     """Bytes decode reads per token, in GB: active weights plus the KV cache."""
-    return (m.active_b * 1e9 * QUANT_BITS[quant] / 8 + m.kv_bytes_per_token() * context) / GB
+    return (m.active_b * 1e9 * QUANT_BITS[quant] / 8 + m.kv_bytes(context)) / GB
 
 
 def _tps(f: Fit) -> float:
@@ -1598,7 +1599,11 @@ def _serving_5(ctx: Context) -> LessonResult:
     """Tool calling as a server problem: the parser table."""
     m = _servable(ctx)
     vt, st = _VLLM_TOOL_PARSERS, _SGLANG_TOOL_PARSERS
-    rows = [f"    {prefix:<26} {parser}" for prefix, parser in vt]
+    # The first rows, not all of them: the table grows with every model
+    # generation and a lesson is a page, not a listing.
+    shown = 8
+    rows = [f"    {prefix:<26} {parser or '(refused: none exists)'}" for prefix, parser in vt]
+    rows = [*rows[:shown], f"    … and {len(vt) - shown} more, in engines.py"]
     v_here = _tool_parser(m.repo, vt)
     s_here = _tool_parser(m.repo, st)
     lines = [

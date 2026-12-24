@@ -492,8 +492,7 @@ def cmd_catalog_add(args: argparse.Namespace) -> int:
         "verified": False,
         "repo": args.repo,
     }
-    if arch.kv_lora_rank:
-        spec["kv_lora_rank"] = arch.kv_lora_rank
+    spec.update(arch.optional_fields())
 
     dest = pathlib.Path(args.out).expanduser() if args.out else _drop_in_dir() / f"{model_id}.json"
     dest.parent.mkdir(parents=True, exist_ok=True)
