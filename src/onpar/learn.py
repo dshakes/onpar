@@ -1599,7 +1599,11 @@ def _serving_5(ctx: Context) -> LessonResult:
     """Tool calling as a server problem: the parser table."""
     m = _servable(ctx)
     vt, st = _VLLM_TOOL_PARSERS, _SGLANG_TOOL_PARSERS
-    rows = [f"    {prefix:<26} {parser}" for prefix, parser in vt]
+    # The first rows, not all of them: the table grows with every model
+    # generation and a lesson is a page, not a listing.
+    shown = 8
+    rows = [f"    {prefix:<26} {parser or '(refused: none exists)'}" for prefix, parser in vt]
+    rows = [*rows[:shown], f"    … and {len(vt) - shown} more, in engines.py"]
     v_here = _tool_parser(m.repo, vt)
     s_here = _tool_parser(m.repo, st)
     lines = [

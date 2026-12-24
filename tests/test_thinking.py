@@ -40,7 +40,17 @@ H100 = Hardware(
     cores=132,
 )
 OFF = '{"enable_thinking":false}'
-REASONING = ("qwen3-30b-a3b", "qwen3-32b", "qwen3-235b-a22b")
+REASONING = (
+    "qwen3-30b-a3b",
+    "qwen3-32b",
+    "qwen3-235b-a22b",
+    "qwen3.5-4b",
+    "qwen3.5-9b",
+    "qwen3.5-122b-a10b",
+    "qwen3.6-35b-a3b",
+    "qwen3.8-27b",
+    "glm-4.7-flash",
+)
 
 
 # --- the adapters ----------------------------------------------------------------
@@ -86,7 +96,7 @@ def test_thinking_on_is_every_engines_default_so_nothing_is_emitted(engine):
 # --- the catalogue ---------------------------------------------------------------
 
 
-def test_exactly_the_qwen3_family_is_marked_reasoning():
+def test_exactly_the_template_checked_models_are_marked_reasoning():
     """Each was read off the published chat template; nothing else is guessed in."""
     marked = {m.id for m in catalog.load() if m.reasoning}
     assert marked == set(REASONING)

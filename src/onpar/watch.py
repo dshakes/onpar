@@ -226,8 +226,7 @@ def _spec_from(repo: str, arch: cu.Architecture, license_name: str) -> dict:
         "verified": False,
         "repo": repo,
     }
-    if arch.kv_lora_rank:
-        spec["kv_lora_rank"] = arch.kv_lora_rank
+    spec.update(arch.optional_fields())
     return spec
 
 

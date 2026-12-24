@@ -168,6 +168,20 @@ QUANT_METHODS = {"fp8": "fp8"}
 _VLLM_TOOL_PARSERS: tuple[tuple[str, str], ...] = (
     # Qwen3-Coder uses an XML envelope — before plain Qwen/ which matches first.
     ("Qwen/Qwen3-Coder", "qwen3_xml"),
+    # Verified 2026-12-23: vllm-project/recipes (Qwen3.5/3.6/3.8-27B) and
+    # docs/features/tool_calling.md (the rest). Before "Qwen/".
+    ("Qwen/Qwen3.5-", "qwen3_coder"),
+    ("Qwen/Qwen3.6-", "qwen3_coder"),
+    ("Qwen/Qwen3.8-27B", "qwen3_coder"),
+    # vLLM v0.35.0 registers no Qwen4 parser (vllm/tool_parsers/__init__.py).
+    # Empty means refuse: without this row the "Qwen/" catch-all below would
+    # hand Qwen4 the Hermes parser, which is for a different template.
+    ("Qwen/Qwen4-", ""),
+    ("openai/gpt-oss-", "openai"),
+    ("zai-org/GLM-4.7", "glm47"),
+    ("ibm-granite/granite-4.2-", "granite_toolcall_parser"),
+    # Registered in vllm/tool_parsers/__init__.py.
+    ("google/gemma-4-", "gemma4"),
     # Qwen2.5 and Qwen3 Instruct: tokenizer_config.json embeds Hermes-style tool
     # use; the hermes parser parses it. Verified in the vLLM tool_calling docs.
     ("Qwen/", "hermes"),
@@ -190,6 +204,16 @@ _VLLM_TOOL_PARSERS: tuple[tuple[str, str], ...] = (
 #: Verified: sglang/srt/function_call/function_call_parser.py at v1.0.1 (2026-12-23).
 _SGLANG_TOOL_PARSERS: tuple[tuple[str, str], ...] = (
     ("Qwen/Qwen3-Coder", "qwen3_coder"),
+    # Verified 2026-12-23: sglang docs/cookbook (Qwen3.5/3.6/3.8-27B) and
+    # function_call_parser.py (the rest). Before "Qwen/".
+    ("Qwen/Qwen3.5-", "qwen3_coder"),
+    ("Qwen/Qwen3.6-", "qwen3_coder"),
+    ("Qwen/Qwen3.8-27B", "qwen3_coder"),
+    ("Qwen/Qwen4-35B-A3B", "qwen4"),
+    ("openai/gpt-oss-", "gpt-oss"),
+    ("zai-org/GLM-4.7", "glm47"),
+    ("ibm-granite/granite-4.2-", "granite_toolcall_parser"),
+    ("google/gemma-4-", "gemma4"),
     ("Qwen/", "qwen"),
     ("meta-llama/", "llama3"),
     ("mistralai/", "mistral"),
@@ -206,7 +230,7 @@ def _tool_parser(repo: str, table: tuple[tuple[str, str], ...]) -> str | None:
     """First matching parser name, or None if the family is not in the table."""
     for key, parser in table:
         if key in repo:
-            return parser
+            return parser or None
     return None
 
 

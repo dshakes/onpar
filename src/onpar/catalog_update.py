@@ -53,6 +53,22 @@ class Architecture:
     experts: int | None = None
     experts_per_token: int | None = None
     architecture: str = ""
+    #: Hybrid attention, from the config's `layer_types`. See `ModelSpec`.
+    kv_full_layers: int | None = None
+    kv_window: int = 0
+    kv_full_heads: int | None = None
+    kv_full_head_dim: int | None = None
+
+    def optional_fields(self) -> dict[str, int]:
+        """The catalogue fields that are written only when the config sets them."""
+        named = {
+            "kv_lora_rank": self.kv_lora_rank,
+            "kv_full_layers": self.kv_full_layers,
+            "kv_window": self.kv_window,
+            "kv_full_heads": self.kv_full_heads,
+            "kv_full_head_dim": self.kv_full_head_dim,
+        }
+        return {k: v for k, v in named.items() if v}
 
     @property
     def is_moe(self) -> bool:
@@ -90,6 +106,11 @@ def parse_config(cfg: dict[str, Any]) -> Architecture:
             f"config is not a JSON object, got {type(cfg).__name__} — "
             "the URL returned something other than a model config"
         )
+
+    # A multimodal config nests the language model under `text_config`. Reading
+    # only the top level reported "no layer count" for most 2026 releases.
+    if isinstance(cfg.get("text_config"), dict):
+        cfg = {**cfg, **cfg["text_config"]}
 
     layers = _first_int(cfg, "num_hidden_layers", "n_layer", "num_layers")
     if layers is None:
@@ -151,6 +172,32 @@ def parse_config(cfg: dict[str, Any]) -> Architecture:
         )
     scheme = "mla" if kv_lora_rank else ("gqa" if kv_heads < (attn_heads or kv_heads) else "mha")
 
+    # Hybrid attention. Only full-attention layers keep a cache that grows with
+    # context; charging the others for all of it overstates KV by the ratio of
+    # the two (4x for Qwen3.5). A layer type this does not know is refused: it
+    # might cache nothing or everything, and either guess is a wrong number.
+    hybrid: dict[str, int] = {}
+    kinds = cfg.get("layer_types")
+    if isinstance(kinds, list) and len(kinds) == layers and len(set(map(str, kinds))) > 1:
+        known = {"full_attention", "sliding_attention", "linear_attention"}
+        if strange := sorted(set(map(str, kinds)) - known):
+            raise ConfigError(
+                f"layer_types has {', '.join(strange)}, which is not one of "
+                f"{', '.join(sorted(known))}; its cache cannot be sized without guessing"
+            )
+        hybrid["kv_full_layers"] = kinds.count("full_attention")
+        if "sliding_attention" in kinds:
+            window = _first_int(cfg, "sliding_window")
+            if not window:
+                raise ConfigError("layer_types has sliding_attention but no sliding_window")
+            hybrid["kv_window"] = window
+        for field_, keys in (
+            ("kv_full_heads", ("num_global_key_value_heads",)),
+            ("kv_full_head_dim", ("global_head_dim",)),
+        ):
+            if value := _first_int(cfg, *keys):
+                hybrid[field_] = value
+
     experts = _first_int(cfg, "num_experts", "num_local_experts", "n_routed_experts")
     per_tok = _first_int(cfg, "num_experts_per_tok", "moe_topk", "num_experts_per_token")
 
@@ -166,6 +213,7 @@ def parse_config(cfg: dict[str, Any]) -> Architecture:
         experts=experts,
         experts_per_token=per_tok,
         architecture=arch or str(cfg.get("model_type", "")),
+        **hybrid,
     )
 
 
@@ -233,6 +281,10 @@ SOLVER_FIELDS: tuple[str, ...] = (
     "kv_scheme",
     "max_context",
     "kv_lora_rank",
+    "kv_full_layers",
+    "kv_window",
+    "kv_full_heads",
+    "kv_full_head_dim",
 )
 
 
@@ -514,6 +566,32 @@ def demo() -> None:
     # overestimate KV by ~64x.
     deepseek = parse_config({**qwen, "kv_lora_rank": 512, "num_hidden_layers": 61})
     assert deepseek.kv_scheme == "mla" and deepseek.kv_lora_rank == 512
+
+    # Hybrid attention, nested the way multimodal configs nest it.
+    hybrid = parse_config(
+        {
+            "text_config": {
+                **qwen,
+                "num_hidden_layers": 4,
+                "layer_types": ["sliding_attention"] * 3 + ["full_attention"],
+                "sliding_window": 1024,
+                "num_global_key_value_heads": 4,
+                "global_head_dim": 512,
+            }
+        }
+    )
+    assert (hybrid.kv_full_layers, hybrid.kv_window) == (1, 1024)
+    assert hybrid.optional_fields() == {
+        "kv_full_layers": 1,
+        "kv_window": 1024,
+        "kv_full_heads": 4,
+        "kv_full_head_dim": 512,
+    }
+    try:
+        parse_config({**qwen, "num_hidden_layers": 2, "layer_types": ["full_attention", "novel"]})
+        raise AssertionError("an unknown layer type must be refused, not sized")
+    except ConfigError:
+        pass
 
     # MoE is recognised from either spelling.
     moe = parse_config({**qwen, "num_local_experts": 128, "num_experts_per_tok": 8})
