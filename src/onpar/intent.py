@@ -199,12 +199,16 @@ _PREFIX_SIGNALS: tuple[tuple[str, float], ...] = (
     ("same instructions", 0.8),
 )
 
+#: Asking for tools is its own requirement: the engine needs a tool-call parser
+#: for the model's chat template. It used to be filed under structured output,
+#: which turned no parser on and gave "structured output required" as the
+#: reason for an engine choice nobody had asked for.
+_TOOL_SIGNALS = ("tool call", "function call", "tool use", "tool-call", "calls tools", "mcp")
+
 _STRUCTURED_SIGNALS = (
     "json",
     "schema",
     "structured",
-    "function call",
-    "tool call",
     "extract",
     "parse",
     "classification",
@@ -990,6 +994,9 @@ def read(text: str) -> Intent:
     structured = (hit := _find(low, _STRUCTURED_SIGNALS)) is not None
     if structured:
         inferred.append(Inference("structured_output", True, hit))
+    tools = (hit := _find(low, _TOOL_SIGNALS)) is not None
+    if tools:
+        inferred.append(Inference("tool_calling", True, hit))
 
     return Intent(
         text=text,
@@ -1001,6 +1008,7 @@ def read(text: str) -> Intent:
             itl_ms=itl_ms,
             prefix_sharing=prefix_sharing,
             structured_output=structured,
+            tool_calling=tools,
         ),
         inferred=tuple(inferred),
         questions=tuple(questions),
@@ -1052,6 +1060,8 @@ def demo() -> None:
     # Structured output is detected from the task, not from a flag.
     assert read("extract JSON from invoices").requirements.structured_output
     assert not read("summarise articles").requirements.structured_output
+    tools = read("a support agent with tool calls").requirements
+    assert tools.tool_calling and not tools.structured_output
 
     # Context, stated and implied.
     assert read("chat over 128k token documents").requirements.context == 128 * 1024
