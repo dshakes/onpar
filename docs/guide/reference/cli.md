@@ -121,6 +121,7 @@ what to change, and where production diverged
 | `--prefix-sharing PREFIX_SHARING` | share of prompt tokens that repeat a prefix, 0 to 1, as planned |
 | `--structured-output` | the plan under review serves requests that carry response_format |
 | `--tool-calling` | the plan under review serves requests that offer tools |
+| `--use-case USE_CASE` | what the traffic is for; fills unstated requirements and lists the techniques that apply, each with the evidence behind it |
 | `--seen-concurrency SEEN_CONCURRENCY` | peak concurrency production showed |
 | `--seen-prefix-sharing SEEN_PREFIX_SHARING` | prefix sharing production showed, 0 to 1 |
 | `--seen-ttft-ms SEEN_TTFT_MS` | time to first token production showed, in ms |

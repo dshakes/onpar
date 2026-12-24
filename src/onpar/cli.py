@@ -1617,6 +1617,18 @@ def cmd_advise(args: argparse.Namespace) -> int:
         structured_output=args.structured_output,
         tool_calling=args.tool_calling,
     )
+    assumed: tuple[str, ...] = ()
+    techniques = ""
+    if args.use_case:
+        from .techniques import UseCase, render, requirements_for
+
+        try:
+            req, assumed = requirements_for(UseCase(args.use_case), req)
+        except ValueError as e:
+            # Well-formed, and the answer is no: this use case is not sized.
+            print(f"onpar: {e}", file=sys.stderr)
+            return 1
+        techniques = render(UseCase(args.use_case))
     p = plan(hw, req)
 
     seen = Observed(
@@ -1634,6 +1646,8 @@ def cmd_advise(args: argparse.Namespace) -> int:
             json.dumps(
                 {
                     "engine": p.engine.value,
+                    "use_case": args.use_case,
+                    "assumed": list(assumed),
                     # `asdict`, not `__dict__`: Suggestion is a slots dataclass
                     # and has no `__dict__`, so the only machine-readable path
                     # for this command was a traceback.
@@ -1647,6 +1661,11 @@ def cmd_advise(args: argparse.Namespace) -> int:
         return 0
 
     print(f"\n  {hw.name} · {p.engine.value}\n")
+    if assumed:
+        print(f"  ASSUMED FOR {args.use_case}\n")
+        for note in assumed:
+            print(f"  · {note}")
+        print()
     if drift:
         print("  PRODUCTION DIVERGED FROM THE PLAN\n")
         for s in drift:
@@ -1657,6 +1676,8 @@ def cmd_advise(args: argparse.Namespace) -> int:
             print(f"  {s.render()}\n")
     if not drift and not ideas:
         print("  Nothing to suggest — the plan matches the requirements as stated.\n")
+    if techniques:
+        print("  " + techniques.replace("\n", "\n  ") + "\n")
 
     # Nonzero only when production has diverged, so this is usable as a probe.
     return 1 if drift else 0
@@ -3079,6 +3100,23 @@ def build_parser() -> argparse.ArgumentParser:
         action="store_true",
         dest="tool_calling",
         help="the plan under review serves requests that offer tools",
+    )
+    ad.add_argument(
+        "--use-case",
+        dest="use_case",
+        choices=[
+            "chat",
+            "rag",
+            "agent",
+            "extraction",
+            "batch",
+            "completion",
+            "voice",
+            "embeddings",
+            "reasoning",
+        ],
+        help="what the traffic is for; fills unstated requirements and lists the "
+        "techniques that apply, each with the evidence behind it",
     )
     # Observed reality — any subset. Telemetry arrives in pieces.
     ad.add_argument(
