@@ -416,9 +416,9 @@ def _basics_5(ctx: Context) -> LessonResult:
         + [
             "",
             ratio_str,
-            "  Quality cost: smaller quants lose some precision. At 4–8 bit the",
-            "  quality gap is typically smaller than the gap between model sizes.",
-            "  Decode speed beats quality for most inference-time choices.",
+            "  Quality cost: smaller quants lose some precision. How much depends on",
+            "  the model and on your prompts, and long contexts can lose more.",
+            "  onpar does not assume the answer: `onpar prove` measures it.",
         ]
     )
 
@@ -644,7 +644,7 @@ def _inter_2(ctx: Context) -> LessonResult:
         "",
         f"  Ratio: {ratio:.0f}× overestimate.",
         "",
-        f"  A {mla.name[0:20]} that 'doesn't fit' sized with GQA often does fit",
+        f"  A {mla.name} that 'doesn't fit' sized with GQA often does fit",
         "  when sized correctly. The catalog enforces kv_lora_rank for all MLA",
         "  entries — refusing to load a row that would be sized this way.",
     ]

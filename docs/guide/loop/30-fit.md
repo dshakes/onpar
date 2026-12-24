@@ -27,7 +27,9 @@ Read it top to bottom. The three memory terms are:
   that is **every** expert, which the line marks as `ALL experts resident`.
 - **KV cache**: bytes per token, times context, times concurrency. Bytes per
   token is `2 × kv_heads × head_dim × layers × 2` for grouped-query attention.
-  For MLA models it is `kv_lora_rank × layers × 2` instead.
+  For MLA models it is `kv_lora_rank × layers × 2` instead. For models that
+  mix layer kinds (Qwen3.5 and later, Gemma 4, gpt-oss), `layers` is only the
+  full-attention layers; the rest add a fixed amount per request.
 - **Overhead**: 8% of the weights plus a 1.5 GB floor, for activations,
   workspace and allocator fragmentation.
 

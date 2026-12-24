@@ -657,10 +657,10 @@ class VllmAdapter(Adapter):
 class SglangAdapter(Adapter):
     """SGLang. Flags verified against the source in [`SOURCES`].
 
-    One entry is deliberately absent. The published argument page was truncated
-    before the speculative-decoding family, so it is not emitted. The grammar
-    backend was absent for the same reason until it was read off the release
-    source instead; see `SOURCES["sglang_structured_output"]`.
+    The published argument page was truncated before the speculative-decoding
+    family and the grammar backend, so both were absent until they were read
+    off the release source instead: `--speculative-algorithm` at v1.0.1, and
+    `SOURCES["sglang_structured_output"]`.
     """
 
     name = "sglang"

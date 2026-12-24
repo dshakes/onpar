@@ -39,7 +39,14 @@ It was not run against a cluster for this page.
 | MIG | sizes one slice, from the memory label, never from the profile name |
 | time-slicing | sizes one card and states that nothing isolates it |
 | MPS | refuses. Which total the engine sees under the limit is unconfirmed, so no memory fraction can be derived |
+| HAMi | sizes whole cards at the memory HAMi registers for each, and requests it natively; isolation is soft. Refuses a node whose cards differ or whose overcommit cannot be ruled out |
+| DRA (Dynamic Resource Allocation) | refuses. A node read does not carry DRA devices, so there is nothing to size from |
+| KAI or Run:ai fractions | refuses. The default mode limits no memory, and the mode is not published on nodes |
 | labels that do not add up | refuses the node |
+
+The last three rows are in
+[ADR-0027](../../adr/0027-fractional-gpus-are-sized-by-the-request.md). None
+of them has run on a real cluster.
 
 One more trap: the memory label is documented in MiB, and some versions write
 bytes. onpar infers the unit from the size of the number and says so.

@@ -82,16 +82,17 @@ request instead of 26 GB
 with usable memory. `--explain` prints the arithmetic with your machine's
 values. A catalogue entry that declares MLA without `kv_lora_rank` is refused.
 
-## What is not verified
+## What has been checked
 
-No KV figure here has been checked against the cache usage a running engine
-reports. Three gaps are known
-([ADR-0025](../../adr/0025-kv-grows-only-in-full-attention-layers.md)):
+Five of these figures were compared with what a running engine allocates.
+llama.cpp printed 1152.00 MiB of KV for Qwen3-4B at an 8192-token context,
+256.00 MiB for Qwen3.5-4B, whose full attention is in 8 of 32 layers, and
+50.25 MiB for that model's linear-attention state. onpar computes the same
+three numbers. The Gemma 4 pair is in
+[ADR-0025](../../adr/0025-kv-grows-only-in-full-attention-layers.md), with
+the two terms the measurement corrected.
 
-- The fixed state of linear-attention layers is not counted. It sits inside the
-  overhead allowance.
-- A sliding window is charged in full, even for a shorter context.
-- Gemma 4 may store keys and values once. onpar charges both, so its figure may
-  be up to 2x high.
+Not checked: what vLLM, SGLang or MLX allocate for the same models, and
+anything above one request at a time.
 
 Next: [why speed depends on memory](25-speed.md).

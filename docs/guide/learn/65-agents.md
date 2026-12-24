@@ -70,8 +70,8 @@ number nothing has timed. Lines with no tag are computed. The four requests
 come from a rule: a fifth of a team of 20 is taken to be in flight at once.
 `max_concurrent = 32` is headroom for bursts, not your 4 requests.
 The verdict says unproven, because only `onpar prove` issues a receipt. The
-line about `onpar distill` measuring prefix sharing is not true today: it does
-not compute that figure.
+crew does not read your captured traffic, so the 0.9 stays an assumption
+until you run `onpar distill`, which reports the measured share.
 
 ## What does it remember?
 

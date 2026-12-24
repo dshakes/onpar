@@ -78,9 +78,10 @@ $ onpar advise --use-case agent
         engineering judgement; not a flag. A false hit returns the wrong answer with full confidence. Not planned for.
 ```
 
-Read the assumptions first. Change one and the plan changes. The output says
-`onpar distill` measures your prefix sharing. It does not do that today, so
-pass your own figure with `--prefix-sharing`. Then read the
+Read the assumptions first. Change one and the plan changes. The 0.9 is an
+assumption until `onpar distill` has read your captured traffic: it reports
+the share of prompt tokens that were a re-sent prefix, as a lower-bound
+estimate, and prints the `--prefix-sharing` value to plan with. Then read the
 lines that say `not a flag`. Those are work for you, such as ordering your
 prompt with the stable part first.
 
