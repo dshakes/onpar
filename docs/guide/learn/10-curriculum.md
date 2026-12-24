@@ -18,6 +18,21 @@ Every number in that lesson is this machine's: 128 GB installed, 96 GB counted
 as usable, and the weight arithmetic for a real catalogue model. Run it on
 another machine and the lesson changes with it.
 
+## Read the concepts
+
+Each page answers one question in about five minutes.
+
+1. [What does serving a model cost in memory?](20-memory.md)
+2. [Why is tokens per second a memory question?](25-speed.md)
+3. [What does quantisation buy, and what does it cost?](30-quantisation.md)
+4. [What is speculative decoding, and when does it hurt?](35-speculative-decoding.md)
+5. [How does one server handle many requests?](40-batching-and-caching.md)
+6. [Which optimisation applies to your kind of work?](45-use-cases.md)
+7. [Which engine, and why are there several?](50-engines.md)
+8. [How can several workloads share one GPU?](55-gpu-sharing.md)
+9. [How do you prove a model is on par?](60-proving-on-par.md)
+10. [Can an AI agent run this for you?](65-agents.md)
+
 ## Five tracks, 36 lessons
 
 `onpar learn` with no track prints this list.
