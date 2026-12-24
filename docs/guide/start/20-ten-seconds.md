@@ -40,7 +40,7 @@ means the catalogue has not verified that model's architecture, so its KV figure
 is an estimate. The run above has no `?` rows, because every model in it is
 verified.
 
-## Three ways to get the sizing wrong
+## Four ways to get the sizing wrong
 
 The solver exists because the common shortcuts are wrong in ways that cost
 money or crash a server:
@@ -53,11 +53,13 @@ money or crash a server:
 - **Multi-head latent attention.** DeepSeek-family models store one compressed
   latent of `kv_lora_rank` per layer. For DeepSeek V3, the grouped-query formula
   overstates the cache 64 times. [Fit](../loop/30-fit.md) shows the arithmetic.
+- **Hybrid attention.** Qwen3.5 and later, Gemma 4 and gpt-oss grow a cache
+  with context in only some layers. Charging every layer overstates it.
 
-![Three ways KV cache sizing goes wrong](../../assets/sizing-three-ways.svg)
+![Four ways sizing goes wrong](../../assets/sizing-four-ways.svg)
 
 Look at the direction of each bar: the MoE error says a model fits when it does
-not, while the other two make you buy hardware you did not need.
+not, while the other three make you buy hardware you did not need.
 
 ## When it says no
 

@@ -31,7 +31,7 @@
 <text x="383" y="170" class="ttl">Fit</text>
 <text x="383" y="187" class="cap">your hardware</text>
 <text x="383" y="218" class="num" style="fill:var(--ink)">5 of 14</text>
-<text x="383" y="235" class="lb">models fit</text>
+<text x="383" y="235" class="lb">models fit then</text>
 <circle cx="600" cy="112" r="13" fill="var(--panel)" stroke="var(--s0)"/><circle class="lamp" style="animation-delay:-4s" cx="600" cy="112" r="13" fill="var(--s0)"/><text x="600" y="116" class="nn" text-anchor="middle">4</text>
 <rect x="530" y="146" width="140" height="132" rx="10" fill="var(--panel)" stroke="var(--s0)" stroke-width="1.6"/><rect class="lamp" style="animation-delay:-4s" x="530" y="146" width="140" height="132" rx="10" fill="none" stroke="var(--s0)" stroke-width="1.6"/>
 <text x="544" y="170" class="ttl">Prove</text>

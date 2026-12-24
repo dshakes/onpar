@@ -1,0 +1,57 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 860 540" width="860" height="540" role="img" aria-labelledby="t d" font-family="ui-sans-serif,-apple-system,'Segoe UI',Inter,system-ui,sans-serif">
+<title id='t'>Four ways sizing goes wrong</title><desc id='d'>MoE: size total parameters, not active. Qwen3 30B-A3B weights at q8, 3.3B active of 30.5B: sized on active gives 3.1 GB, sized on total gives 28.4 GB, 9x under: says it fits when it does not. GQA: count KV heads, not attention heads. Llama 3.1 8B: 32 attention heads, 8 KV heads, per token of context: attention heads gives 524,288 B, KV heads gives 131,072 B, 4x over. MLA: it stores a compressed latent. DeepSeek V3, per token of context: GQA formula gives 3,997,696 B, kv_lora_rank gives 62,464 B, 64x over. Hybrid attention: only some layers grow with context. Qwen3.5 9B: 8 of 32 layers are full attention, one sequence at 32k: every layer gives 4.00 GB, by layer kind gives 1.05 GB, 3.8x over.</desc>
+<style>
+:root{--s0:#0e9bbd;--s1:#8b5cf6;--s2:#c2820b;--s3:#e0405f;--bg:#0d1320;--panel:#111a2b;--ink:#eef4ff;--ink2:#9fb0cc;--muted:#63758f;--grid:#1c2534;}
+@media (prefers-color-scheme:light){:root:not([data-theme=dark]){--s0:#0369a1;--s1:#7e22ce;--s2:#b45309;--s3:#15803d;--bg:#fcfcfb;--panel:#f4f4f2;--ink:#0b0b0b;--ink2:#52514e;--muted:#7a7975;--grid:#e3e3e0;}}
+:root[data-theme=light]{--s0:#0369a1;--s1:#7e22ce;--s2:#b45309;--s3:#15803d;--bg:#fcfcfb;--panel:#f4f4f2;--ink:#0b0b0b;--ink2:#52514e;--muted:#7a7975;--grid:#e3e3e0;}
+.t{fill:var(--ink);font-size:15px;font-weight:650}.sub{fill:var(--ink2);font-size:11.5px}.lb{fill:var(--ink2);font-size:11px}.ax{fill:var(--muted);font-size:10.5px}.m{font-family:ui-monospace,'SF Mono',Menlo,monospace;font-size:10.5px;fill:var(--ink2)}.g{stroke:var(--grid);stroke-width:1}.note{fill:var(--muted);font-size:10.5px;font-style:italic}@keyframes clkpulse{0%,100%{opacity:.45}50%{opacity:1}}@keyframes clkflow{to{stroke-dashoffset:-28}}@keyframes clkpop{0%{opacity:0}3%{opacity:1}92%{opacity:1}100%{opacity:0}}.pulse{animation:clkpulse 2.4s ease-in-out infinite}.flow{animation:clkflow 1.1s linear infinite}.pop{animation:clkpop 6s linear infinite both}@keyframes clkstream{from{transform:translateX(0)}to{transform:translateX(46px)}}@keyframes clklight{0%,12%{opacity:.10}26%,68%{opacity:1}84%,100%{opacity:.10}}.stream{transform-box:fill-box;animation:clkstream 1.15s linear infinite}.light{animation:clklight 3.45s ease-in-out infinite}@media (prefers-reduced-motion:reduce){.pulse,.flow,.pop,.stream,.light{animation:none;opacity:1;transform:none}}
+</style>
+<rect width="860" height="540" fill="var(--bg)"/>
+<text x="28" y="30" class="t">Four ways sizing goes wrong</text>
+<rect x="28" y="48" width="804" height="106" rx="9" fill="var(--panel)"/>
+<rect x="28" y="48" width="4" height="106" rx="2" fill="var(--s3)"/>
+<text x="48" y="71" class="t" style="font-size:13px">MoE: size total parameters, not active</text>
+<text x="48" y="88" class="sub">Qwen3 30B-A3B weights at q8, 3.3B active of 30.5B</text>
+<text x="48" y="110" class="lb">sized on active</text>
+<rect x="170.0" y="100.0" width="39.0" height="12.0" rx="3" fill="var(--s3)"/>
+<text x="217" y="110" class="m">3.1 GB</text>
+<text x="48" y="132" class="lb">sized on total</text>
+<rect x="170.0" y="122.0" width="360.0" height="12.0" rx="3" fill="var(--s0)"/>
+<text x="538" y="132" class="m">28.4 GB</text>
+<text x="816" y="71" class="lb" text-anchor="end">9x under: says it fits when it does not</text>
+<rect x="28" y="164" width="804" height="106" rx="9" fill="var(--panel)"/>
+<rect x="28" y="164" width="4" height="106" rx="2" fill="var(--s2)"/>
+<text x="48" y="187" class="t" style="font-size:13px">GQA: count KV heads, not attention heads</text>
+<text x="48" y="204" class="sub">Llama 3.1 8B: 32 attention heads, 8 KV heads, per token of context</text>
+<text x="48" y="226" class="lb">attention heads</text>
+<rect x="170.0" y="216.0" width="360.0" height="12.0" rx="3" fill="var(--s2)"/>
+<text x="538" y="226" class="m">524,288 B</text>
+<text x="48" y="248" class="lb">KV heads</text>
+<rect x="170.0" y="238.0" width="90.0" height="12.0" rx="3" fill="var(--s0)"/>
+<text x="268" y="248" class="m">131,072 B</text>
+<text x="816" y="187" class="lb" text-anchor="end">4x over</text>
+<rect x="28" y="280" width="804" height="106" rx="9" fill="var(--panel)"/>
+<rect x="28" y="280" width="4" height="106" rx="2" fill="var(--s2)"/>
+<text x="48" y="303" class="t" style="font-size:13px">MLA: it stores a compressed latent</text>
+<text x="48" y="320" class="sub">DeepSeek V3, per token of context</text>
+<text x="48" y="342" class="lb">GQA formula</text>
+<rect x="170.0" y="332.0" width="360.0" height="12.0" rx="3" fill="var(--s2)"/>
+<text x="538" y="342" class="m">3,997,696 B</text>
+<text x="48" y="364" class="lb">kv_lora_rank</text>
+<rect x="170.0" y="354.0" width="5.6" height="12.0" rx="3" fill="var(--s0)"/>
+<text x="184" y="364" class="m">62,464 B</text>
+<text x="816" y="303" class="lb" text-anchor="end">64x over</text>
+<rect x="28" y="396" width="804" height="106" rx="9" fill="var(--panel)"/>
+<rect x="28" y="396" width="4" height="106" rx="2" fill="var(--s2)"/>
+<text x="48" y="419" class="t" style="font-size:13px">Hybrid attention: only some layers grow with context</text>
+<text x="48" y="436" class="sub">Qwen3.5 9B: 8 of 32 layers are full attention, one sequence at 32k</text>
+<text x="48" y="458" class="lb">every layer</text>
+<rect x="170.0" y="448.0" width="360.0" height="12.0" rx="3" fill="var(--s2)"/>
+<text x="538" y="458" class="m">4.00 GB</text>
+<text x="48" y="480" class="lb">by layer kind</text>
+<rect x="170.0" y="470.0" width="94.4" height="12.0" rx="3" fill="var(--s0)"/>
+<text x="272" y="480" class="m">1.05 GB</text>
+<text x="816" y="419" class="lb" text-anchor="end">3.8x over</text>
+<text x="28" y="526" class="note">Computed from the catalogue by onpar's sizing code. GB is 1024^3 bytes. KV at 16 bits an element, linear state at</text>
+<text x="28" y="542" class="note">32.</text>
+</svg>

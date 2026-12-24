@@ -4,9 +4,9 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>onpar — is the open model on par?</title>
-<meta name="description" content="Local inference, solved: onpar sizes the model to your machine, picks one of seven engines and writes its native config with thirteen knobs set for you. Then it proves the open model on your own traffic, with intervals, and agents can drive every step.">
-<meta property="og:title" content="onpar — local inference, solved and proven">
-<meta property="og:description" content="Size it, pick the engine, write native config with thirteen knobs set, prove it on your traffic with intervals. No config file to write. Agents drive it over MCP.">
+<meta name="description" content="onpar proves which open-weight model can replace your closed-model API, on your own traffic and hardware, then moves you across with a quality gate and a rollback.">
+<meta property="og:title" content="onpar — is the open model on par?">
+<meta property="og:description" content="onpar proves which open-weight model can replace your closed-model API, on your own traffic and hardware, then moves you across with a quality gate and a rollback.">
 <meta property="og:type" content="website">
 <meta property="og:url" content="https://dshakes.github.io/onpar/">
 <meta property="og:image" content="https://dshakes.github.io/onpar/assets/og.png">
@@ -390,9 +390,11 @@
   <div class="navlinks">
     <a href="#problem">Why</a>
     <a href="#loop">How it works</a>
+    <a href="#crew">Crew</a>
+    <a href="#concepts">Concepts</a>
     <a href="#explore">Explore</a>
     <a href="#compare">Compare</a>
-    <a href="#learn">Learn</a>
+    <a href="#status">Status</a>
     <a href="docs/">Docs</a>
     <a href="https://github.com/dshakes/onpar">GitHub</a>
   </div>
@@ -450,7 +452,7 @@
       <div class="termbar">
         <i class="tl" style="background:#fb7185"></i><i class="tl" style="background:#fbbf24"></i>
         <i class="tl" style="background:#34d399"></i>
-        <span class="termtitle">onpar · M4 Max · recorded 2026-11-03</span>
+        <span class="termtitle">onpar · M4 Max · fit 2026-12-24 · receipt 2026-11-03</span>
       </div>
 <pre><span class="ln" style="--d:0.00s"><span class="p">$</span> <span class="u">onpar fit --context 32k --concurrency 8</span></span><span class="ln" style="--d:0.10s">&nbsp;</span><span class="ln" style="--d:0.15s">  M4 Max · 128 GB · 546 GB/s       usable: <span class="k">96 GB</span></span><span class="ln" style="--d:0.25s">&nbsp;</span><span class="ln" style="--d:0.30s">  model                 quant  total   ~tok/s  licence</span><span class="ln" style="--d:0.40s">  <span class="c">─────────────────────────────────────────────────</span></span><span class="ln" style="--d:0.50s">  Qwen3 30B-A3B (MoE)   q8     56.2G   <span class="k">60</span>     Apache-2.0</span><span class="ln" style="--d:0.60s">  Phi-4 14B             q8     66.3G   <span class="k">18</span>      MIT</span><span class="ln" style="--d:0.70s">&nbsp;</span><span class="ln" style="--d:0.75s">  <span class="r">NOT FEASIBLE</span></span><span class="ln" style="--d:0.85s">  Kimi K3 (2.8T MoE)    <span class="c">weights alone need 1,467 GB at q4 —</span><span class="ln" style="--d:0.95s">                        sparsity cuts compute, not memory</span></span><span class="ln" style="--d:1.05s">&nbsp;</span><span class="ln" style="--d:1.10s"><span class="p">$</span> <span class="u">onpar receipt receipt.json</span></span><span class="ln" style="--d:1.20s">  Migration receipt · gpt-4o-mini → qwen3-30b-a3b</span><span class="ln" style="--d:1.30s">  <span class="w">NOT PROVEN either way — not enough evidence:</span></span><span class="ln" style="--d:1.40s">    · tool-calling (2 tools) 100% [76%–100%] over 12 items — needs 35</span><span class="ln" style="--d:1.50s">  <span class="k">Proven at or above the 90% bar:</span></span><span class="ln" style="--d:1.60s">    · structured JSON · &lt;=1k context 100% [91%–100%] over 40 items</span><span class="ln" style="--d:1.70s">  <span class="k">Movable: 20% of captured traffic</span></span><span class="ln" style="--d:1.60s">&nbsp;</span></pre>
     </div>
@@ -459,7 +461,7 @@
   <div class="stats">
     <div class="stat"><div class="n grad">3187</div><div class="l">tests · 2860 Python, 327 Rust</div></div>
     <div class="stat"><div class="n">0</div><div class="l">bytes of telemetry, egress or accounts</div></div>
-    <div class="stat"><div class="n">22</div><div class="l">diagrams, generated and palette-validated</div></div>
+    <div class="stat"><div class="n">24</div><div class="l">diagrams, generated and palette-validated</div></div>
     <div class="stat"><div class="n">7</div><div class="l">engines, native config for each</div></div>
   </div>
 </header>
@@ -486,8 +488,40 @@
       </div>
     <figcaption>Observe your traffic, distill it into an eval set, fit the candidates to your
       hardware, serve one, prove it per task, migrate in shadow first, and guard the receipt
-      once traffic moves.</figcaption>
+      once traffic moves. The figures are from one run recorded 2026-11-03, when the catalogue held
+      14 models. It holds 28 on <code>main</code> today.</figcaption>
   </figure>
+</div></section>
+
+<section id="crew"><div class="wrap rise">
+  <p class="eyebrow">On main, newer than release 1.5.7</p>
+  <h2>State a goal in a sentence.<br><span class="grad">Every value says where it came from.</span></h2>
+  <p class="sub"><code>onpar crew "a support agent with tool calls for 20 people"</code> runs four roles
+    over one log: profiler, scout, tuner and critic. Each value is computed, an estimate, assumed or
+    measured. The critic can block and cannot approve. No crew step moves traffic, and a run with no
+    receipt says it is unproven.</p>
+  <figure>
+    <img src="assets/crew.svg" loading="lazy" alt="The crew: your goal goes to four roles, profiler, scout, tuner and critic, over one append-only run log. Every fact is tagged computed, estimate, assumed or measured. The verdict never approves a cutover, and you run the next command.">
+    <figcaption>No model is needed: each role runs plain code.
+      <a href="docs/learn/agents/">Can an AI agent run this for you?</a></figcaption>
+  </figure>
+  <div class="cards">
+    <div class="card">
+      <h3>Start from the use case</h3>
+      <p><code>onpar advise --use-case agent</code> lists each technique as apply, measure first
+        or avoid, with its basis. onpar has reproduced none of the published results.</p>
+    </div>
+    <div class="card">
+      <h3>Load it before you trust it</h3>
+      <p><code>onpar measure --load 1,4,16</code> reports latency percentiles and goodput under
+        concurrent streams, or says the run is not a measurement.</p>
+    </div>
+    <div class="card">
+      <h3>Share a GPU, or be told why not</h3>
+      <p>The Kubernetes operator sizes MIG, time-slicing and HAMi nodes. It refuses MPS, DRA and
+        KAI or Run:ai fractions. None of this has run on a real cluster.</p>
+    </div>
+  </div>
 </div></section>
 
 <section id="run"><div class="wrap rise">
@@ -592,6 +626,7 @@
 <section id="explore"><div class="wrap rise">
   <p class="eyebrow"><i class="silmark"></i>Every catalogue model on every machine</p>
   <h2>Will it fit?</h2>
+  <p class="sub">The catalogue holds 28 models on <code>main</code>, 23 with a verified architecture.</p>
   <p class="sub">Pick a machine and a context. Every number is the solver's output for that
     machine, the same arithmetic <code>onpar fit</code> runs. Use
     <code>onpar fit --explain &lt;model&gt;</code> to see the full breakdown.</p>
@@ -636,6 +671,9 @@
     <tr><td><b>MLA</b></td>
       <td>Apply the GQA formula to a DeepSeek-family model.</td>
       <td><b>64× overestimate</b> for DeepSeek V3. MLA stores a compressed latent, not per-head K/V.</td></tr>
+    <tr><td><b>Hybrid</b></td>
+      <td>Charge every layer for the whole context.</td>
+      <td>About <b>4× over</b> for Qwen3.5 at 32k. Only some layers keep a cache that grows with context.</td></tr>
   </table></div>
 </div></section>
 
@@ -714,6 +752,41 @@
   </figure>
 </div></section>
 
+<section id="concepts"><div class="wrap rise">
+  <p class="eyebrow">Ten concept pages</p>
+  <h2>Each answers one question.</h2>
+  <div class="lessons">
+    <ol>
+      <li><a href="docs/learn/memory/">What does serving a model cost in memory?</a></li>
+      <li><a href="docs/learn/speed/">Why is tokens per second a memory question?</a></li>
+      <li><a href="docs/learn/quantisation/">What does quantisation buy, and what does it cost?</a></li>
+      <li><a href="docs/learn/speculative-decoding/">What is speculative decoding, and when does it hurt?</a></li>
+      <li><a href="docs/learn/batching-and-caching/">How does one server handle many requests?</a></li>
+    </ol>
+    <ol start="6">
+      <li><a href="docs/learn/use-cases/">Which optimisation applies to your kind of work?</a></li>
+      <li><a href="docs/learn/engines/">Which engine, and why are there several?</a></li>
+      <li><a href="docs/learn/gpu-sharing/">How can several workloads share one GPU?</a></li>
+      <li><a href="docs/learn/proving-on-par/">How do you prove a model is on par?</a></li>
+      <li><a href="docs/learn/agents/">Can an AI agent run this for you?</a></li>
+    </ol>
+  </div>
+</div></section>
+
+<section id="status"><div class="wrap rise">
+  <p class="eyebrow">Beta</p>
+  <h2>What is not verified.</h2>
+  <ul class="sub">
+    <li>Nothing in the repo records a run on a datacenter GPU.</li>
+    <li>The repo records no run on a real cluster. CI checks the operator against a throwaway
+      <code>kind</code> cluster with a hand-labelled fake GPU node, where pods never schedule.</li>
+    <li><code>observe</code> has never been pointed at production traffic.</li>
+    <li>KV sizing was checked against llama.cpp only, one request at a time.</li>
+    <li>Throughput is a roofline estimate until you measure it.</li>
+  </ul>
+  <p class="sub"><a href="docs/95-ga-readiness/">GA readiness</a> ranks the blockers.</p>
+</div></section>
+
 <section id="install"><div class="wrap rise">
   <p class="eyebrow">No login, no tokens, no account</p>
   <h2>Try it in ten seconds.</h2>
@@ -737,6 +810,9 @@
     dshakes/tap/onpar</code> installs from the shared tap; the formula is pinned to the release
     tarball by checksum and a clean arm64 runner installs and runs it on every release and
     weekly (the brew-install workflow).</p></div>
+
+  <p class="sub">The released packages are 1.5.7. The crew, the use cases, <code>measure --load</code>
+    and the 28-model catalogue are on <code>main</code>: use the git clone tab.</p>
 
   <div class="tabs" role="tablist">
     <button class="tab" role="tab" aria-selected="true" data-t="uvx">uvx</button>
@@ -790,7 +866,8 @@ const CMDS = {
   brew: [['brew install dshakes/tap/onpar && onpar doctor',
           'macOS, from the shared tap; the formula is pinned to the release tarball by checksum']],
   git:  [['git clone https://github.com/dshakes/onpar && cd onpar', ''],
-         ['PYTHONPATH=src python3 -m onpar.cli fit', 'zero runtime dependencies — stdlib only']],
+         ['PYTHONPATH=src python3 -m onpar.cli fit', 'zero runtime dependencies — stdlib only'],
+         ['PYTHONPATH=src python3 -m onpar.cli crew "a support agent with tool calls for 20 people"', 'state a goal; moves no traffic']],
 };
 function renderCmds(kind){
   document.getElementById('cmds').innerHTML = CMDS[kind].map(([c, note]) => `

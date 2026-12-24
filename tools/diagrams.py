@@ -2234,6 +2234,196 @@ def landscape_2026() -> None:
     save("landscape-2026.svg", p)
 
 
+def sizing_four_ways() -> None:
+    """The four ways KV and weight sizing goes wrong, every figure computed.
+
+    Model shapes come from the catalogue and the arithmetic from `ModelSpec`, so
+    a corrected config or formula moves the picture on the next run.
+    """
+    import dataclasses
+    import sys
+
+    sys.path.insert(0, str(ROOT / "src"))
+    from onpar import catalog
+    from onpar.catalog import QUANT_BITS
+
+    gib = 1024**3
+    moe = catalog.get("qwen3-30b-a3b")
+    active = moe.active_b * 1e9 * QUANT_BITS["q8"] / 8 / gib
+    total = moe.weight_bytes("q8") / gib
+    gqa = catalog.get("llama-3.1-8b")
+    # 32 attention heads and DeepSeek V3's 128 x 128 are from the published
+    # configs; the catalogue keeps only the KV shape.
+    mha = dataclasses.replace(gqa, kv_heads=32).kv_bytes_per_token()
+    mla = catalog.get("deepseek-v3")
+    naive = dataclasses.replace(mla, kv_scheme="gqa", kv_heads=128, head_dim=128)
+    hyb = catalog.get("qwen3.5-9b")
+    every = dataclasses.replace(hyb, kv_full_layers=None, kv_state_elems=0)
+    ctx = 32_768
+
+    rows = [
+        (
+            "MoE: size total parameters, not active",
+            f"{moe.name.split(' (')[0]} weights at q8, {moe.active_b:g}B active "
+            f"of {moe.params_b:g}B",
+            ("sized on active", active, f"{active:.1f} GB"),
+            ("sized on total", total, f"{total:.1f} GB"),
+            f"{total / active:.0f}x under: says it fits when it does not",
+        ),
+        (
+            "GQA: count KV heads, not attention heads",
+            f"{gqa.name}: 32 attention heads, {gqa.kv_heads} KV heads, per token of context",
+            ("attention heads", mha, f"{mha:,} B"),
+            ("KV heads", gqa.kv_bytes_per_token(), f"{gqa.kv_bytes_per_token():,} B"),
+            f"{mha / gqa.kv_bytes_per_token():.0f}x over",
+        ),
+        (
+            "MLA: it stores a compressed latent",
+            f"{mla.name.split(' (')[0]}, per token of context",
+            ("GQA formula", naive.kv_bytes_per_token(), f"{naive.kv_bytes_per_token():,} B"),
+            ("kv_lora_rank", mla.kv_bytes_per_token(), f"{mla.kv_bytes_per_token():,} B"),
+            f"{naive.kv_bytes_per_token() / mla.kv_bytes_per_token():.0f}x over",
+        ),
+        (
+            "Hybrid attention: only some layers grow with context",
+            f"{hyb.name}: {hyb.kv_full_layers} of {hyb.layers} layers are full attention, "
+            "one sequence at 32k",
+            ("every layer", every.kv_bytes(ctx), f"{every.kv_bytes(ctx) / gib:.2f} GB"),
+            ("by layer kind", hyb.kv_bytes(ctx), f"{hyb.kv_bytes(ctx) / gib:.2f} GB"),
+            f"{every.kv_bytes(ctx) / hyb.kv_bytes(ctx):.1f}x over",
+        ),
+    ]
+
+    W, H = 860, 540
+    desc = " ".join(
+        f"{title}. {sub}: {bad[0]} gives {bad[2]}, {good[0]} gives {good[2]}, {verdict}."
+        for title, sub, bad, good, verdict in rows
+    )
+    p = head(W, H, "Four ways sizing goes wrong", desc)
+    for i, (title, sub, bad, good, verdict) in enumerate(rows):
+        y = 48 + i * 116
+        slot = 3 if i == 0 else 2
+        p.append(f'<rect x="28" y="{y}" width="804" height="106" rx="9" fill="var(--panel)"/>')
+        p.append(f'<rect x="28" y="{y}" width="4" height="106" rx="2" fill="var(--s{slot})"/>')
+        p.append(f'<text x="48" y="{y + 23}" class="t" style="font-size:13px">{title}</text>')
+        p.append(f'<text x="48" y="{y + 40}" class="sub">{sub}</text>')
+        top = max(bad[1], good[1])
+        for j, ((label, value, shown), hue) in enumerate(((bad, slot), (good, 0))):
+            by = y + 52 + j * 22
+            w = 360 * value / top
+            p.append(f'<text x="48" y="{by + 10}" class="lb">{label}</text>')
+            p.append(bar(170, by, w, 12, hue, 3))
+            p.append(f'<text x="{178 + w:.0f}" y="{by + 10}" class="m">{shown}</text>')
+        p.append(f'<text x="816" y="{y + 23}" class="lb" text-anchor="end">{verdict}</text>')
+    note(
+        p,
+        28,
+        H - 14,
+        "Computed from the catalogue by onpar's sizing code. GB is 1024^3 bytes. "
+        "KV at 16 bits an element, linear state at 32.",
+    )
+    save("sizing-four-ways.svg", p)
+
+
+def crew_flow() -> None:
+    """`onpar crew`: a sentence in, four roles over one log, a verdict out.
+
+    Static on purpose: the thing to see is who may write what, not motion.
+    """
+    import sys
+
+    sys.path.insert(0, str(ROOT / "src"))
+    from onpar.crew import SCHEMA
+
+    W, H = 860, 450
+    desc = (
+        "You state a goal in one sentence. Four roles run in order over an append-only "
+        "run log: profiler (use case and requirements), scout (sizes the catalogue), "
+        "tuner (engine, settings, techniques) and critic (checks, can block, cannot "
+        "approve). Each fact is tagged computed, estimate, assumed or measured. The "
+        "verdict is BLOCKED or READY TO SERVE, NOT TO CUT OVER, and a person runs the "
+        "next command. No crew step moves traffic."
+    )
+    p = head(W, H, "The crew: agents propose, the solver disposes", desc)
+    small = 'class="t" style="font-size:13px"'
+
+    def arrow(x1: int, y1: int, x2: int, y2: int) -> None:
+        p.append(
+            f'<path d="M {x1} {y1} L {x2} {y2}" stroke="var(--ink2)" stroke-width="1.4" '
+            'fill="none" marker-end="url(#ah)"/>'
+        )
+
+    p.append(
+        '<defs><marker id="ah" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="8" '
+        'markerHeight="8" orient="auto"><path d="M0 0L8 4L0 8z" fill="var(--ink2)"/>'
+        "</marker></defs>"
+    )
+    p.append('<rect x="28" y="52" width="804" height="44" rx="9" fill="var(--panel)"/>')
+    p.append(f'<text x="48" y="79" {small}>your goal</text>')
+    p.append(
+        '<text x="150" y="79" class="m">onpar crew "a support agent with tool calls for '
+        '20 people"</text>'
+    )
+    roles = [
+        ("profiler", "use case,", "requirements"),
+        ("scout", "what fits this", "machine"),
+        ("tuner", "engine, settings,", "techniques"),
+        ("critic", "can block,", "cannot approve"),
+    ]
+    for i, (name, l1, l2) in enumerate(roles):
+        x = 28 + i * 208
+        p.append(f'<rect x="{x}" y="120" width="180" height="76" rx="9" fill="var(--panel)"/>')
+        p.append(f'<rect x="{x}" y="120" width="180" height="4" rx="2" fill="var(--s0)"/>')
+        p.append(f'<text x="{x + 14}" y="146" {small}>{name}</text>')
+        p.append(f'<text x="{x + 14}" y="166" class="sub">{l1}</text>')
+        p.append(f'<text x="{x + 14}" y="181" class="sub">{l2}</text>')
+        if i < 3:
+            arrow(x + 182, 158, x + 205, 158)
+        arrow(x + 90, 198, x + 90, 222)
+    arrow(118, 98, 118, 117)
+
+    p.append(
+        '<rect x="28" y="226" width="804" height="92" rx="9" fill="none" '
+        'stroke="var(--s0)" stroke-width="1.4"/>'
+    )
+    p.append(f'<text x="48" y="250" {small}>run log: events.jsonl, schema {SCHEMA}</text>')
+    p.append(
+        '<text x="48" y="268" class="sub">a fact is a value plus the tool that produced '
+        "it; a model cannot write one</text>"
+    )
+    kinds = [
+        (0, "computed", "arithmetic or a rule"),
+        (2, "estimate", "a roofline"),
+        (3, "assumed", "nobody said"),
+        (1, "measured", "timed on a server"),
+    ]
+    for i, (slot, kind, gloss) in enumerate(kinds):
+        x = 48 + i * 196
+        p.append(f'<rect x="{x}" y="284" width="9" height="9" rx="2.5" fill="var(--s{slot})"/>')
+        p.append(f'<text x="{x + 15}" y="293" class="m">{kind}</text>')
+        p.append(f'<text x="{x + 15}" y="308" class="ax">{gloss}</text>')
+
+    arrow(430, 320, 430, 344)
+    p.append('<rect x="28" y="348" width="440" height="56" rx="9" fill="var(--panel)"/>')
+    p.append(f'<text x="48" y="371" {small}>verdict</text>')
+    p.append('<text x="48" y="391" class="m">BLOCKED  or  READY TO SERVE, NOT TO CUT OVER</text>')
+    arrow(470, 376, 512, 376)
+    p.append(
+        '<rect x="516" y="348" width="316" height="56" rx="9" fill="none" '
+        'stroke="var(--s2)" stroke-width="1.4"/>'
+    )
+    p.append(f'<text x="536" y="371" {small}>you run the next command</text>')
+    p.append('<text x="536" y="391" class="sub">run, measure, observe, distill, prove</text>')
+    note(
+        p,
+        28,
+        H - 22,
+        "No model is needed: each role runs plain code. No crew step starts a server or "
+        "moves traffic.",
+    )
+    save("crew.svg", p)
+
+
 def autotune() -> None:
     """Requirements in, thirteen knobs through three forks, native config out.
 
@@ -2471,7 +2661,7 @@ def loop_animated(figures: pathlib.Path = FIGURES, outs: tuple[pathlib.Path, ...
             "Fit",
             "your hardware",
             f"{f['feasible_models']} of {f['catalogue_models']}",
-            "models fit",
+            "models fit then",
             None,
         ),
         (
@@ -2637,6 +2827,8 @@ if __name__ == "__main__":
     resume_ledger()
     landscape_2026()
     autotune()
+    sizing_four_ways()
+    crew_flow()
     og_card()  # then rasterize to site/assets/og.png, see og_card()
 
     # fit-explorer.json — precomputed solver output for the site's "Will it fit?"
