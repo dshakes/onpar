@@ -1,0 +1,25 @@
+
+  Qwen/Qwen3.5-9B via http://127.0.0.1:8000/v1
+
+    sample 1     44.72 tok/s decode   ttft     53 ms   127 tokens
+    sample 2     44.73 tok/s decode   ttft     35 ms   127 tokens
+    sample 3     44.71 tok/s decode   ttft     34 ms   127 tokens
+    sample 4     44.73 tok/s decode   ttft     34 ms   127 tokens
+    sample 5     44.72 tok/s decode   ttft     34 ms   127 tokens
+
+    median     44.72 tok/s   spread 0.0%
+
+    before: load 0.93 over 4 cores (0.23/core) · busiest: onpar 75%, VLLM::EngineCor 53%, vllm 6%
+    after:  load 1.02 over 4 cores (0.26/core) · busiest: VLLM::EngineCor 55%, vllm 5%
+
+  Usable. Still one machine, one moment, one prompt shape —
+  report it as measured here, not as this model's speed.
+
+  Remembered for the crew: qwen3.5-9b at q8 on vllm.
+  No roofline to compare against: 'qwen3.5-9b' is not in the
+  catalogue, this machine's bandwidth is unknown, or the endpoint
+  reported no usage frame to size the context from.
+
+  wrote 09-measure.json
+
+exit 0

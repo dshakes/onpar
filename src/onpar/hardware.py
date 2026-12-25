@@ -13,7 +13,7 @@ import platform
 import re
 import shutil
 import subprocess
-from dataclasses import asdict, dataclass
+from dataclasses import asdict, dataclass, replace
 from typing import Literal
 
 Kind = Literal["apple", "nvidia", "amd", "tpu", "cpu"]
@@ -170,6 +170,50 @@ def _detect_apple() -> Hardware | None:
     )
 
 
+#: Device name (vendor prefix stripped) -> `hardware_catalog` profile id. Matched
+#: in full: "RTX 4090 Laptop GPU" and "H100 PCIe" are different silicon with
+#: different bandwidth, and must not borrow the desktop or SXM figure.
+_CATALOGUE_CARDS: tuple[tuple[str, str], ...] = (
+    (r"L4", "l4"),
+    (r"L40S", "l40s"),
+    (r"RTX 4090", "rtx-4090"),
+    (r"RTX 5090", "rtx-5090"),
+    (r"A100-(SXM4|PCIE)-40GB", "a100-40"),
+    (r"A100-SXM4-80GB", "a100-80"),
+    (r"H100 80GB HBM3", "h100"),
+    (r"H200", "h200"),
+    (r"B200", "b200"),
+    (r"MI300X( OAM)?", "mi300x"),
+)
+
+
+def _card_profile(name: str) -> str | None:
+    bare = re.sub(r"^((NVIDIA|GeForce|AMD|Instinct)\s+)+", "", name.strip(), flags=re.I)
+    return next((p for rx, p in _CATALOGUE_CARDS if re.fullmatch(rx, bare, re.I)), None)
+
+
+def _catalogue_bandwidth(names: list[str], sizes: list[int]) -> tuple[float | None, str]:
+    """The catalogue's bandwidth for these cards, with the note that says so.
+
+    `(None, "")` unless every card is the same catalogued one and its memory
+    agrees with the profile: unknown stays unknown rather than guessed.
+    """
+    from . import hardware_catalog  # it imports `Hardware` from this module
+
+    ids = {_card_profile(n) for n in names}
+    if len(ids) != 1 or (profile_id := ids.pop()) is None:
+        return None, ""
+    profile = hardware_catalog.get(profile_id)
+    if not all(0.85 <= s / GB / profile.memory_gb <= 1.1 for s in sizes):
+        return None, ""
+    bandwidth = replace(profile, devices=len(sizes)).effective_bandwidth_gbps
+    scaled = f", scaled for {len(sizes)} cards" if len(sizes) > 1 else ""
+    return bandwidth, (
+        f"; {bandwidth:g} GB/s is the hardware catalogue's bandwidth for "
+        f"{profile.name}{scaled}, not a measurement"
+    )
+
+
 def _detect_nvidia() -> Hardware | None:
     if not shutil.which("nvidia-smi"):
         return None
@@ -206,6 +250,7 @@ def _detect_nvidia() -> Hardware | None:
     mixed = len(set(names)) > 1
     name = names[0] if not mixed else f"{names[0]} + {len(names) - 1} other(s)"
     smallest = min(sizes)
+    bandwidth, bw_note = _catalogue_bandwidth(names, sizes)
     return Hardware(
         kind="nvidia",
         name=name,
@@ -219,7 +264,7 @@ def _detect_nvidia() -> Hardware | None:
         # `devices` to size a shard. A 192+64 GiB pair reported ~115 GiB per
         # device and picked shards the 64 GiB card cannot hold.
         usable_bytes=int((smallest * len(gpus) if mixed else total) * 0.90),
-        bandwidth_gbps=None,
+        bandwidth_gbps=bandwidth,
         # Host CPU cores, not GPU cores — this is the denominator `measure.py`
         # uses for load-per-core, and load average is always a host-CPU metric.
         # Hardcoded 0 here used to mean "not tracked" and instead read as "0
@@ -235,7 +280,8 @@ def _detect_nvidia() -> Hardware | None:
             f"{total / 1024**3:.0f} GiB aggregate — tensor parallelism shards evenly"
             if mixed
             else ""
-        ),
+        )
+        + bw_note,
     )
 
 
@@ -333,6 +379,7 @@ def _detect_amd() -> Hardware | None:
     total_bytes = sum(sizes)
     mixed = len(set(names)) > 1
     name = names[0] if not mixed else f"{names[0]} + {len(names) - 1} other(s)"
+    bandwidth, bw_note = _catalogue_bandwidth(names, sizes)
     return Hardware(
         kind="amd",
         name=name,
@@ -340,7 +387,7 @@ def _detect_amd() -> Hardware | None:
         # Same reservation as the NVIDIA path, and the same mixed-rig rule:
         # what a sharded model can use is the smallest card times the count.
         usable_bytes=int((min(sizes) * len(sizes) if mixed else total_bytes) * 0.90),
-        bandwidth_gbps=None,
+        bandwidth_gbps=bandwidth,
         # See the matching comment in `_detect_nvidia`: host CPU cores, not GPU
         # cores.
         cores=os.cpu_count() or 0,
@@ -352,7 +399,8 @@ def _detect_amd() -> Hardware | None:
             f"at {min(sizes) / 1024**3:.0f} GiB × {len(sizes)}, not the aggregate"
             if mixed
             else ""
-        ),
+        )
+        + bw_note,
     )
 
 

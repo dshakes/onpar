@@ -41,7 +41,12 @@ SHA = "ad44e777bcd18fa416d9da3bd8f70d33ebb85d39"
 
 
 def build(model: str = MODEL, *, tmp_path: Path, revision=None, **kw) -> box.Box:
-    """A box built without touching the network."""
+    """A box built without touching the network.
+
+    At 8k context: the 16-bit checkpoint vLLM loads does not fit the 80 GB CUDA
+    target at the 32k default (ADR-0031), and these tests need every target.
+    """
+    kw.setdefault("context", 8192)
     return box.build(
         model,
         today=TODAY,
@@ -288,7 +293,7 @@ def test_the_argv_is_what_the_engine_adapter_produces_for_these_settings(built, 
     hw = profile_by_id(t.target.profile_id).to_hardware()
     p = configure(
         hw,
-        Requirements(Workload.INTERACTIVE, concurrency=8, context=32_768),
+        Requirements(Workload.INTERACTIVE, concurrency=8, context=8192),
         catalog.get(MODEL),
         t.quant,
     )

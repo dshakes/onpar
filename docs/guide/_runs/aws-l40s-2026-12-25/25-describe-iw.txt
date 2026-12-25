@@ -1,0 +1,40 @@
+Status:
+  Conditions:
+    Message:      largest usable accelerator memory among 1 candidate node(s)
+    Reason:       Planned
+    Status:       True
+    Type:         Planned
+    Message:      a replica is available
+    Reason:       Available
+    Status:       True
+    Type:         Ready
+  Engine:         vllm
+  Engine Reason:  no structural reason to prefer another stack. PagedAttention is the best-supported default, and the widest set of models works on it.
+  Gaps:
+    speculative: eagle3 needs a trained draft checkpoint and none was named; a draft model cannot be inferred from the base model. Pass a speculative config carrying "model": "<org>/<draft-repo>" to enable it
+  Knobs:
+    Setting:       context_length
+    Value:         32768
+    Why:           32,768 tokens, as required. Larger costs KV memory for context nobody sends; smaller truncates real requests.
+    Setting:       max_concurrent
+    Value:         32
+    Why:           interactive: headroom for bursts without letting a full batch stretch the gap between tokens past what reads as fluent.
+    Setting:       prefill_chunk
+    Value:         2048
+    Why:           chunked prefill at 2048 tokens: without it, one 32,768-token prompt occupies a full step and every in-flight response stalls behind it. This is the single most effective knob for time-to-first-token under mixed traffic.
+    Setting:       prefix_reuse
+    Value:         False
+    Why:           only 0% of prompt tokens repeat — below 15% the block bookkeeping costs more than the hits return.
+    Setting:       speculative
+    Value:         eagle3
+    Why:           concurrency 8 leaves compute idle between tokens, which is exactly what drafting spends. Expect roughly 1.3–1.8× on interactive traffic; measure it.
+    Setting:       memory_fraction
+    Value:         0.55
+    Why:           weights + KV + overhead is 19.6 GiB of 41.4 GiB usable per device, plus a 8% margin for activation spikes and fragmentation. Derived, not the engine's model-blind default.
+    Setting:       thinking
+    Value:         False
+    Why:           qwen3.5-9b's chat template thinks before answering by default, and a short max_tokens is spent on reasoning with no answer left. Off; --thinking keeps it on.
+  Node:            ip-192-168-29-208.ec2.internal (NVIDIA-L40S)
+  Observed Phase:  shadow
+  Warnings:
+Events:  <none>

@@ -459,7 +459,7 @@
   </div>
 
   <div class="stats">
-    <div class="stat"><div class="n grad">3261</div><div class="l">tests · 2913 Python, 348 Rust</div></div>
+    <div class="stat"><div class="n grad">3329</div><div class="l">tests · 2981 Python, 348 Rust</div></div>
     <div class="stat"><div class="n">0</div><div class="l">bytes of telemetry, egress or accounts</div></div>
     <div class="stat"><div class="n">24</div><div class="l">diagrams, generated and palette-validated</div></div>
     <div class="stat"><div class="n">7</div><div class="l">engines, native config for each</div></div>
@@ -787,7 +787,7 @@
   <p class="eyebrow">Beta</p>
   <h2>What is not verified.</h2>
   <ul class="sub">
-    <li>Nothing in the repo records a run on a datacenter GPU.</li>
+    <li>One recorded run on one datacenter GPU (NVIDIA L40S, 2026-12-25): vLLM and SGLang both served the printed command at about 1,000 tokens/s across 32 streams. It found weights under-counted for those engines; the fix has not been re-run on a GPU.</li>
     <li>The repo records no run on a real cluster. CI checks the operator against a throwaway
       <code>kind</code> cluster with a hand-labelled fake GPU node, where pods never schedule.</li>
     <li><code>observe</code> has never been pointed at production traffic.</li>

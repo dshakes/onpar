@@ -158,6 +158,31 @@ VLLM_LORA_RANKS = (1, 8, 16, 32, 64, 128, 256, 320, 512)
 QUANT_METHODS = {"fp8": "fp8"}
 
 
+#: What an engine that loads a published checkpoint can be handed. None of them
+#: quantises on load: a lower precision is a different checkpoint (AWQ, GPTQ,
+#: FP8) under a different repo name. Measured 2026-12-25 on an L40S: vLLM
+#: 0.35.0 and SGLang 1.0.1 both loaded 17.6 GiB for a 9.65B model planned at q8.
+AS_PUBLISHED = ("fp16", "bf16", "fp8")
+
+#: Formats that exist as converted files: GGUF, or an MLX repo. `fp8` stays on
+#: the list as the catalogue's label for "8-bit"; MLX serves its 8bit repo for
+#: it, and llama.cpp sizes it but has no file by that name.
+_CONVERTED = ("q3", "q4", "q5", "q6", "q8", "fp8", "fp16", "bf16")
+
+#: Which precisions each engine loads, keyed on engine id. The only copy: the
+#: solver, the launcher and the refusal text all read it. Which one a given
+#: model gets is `fit.loadable`. See ADR-0031.
+ENGINE_PRECISIONS: dict[str, tuple[str, ...]] = {
+    "vllm": AS_PUBLISHED,
+    "sglang": AS_PUBLISHED,
+    "llm-d": AS_PUBLISHED,
+    "vllm-tpu": AS_PUBLISHED,
+    "mlx": _CONVERTED,
+    "llama.cpp": _CONVERTED,
+    "ollama": _CONVERTED,
+}
+
+
 #: Tool-call parser name for vLLM, keyed on substrings of HuggingFace repo names.
 #: First match wins; more-specific entries appear before any that are substrings
 #: of them (e.g. Qwen3-Coder before plain Qwen/, DeepSeek-V3.1 before V3).

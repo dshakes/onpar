@@ -1,0 +1,14 @@
+
+Qwen3.5 9B @ q8, 32,768 ctx, concurrency 8
+
+  weights   9.65B params x 8 bits / 8           =    9.0 GB
+  kv cache  32,768 B/tok x 32,768 tok x 8   =    8.4 GB   (GQA)
+            8 of 32 layers are full attention; the rest keep a fixed-size state, 0.049 GB per sequence (included)
+  overhead  8% of weights + 1.5 GB floor      =    2.2 GB
+  --------------------------------------------------------------
+  required                                            19.6 GB
+  usable                                              40.5 GB
+  headroom                                            20.9 GB
+
+  verdict: FITS
+

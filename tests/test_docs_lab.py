@@ -1984,8 +1984,7 @@ def test_fit_explorer_rows_match_solver(profile_id, ctx, conc, model_id, explore
     """The precomputed JSON must agree with a fresh solve on every field the page
     renders: quant, weights_gb, kv_gb, total_gb, feasibility, and tok/s."""
     from onpar import catalog
-    from onpar.catalog import QUANT_BITS
-    from onpar.fit import best_quant, solve
+    from onpar.fit import best_quant, size
     from onpar.hardware_catalog import get as get_profile
 
     key = f"{profile_id}/{ctx}/{conc}"
@@ -2015,10 +2014,9 @@ def test_fit_explorer_rows_match_solver(profile_id, ctx, conc, model_id, explore
         assert tps_json == expected_tps, f"{model_id} @ {key}: tps"
     else:
         assert ok_json is False, f"{model_id} @ {key}: JSON says feasible, solver says it is not"
-        # Smallest-quant probe to recover the stored bytes.
-        smallest = min(m.quants, key=lambda q: QUANT_BITS[q])
-        probe = solve(m, smallest, hw, ctx, conc)
-        assert quant_json == smallest, f"{model_id} @ {key}: rejected quant"
+        # The smallest precision the planned engine loads, to recover the bytes.
+        probe = size(m, hw, ctx, conc)
+        assert quant_json == probe.quant, f"{model_id} @ {key}: rejected quant"
         assert w_json == round(probe.weight_bytes / GB, 1), (
             f"{model_id} @ {key}: rejected weights_gb"
         )

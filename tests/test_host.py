@@ -176,8 +176,12 @@ def test_more_context_never_opens_up_more_options():
 
 
 def test_a_forced_quant_is_honoured():
-    s = survey(QWEN, quant="q4", context=8192)
-    assert s.options and all(o.fit.quant == "q4" for o in s.options)
+    s = survey(QWEN, quant="fp16", context=8192)
+    assert s.options and all(o.fit.quant == "fp16" for o in s.options)
+    # vLLM serves every shape here and loads no q4 file (ADR-0031). This used to
+    # quote q4 prices for a command that loaded 16 bits.
+    with pytest.raises(ValueError, match="cannot load"):
+        survey(QWEN, quant="q4", context=8192)
 
 
 # --------------------------------------------------------------------------- #
@@ -492,14 +496,15 @@ def test_multi_device_shapes_are_costed_at_the_parallelism_the_plan_uses():
     offer = host.Offer("h100-x4", "4x H100 80 GB", 11.60)
     hw = profile_by_id("h100-x4").to_hardware()
 
-    aggregate = fitmod.solve(m, "q8", hw, 8192, 4)
-    real = host._rescored_for_parallelism(aggregate, offer, m, "q8", 8192, 4)
+    # One request: at 16 bits, four no longer fit on a single 80 GB card.
+    aggregate = fitmod.solve(m, "fp16", hw, 8192, 1)
+    real = host._rescored_for_parallelism(aggregate, offer, m, "fp16", 8192, 1)
     assert real.tokens_per_sec < aggregate.tokens_per_sec, (
         "a model that fits on one device must not be costed on four cards' bandwidth"
     )
     single = profile_by_id("h100").to_hardware()
     assert real.tokens_per_sec == pytest.approx(
-        fitmod.solve(m, "q8", single, 8192, 4).tokens_per_sec, rel=0.02
+        fitmod.solve(m, "fp16", single, 8192, 1).tokens_per_sec, rel=0.02
     )
 
 
@@ -509,13 +514,14 @@ def test_a_shape_that_genuinely_needs_every_device_is_not_re_costed():
     from onpar import fit as fitmod
     from onpar.hardware_catalog import get as profile_by_id
 
-    big = catalog.get("qwen3-235b-a22b")
+    big = catalog.get("llama-3.3-70b")
     offer = host.Offer("h100-x4", "4x H100 80 GB", 11.60)
     hw = profile_by_id("h100-x4").to_hardware()
-    f = fitmod.solve(big, "q4", hw, 8192, 4)
+    f = fitmod.solve(big, "fp16", hw, 8192, 4)
+    assert f.feasible
     if f is None or not f.tokens_per_sec:
         pytest.skip("no fit to compare")
-    assert host._rescored_for_parallelism(f, offer, big, "q4", 8192, 4).tokens_per_sec == (
+    assert host._rescored_for_parallelism(f, offer, big, "fp16", 8192, 4).tokens_per_sec == (
         f.tokens_per_sec
     )
 
@@ -567,11 +573,11 @@ def test_a_shape_that_does_not_fit_its_own_parallelism_is_dropped_not_quoted():
     hw = profile_by_id("h100-x4").to_hardware()
     ctx, conc = 32768, 64
 
-    aggregate = fitmod.solve(m, "q8", hw, ctx, conc)
+    aggregate = fitmod.solve(m, "fp16", hw, ctx, conc)
     assert aggregate and aggregate.feasible, "the premise: it fits across four devices"
 
     knob = configure(
-        hw, Requirements(Workload.INTERACTIVE, concurrency=conc, context=ctx), m, "q8"
+        hw, Requirements(Workload.INTERACTIVE, concurrency=conc, context=ctx), m, "fp16"
     ).get(Setting.TENSOR_PARALLEL)
     # The root fix: the full footprint does not fit one device, so the planner
     # must NOT narrow to one. Before it did, on exactly this shape.
@@ -587,7 +593,7 @@ def test_a_shape_that_does_not_fit_its_own_parallelism_is_dropped_not_quoted():
     # the drop existed to protect: the quoted throughput may not exceed the
     # aggregate estimate, because bandwidth aggregates sub-linearly and a row
     # that quoted more would be pricing hardware the artifact does not deliver.
-    rescored = host._rescored_for_parallelism(aggregate, offer, m, "q8", ctx, conc)
+    rescored = host._rescored_for_parallelism(aggregate, offer, m, "fp16", ctx, conc)
     assert rescored is not None, "a shape whose command matches its footprint is quotable"
     assert rescored.tokens_per_sec is not None and aggregate.tokens_per_sec is not None
     assert rescored.tokens_per_sec <= aggregate.tokens_per_sec + 1e-6, (

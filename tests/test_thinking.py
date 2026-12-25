@@ -121,7 +121,7 @@ def test_a_quoted_reasoning_flag_is_refused(tmp_path, monkeypatch):
 
 @pytest.mark.parametrize("model_id", REASONING)
 def test_a_reasoning_model_is_planned_with_thinking_off(model_id):
-    knob = plan(H100, Requirements(Workload.INTERACTIVE), catalog.get(model_id), "q4").get(
+    knob = plan(H100, Requirements(Workload.INTERACTIVE), catalog.get(model_id), "fp16").get(
         Setting.THINKING
     )
     assert knob is not None and knob.value is False
@@ -130,19 +130,19 @@ def test_a_reasoning_model_is_planned_with_thinking_off(model_id):
 
 def test_thinking_kept_on_when_asked():
     req = Requirements(Workload.INTERACTIVE, thinking=True)
-    knob = plan(H100, req, catalog.get("qwen3-32b"), "q4").get(Setting.THINKING)
+    knob = plan(H100, req, catalog.get("qwen3-32b"), "fp16").get(Setting.THINKING)
     assert knob is not None and knob.value is True
 
 
 @pytest.mark.parametrize("thinking", [False, True])
 def test_a_model_without_a_reasoning_phase_gets_no_thinking_knob(thinking):
     req = Requirements(Workload.INTERACTIVE, thinking=thinking)
-    assert plan(H100, req, catalog.get("llama-3.1-8b"), "q4").get(Setting.THINKING) is None
+    assert plan(H100, req, catalog.get("llama-3.1-8b"), "fp16").get(Setting.THINKING) is None
     assert plan(H100, req).get(Setting.THINKING) is None, "no model, nothing to switch off"
 
 
 def test_vllm_plan_command_carries_the_flag_and_no_gap():
-    p = plan(H100, Requirements(Workload.INTERACTIVE), catalog.get("qwen3-32b"), "q4")
+    p = plan(H100, Requirements(Workload.INTERACTIVE), catalog.get("qwen3-32b"), "fp16")
     argv, gaps = p.command("Qwen/Qwen3-32B")
     assert argv[argv.index("--default-chat-template-kwargs") + 1] == OFF
     assert not [g for g in gaps if g.startswith("thinking")]

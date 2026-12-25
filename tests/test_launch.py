@@ -851,7 +851,7 @@ def test_forcing_an_engine_the_hardware_actually_runs_does_not_refuse(tmp_path):
     """The gate must not reject a legitimate forced choice — only a mismatch."""
     out = launch.plan(
         "llama-3.1-8b",
-        quant="q4",
+        quant="fp16",
         engine="vllm",
         hw=H100,
         context=8192,

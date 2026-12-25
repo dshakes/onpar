@@ -54,7 +54,7 @@ from enum import StrEnum
 from . import catalog, fit, hardware, hardware_catalog, intent
 from .advise import Suggestion, suggest
 from .hardware import Hardware
-from .plan import Plan, Requirements, Workload, plan
+from .plan import Plan, Requirements, Workload, _pick_engine, plan
 
 __all__ = [
     "Session",
@@ -413,8 +413,10 @@ class Session:
         m = catalog.get(self.model_id) if self.model_id else None
         quant = None
         if m is not None:
-            f = fit.best_quant(m, self.hw, self.requirements.context, self.requirements.concurrency)
-            quant = f.quant if f else m.quants[0]
+            r = self.requirements
+            engine = _pick_engine(self.hw, r)[0].value
+            f = fit.best_quant(m, self.hw, r.context, r.concurrency, engine)
+            quant = f.quant if f else fit.loadable(m, engine)[0]
         return plan(self.hw, self.requirements, m, quant)
 
     def _worth_asking(self) -> str | None:

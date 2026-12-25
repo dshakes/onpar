@@ -61,7 +61,15 @@ from .catalog import ModelSpec
 from .engines import Setting, adapter_for
 from .fit import Fit
 from .hardware_catalog import get as profile_by_id
-from .k8s.reconcile import DEFAULT_PORT, IMAGES, PORTS, deployment_for
+from .k8s.reconcile import (
+    DEFAULT_PORT,
+    IMAGES,
+    PORTS,
+    WEIGHTS_NOTE,
+    deployment_for,
+    image_note,
+    service_for,
+)
 from .launch import Refusal, resolve_weights
 from .plan import Knob, Plan, Requirements, Workload
 from .plan import plan as configure
@@ -579,27 +587,18 @@ def _kubernetes(head: list[str], t: TargetPlan, p: Plan, image: str, port: int) 
     container = dep["spec"]["template"]["spec"]["containers"][0]
     container["image"] = image
     container["ports"] = [{"containerPort": port}]
-    # SGLang binds 127.0.0.1 by default, which in a pod is reachable by nothing.
-    container["command"] = list(container["command"]) + ["--host", CONTAINER_HOST]
     if (resource := GPU_RESOURCE.get(t.target.id)) is not None:
         count = next(iter(container["resources"]["limits"].values()))
         container["resources"] = {"limits": {resource: count}}
 
-    labels = dep["spec"]["selector"]["matchLabels"]
-    service = {
-        "apiVersion": "v1",
-        "kind": "Service",
-        "metadata": {
-            "name": dep["metadata"]["name"],
-            "namespace": dep["metadata"]["namespace"],
-            "labels": labels,
-        },
-        "spec": {
-            "selector": labels,
-            "ports": [{"name": "http", "port": port, "targetPort": port}],
-        },
-    }
-    return "\n".join([_commented(head), ""] + _yaml(dep) + ["---"] + _yaml(service) + [""])
+    # The annotation was written for the operator's image; a target may swap it.
+    annotations = dep["metadata"]["annotations"]
+    annotations.pop("onpar.dev/image", None)
+    head = [*head, *_field("WEIGHTS", WEIGHTS_NOTE)]
+    if note := image_note(image):
+        annotations["onpar.dev/image"] = note
+        head += _field("IMAGE", note)
+    return "\n".join([_commented(head), "", *_yaml(dep), "---", *_yaml(service_for(dep)), ""])
 
 
 def _native(head: list[str], t: TargetPlan, argv: list[str], install: str) -> list[tuple[str, str]]:
@@ -664,19 +663,19 @@ def _solve(
     profile = profile_by_id(target.profile_id)
     hw = profile.to_hardware()
 
+    engine = fit.recommend_runtime(hw, ctx, conc)[0]
     if quant is None:
-        sized = fit.best_quant(model, hw, ctx, conc)
-        if sized is None:
-            smallest = min(model.quants, key=lambda q: catalog.QUANT_BITS[q])
-            f = fit.solve(model, smallest, hw, ctx, conc)
+        sized = fit.size(model, hw, ctx, conc, engine)
+        if not sized.feasible:
             return Skipped(
                 target,
-                f"{model.name} does not fit {profile.name}: even at {smallest} it "
-                f"needs {f.total_bytes / GB:.1f} GB against "
-                f"{f.usable_bytes / GB:.1f} GB usable, at {ctx:,} ctx x{conc}",
+                f"{model.name} does not fit {profile.name}: even at {sized.quant} it "
+                f"needs {sized.total_bytes / GB:.1f} GB against "
+                f"{sized.usable_bytes / GB:.1f} GB usable, at {ctx:,} ctx x{conc}. "
+                f"{fit.ways_out(sized, hw)}".rstrip(),
             )
     else:
-        sized = fit.solve(model, quant, hw, ctx, conc)
+        sized = fit.solve(model, quant, hw, ctx, conc, engine)
         if not sized.feasible:
             return Skipped(
                 target,
@@ -911,8 +910,16 @@ def build(
     skipped: list[Skipped] = []
     repos: dict[str, list[str]] = {}
 
+    unloadable: fit.UnloadablePrecision | None = None
     for target in targets:
-        solved = _solve(model, target, quant, context, concurrency)
+        try:
+            solved = _solve(model, target, quant, context, concurrency)
+        except fit.UnloadablePrecision as e:
+            # One box spans engines: q4 is real on Metal and not on CUDA. The
+            # target is reported as skipped, and the call is refused only when
+            # no target could take the precision.
+            unloadable = e
+            solved = Skipped(target, str(e))
         if isinstance(solved, Skipped):
             skipped.append(solved)
             continue
@@ -954,6 +961,8 @@ def build(
         built.append(replace(t, files=tuple(_files_for(model, generated, t, p, proof))))
         repos.setdefault(resolved.repo, []).append(target.id)
 
+    if not built and unloadable is not None:
+        raise unloadable
     if not built:
         detail = "; ".join(f"{s.target.id}: {s.reason}" for s in skipped)
         raise ValueError(f"no target could be built for {model.id!r} — {detail}")
@@ -1203,6 +1212,8 @@ def demo() -> None:
         cache = Path(tmp) / "weights.json"
         box = build(
             "qwen3-30b-a3b",
+            # Short enough that the 16-bit checkpoint fits the 80 GB CUDA target.
+            context=8192,
             today="2026-07-28",
             exists=lambda r: True,
             revision=lambda r: "a" * 40 if r.startswith("Qwen/") else None,

@@ -149,12 +149,8 @@ def _make_context(model_id: str | None = None) -> Context:
         feasible, _ = fit.rank(hw, 32768, 1)
         m = feasible[0].model if feasible else min(models, key=lambda x: x.params_b)
 
-    best = fit.best_quant(m, hw, 32768, 1)
-    if best is None:
-        q = min(m.quants, key=lambda q_: QUANT_BITS[q_])
-        f = solve(m, q, hw, 32768, 1)
-    else:
-        f, q = best, best.quant
+    f = fit.size(m, hw, 32768, 1)
+    q = f.quant
 
     return Context(hw=hw, models=models, model=m, quant=q, fit=f)
 
@@ -1581,7 +1577,7 @@ def _serving_4(ctx: Context) -> LessonResult:
         "",
         f"  That is a real {p.engine.value} invocation. Uninstall onpar and it still runs.",
         "  A wrapper would tie your serving to this tool, so onpar never emits one.",
-        f"  `onpar run --dry-run {m.id}` prints this plan without starting it.",
+        f"  `onpar run --dry-run {m.id}` prints it without starting it.",
     ]
     return LessonResult(
         id="serving.4",
@@ -1756,7 +1752,7 @@ def _hosting_1(ctx: Context) -> LessonResult:
             f" ${o.offer.usd_per_hour:6.2f}/h" + (f"  ~${cpm:,.2f}/Mtok" if cpm else "")
         )
     lines = [
-        f"  lesson hosting·1 · run {m.name} here, rented, or managed",
+        f"  lesson hosting·1 · run {m.name} here, rented or managed",
         "",
         f"  Here: {'it fits' if ctx.fit.feasible else 'it does not fit'} your {ctx.hw.name}"
         f" at {ctx.quant}.",
@@ -1800,7 +1796,13 @@ def _hosting_2(ctx: Context) -> LessonResult:
     for t in box.TARGETS:
         r = box._solve(m, t, None, CTX, 1)
         if isinstance(r, box.Skipped):
-            rows += [f"    {t.id:<13} refused"] + _wrap(r.reason, indent="      ")[:2]
+            f = fit.size(m, _profile(t.profile_id)[1], CTX, 1)
+            figs[f"{t.id}_total_gb"] = round(f.total_bytes / GB, 1)
+            figs[f"{t.id}_usable_gb"] = round(f.usable_bytes / GB, 1)
+            rows.append(
+                f"    {t.id:<13} refused: {f.engine} loads {f.quant}, {f.total_bytes / GB:.1f} GB"
+                f" of {f.usable_bytes / GB:.1f} GB usable"
+            )
             continue
         cls, f, p = r
         figs[f"{t.id}_total_gb"] = round(f.total_bytes / GB, 1)
@@ -1894,6 +1896,7 @@ def _hosting_3(ctx: Context) -> LessonResult:
         ((m, r) for m in with_repo if k8s_controller._ready(r := run(m)[0])),
         (with_repo[-1], run(with_repo[-1])[0]),
     )
+    sized_at = fit.loadable(good, str(ok.status.get("engine", "vllm")))[0]
     bad, bad_cond = run(biggest)
     applies_ok = k8s_controller._ready(ok)
     applies_bad = k8s_controller._ready(bad)
@@ -1913,8 +1916,8 @@ def _hosting_3(ctx: Context) -> LessonResult:
         *_wrap(str(bad_cond.get("message", "")), indent="    ")[:2],
         f"    applied: {'yes' if applies_bad else 'no'}",
         "",
-        f"  The workload names no quant, so it sizes {good.quants[0]}, the first one",
-        "  the catalogue lists. The container runs the engine natively. llm-d puts",
+        f"  The engine loads the checkpoint as published, so it is sized at {sized_at}.",
+        "  The container runs the engine natively. llm-d puts",
         "  vLLM pods behind an InferencePool; that pool and its balancing",
         "  belong to llm-d and the Gateway API, not to onpar (ADR-0015).",
     ]
@@ -2280,12 +2283,8 @@ def demo() -> None:
     for _, hw in [("apple", apple), ("nvidia", nvidia)]:
         feasible, _ = fit.rank(hw, 32768, 1)
         m = feasible[0].model if feasible else min(models, key=lambda x: x.params_b)
-        best = fit.best_quant(m, hw, 32768, 1)
-        if best is None:
-            q = min(m.quants, key=lambda q_: QUANT_BITS[q_])
-            f = solve(m, q, hw, 32768, 1)
-        else:
-            f, q = best, best.quant
+        f = fit.size(m, hw, 32768, 1)
+        q = f.quant
         ctx = Context(hw=hw, models=models, model=m, quant=q, fit=f)
 
         for lesson in LESSONS:
@@ -2327,12 +2326,8 @@ def demo() -> None:
     hw = apple
     feasible, _ = fit.rank(hw, 32768, 1)
     m = feasible[0].model if feasible else min(models, key=lambda x: x.params_b)
-    best = fit.best_quant(m, hw, 32768, 1)
-    if best is None:
-        q = min(m.quants, key=lambda q_: QUANT_BITS[q_])
-        f = solve(m, q, hw, 32768, 1)
-    else:
-        f, q = best, best.quant
+    f = fit.size(m, hw, 32768, 1)
+    q = f.quant
     ctx = Context(hw=hw, models=models, model=m, quant=q, fit=f)
 
     for lesson in LESSONS:

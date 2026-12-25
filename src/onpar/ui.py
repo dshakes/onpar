@@ -72,6 +72,7 @@ def _where(model_id: str, ctx: str, conc: int) -> dict:
                 "name": p.profile_name,
                 "feasible": p.feasible,
                 "quant": p.fit.quant if p.fit else None,
+                "engine": p.fit.engine if p.fit else None,
                 "total_gb": round(p.fit.total_bytes / GB, 1) if p.fit else None,
                 "tokens_per_sec": round(p.tokens_per_sec) if p.tokens_per_sec else None,
                 # $/Mtok divides by this, not by the single-stream figure above.

@@ -1,0 +1,8 @@
+[2026-12-25 04:55:59] server_args={'model_path': 'Qwen/Qwen3.5-9B', 'tokenizer_path': 'Qwen/Qwen3.5-9B', 'tokenizer_mode': 'auto', 'tokenizer_backend': 'huggingface', 'tokenizer_worker_num': 1, 'detokenizer_worker_num': 1, 'skip_tokenizer_init': False, 'load_format': 'auto', 'model_loader_extra_config': '{}', 'trust_remote_code': False, 'context_length': 32768, 'is_embedding': False, 'enable_multi
+[2026-12-25 04:59:47 PID163] Load weight end. elapsed=212.14 s, type=Qwen3_5ForConditionalGeneration, avail mem=26.26 GB, mem usage=17.62 GB.
+[2026-12-25 04:59:48 PID163] Mamba Cache is allocated. max_mamba_cache_size: 32, conv_state size: 0.04GB, ssm_state size: 1.55GB 
+[2026-12-25 04:59:51 PID163] KV Cache is allocated. dtype: torch.bfloat16, #tokens: 171847, K size: 2.62 GB, V size: 2.62 GB
+[2026-12-25 04:59:51 PID163] Memory pool end. avail mem=19.41 GB
+[2026-12-25 05:00:44 PID163] max_total_num_tokens=171847, chunked_prefill_size=2048, max_prefill_tokens=16384, max_running_requests=32, context_len=32768, available_gpu_mem=18.24 GB
+[2026-12-25 05:01:01 PID163] Prefill batch, #new-seq: 1, #new-token: 82, #cached-token: 0, full token usage: 0.00, mamba usage: 0.06, #running-req: 0, #queue-req: 0, #pending-token: 0, cuda graph: True, input throughput (token/s): 5.01
+[2026-12-25 05:01:07 PID163] Prefill batch, #new-seq: 1, #new-token: 28, #cached-token: 0, full token usage: 0.00, mamba usage: 0.06, #running-req: 1, #queue-req: 0, #pending-token: 0, cuda graph: True, input throughput (token/s): 4.39

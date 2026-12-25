@@ -2,6 +2,7 @@
 Llama 3.1 8B @ q8, 32,768 ctx, concurrency 1
 
   weights   8.03B params x 8 bits / 8           =    7.5 GB
+            8 bits: llama.cpp loads weights already converted to q8
   kv cache  131,072 B/tok x 32,768 tok x 1   =    4.0 GB   (GQA)
   overhead  8% of weights + 1.5 GB floor      =    2.1 GB
   --------------------------------------------------------------

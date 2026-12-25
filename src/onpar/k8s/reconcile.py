@@ -42,8 +42,10 @@ __all__ = [
     "demo",
     "deployment_for",
     "dns_label",
+    "image_note",
     "reconcile",
     "select_node",
+    "service_for",
 ]
 
 #: Rollout phases, least to most exposure. Ordering is what makes "lower" and
@@ -73,6 +75,45 @@ IMAGES = {
 #: Port each engine serves on by default.
 PORTS = {Engine.SGLANG: 30000}
 DEFAULT_PORT = 8000
+
+#: Served by vLLM (and so llm-d and vllm-tpu) and by SGLang. Not `/v1/models`,
+#: which some servers answer from static config before the weights are loaded.
+HEALTH_PATH = "/health"
+PROBE_PERIOD_SECONDS = 10
+#: Calibration knob: how long a pod may take to download and load its weights
+#: before the kubelet restarts it. The 2026-12-25 L40S run took 117 s to
+#: download and 164-212 s to load a 9B model; larger weights on a slower link
+#: take many times that, and a budget that is too short restarts a healthy load
+#: forever, so this is generous.
+STARTUP_BUDGET_SECONDS = 30 * 60
+#: Where the engine images (which run as root) keep the Hugging Face cache.
+HF_HOME = "/root/.cache/huggingface"
+#: Calibration knob: ceiling on `/dev/shm`, which the engine's worker processes
+#: use to pass tensors. A memory-backed emptyDir only uses what is written.
+SHM_LIMIT = "8Gi"
+
+#: Engine versions seen behind `:latest` in the recorded run. Provenance text
+#: only; nothing reads a version back out.
+_RECORDED = {"vllm/vllm-openai": "vLLM 0.35.0", "lmsysorg/sglang": "SGLang 1.0.1"}
+
+WEIGHTS_NOTE = (
+    f"weights are cached in an emptyDir at {HF_HOME}: a container restart keeps them, "
+    f"a new pod downloads them again. A PersistentVolumeClaim is your choice (storage "
+    f"classes are cluster-specific); mount it at {HF_HOME} in place of the hf-cache emptyDir"
+)
+
+
+def image_note(image: str) -> str:
+    """What to say about an unpinned image tag; empty when it is pinned."""
+    repo, _, tag = image.rpartition(":")
+    if tag != "latest":
+        return ""
+    seen = _RECORDED.get(repo)
+    return (
+        "the image tag is unpinned (:latest), so a later pull may run a different engine; "
+        "pin a tag or digest before relying on it"
+        + (f". onpar's recorded run of 2026-12-25 used {seen}" if seen else "")
+    )
 
 
 @dataclass(frozen=True, slots=True)
@@ -157,7 +198,7 @@ def _num(spec: dict[str, Any], key: str, default: float, cast=int) -> Any:
         return cast(default)
     try:
         return cast(raw)
-    except (TypeError, ValueError):
+    except (TypeError, ValueError, OverflowError):
         return cast(default)
 
 
@@ -280,6 +321,12 @@ def deployment_for(
     resource = "google.com/tpu" if p.engine is Engine.VLLM_TPU else gpu_resource
     resources: dict[str, Any] = {"limits": {resource: count, **(gpu_limits or {})}}
 
+    # Without this SGLang listens on 127.0.0.1, where neither the kubelet's
+    # probes nor the Service can reach it.
+    command = [*argv, "--host", "0.0.0.0"]  # noqa: S104 - inside a pod's network namespace
+    health = {"httpGet": {"path": HEALTH_PATH, "port": port}, "timeoutSeconds": 5}
+    note = image_note(image)
+
     return {
         "apiVersion": "apps/v1",
         "kind": "Deployment",
@@ -294,6 +341,8 @@ def deployment_for(
                 "onpar.dev/engine-reason": p.engine_why,
                 "onpar.dev/standalone": "these args are the engine's own; "
                 "this Deployment runs with onpar uninstalled",
+                "onpar.dev/weights-cache": WEIGHTS_NOTE,
+                **({"onpar.dev/image": note} if note else {}),
                 # What the engine could NOT express. `gaps` was computed on the
                 # line above and returned to the caller, and every other artifact
                 # surfaces it — launch.json's `not_expressed`, the box README,
@@ -307,6 +356,11 @@ def deployment_for(
         },
         "spec": {
             "replicas": replicas,
+            # The pod is pinned to one node and holds its accelerators, so a
+            # rolling update's surge pod can never schedule: the old one keeps
+            # serving and the new one stays Pending forever. Recreate costs a
+            # reload of downtime and actually finishes.
+            "strategy": {"type": "Recreate"},
             "selector": {"matchLabels": labels},
             "template": {
                 "metadata": {"labels": labels},
@@ -329,15 +383,70 @@ def deployment_for(
                             # vllm-tpu and sglang exec "$@" and prepend nothing,
                             # rocm/vllm has no ENTRYPOINT at all. Overriding is
                             # the only form that does not depend on any of that.
-                            "command": list(argv),
+                            "command": command,
+                            "env": [{"name": "HF_HOME", "value": HF_HOME}],
                             "ports": [{"containerPort": port}],
                             "resources": resources,
+                            # No livenessProbe: a busy engine can answer late,
+                            # and killing it costs a full reload. One that
+                            # crashes exits and is restarted anyway.
+                            "startupProbe": {
+                                **health,
+                                "periodSeconds": PROBE_PERIOD_SECONDS,
+                                "failureThreshold": STARTUP_BUDGET_SECONDS // PROBE_PERIOD_SECONDS,
+                            },
+                            "readinessProbe": {
+                                **health,
+                                "periodSeconds": PROBE_PERIOD_SECONDS,
+                                "failureThreshold": 3,
+                            },
+                            "volumeMounts": [
+                                {"name": "hf-cache", "mountPath": HF_HOME},
+                                {"name": "dshm", "mountPath": "/dev/shm"},  # noqa: S108
+                            ],
                         }
+                    ],
+                    "volumes": [
+                        {"name": "hf-cache", "emptyDir": {}},
+                        {"name": "dshm", "emptyDir": {"medium": "Memory", "sizeLimit": SHM_LIMIT}},
                     ],
                 },
             },
         },
     }, list(gaps)
+
+
+def service_for(deployment: dict[str, Any]) -> dict[str, Any]:
+    """The ClusterIP Service that makes a `deployment_for` pod reachable by name."""
+    meta = deployment["metadata"]
+    labels = deployment["spec"]["selector"]["matchLabels"]
+    container = deployment["spec"]["template"]["spec"]["containers"][0]
+    port = container["ports"][0]["containerPort"]
+    return {
+        "apiVersion": "v1",
+        "kind": "Service",
+        "metadata": {"name": meta["name"], "namespace": meta["namespace"], "labels": labels},
+        "spec": {
+            "type": "ClusterIP",
+            "selector": labels,
+            "ports": [{"name": "http", "port": port, "targetPort": port}],
+        },
+    }
+
+
+def _mapping(value: object, what: str) -> dict[str, Any]:
+    """`value` as a mapping; absent is empty, any other shape is refused."""
+    if value is None:
+        return {}
+    if not isinstance(value, dict):
+        raise ValueError(f"{what} must be a mapping, got {value!r:.80}")
+    return value
+
+
+def _string(value: object, what: str) -> str:
+    if not isinstance(value, str):
+        raise ValueError(f"{what} must be a string, got {value!r:.80}")
+    return value
 
 
 def reconcile(
@@ -360,12 +469,18 @@ def reconcile(
     Returns:
         A [`Reconciled`]. Check `demote_to` — a non-None value is a rollback the
         controller should apply to `spec.phase` without asking.
+
+    Raises:
+        ValueError: a field has a shape that cannot be read, naming the value.
     """
-    meta = obj.get("metadata", {})
-    spec = obj.get("spec", {}) or {}
-    name = meta.get("name", "workload")
-    namespace = meta.get("namespace", "default")
-    model = spec.get("model", "")
+    obj = _mapping(obj, "the workload")
+    meta = _mapping(obj.get("metadata"), "metadata")
+    spec = _mapping(obj.get("spec"), "spec")
+    annotations = _mapping(meta.get("annotations"), "metadata.annotations")
+    _mapping(spec.get("nodeSelector"), "spec.nodeSelector")
+    name = _string(meta.get("name", "workload"), "metadata.name")
+    namespace = _string(meta.get("namespace", "default"), "metadata.namespace")
+    model = _string(spec.get("model") or "", "spec.model")
     phase = spec.get("phase", "shadow")
 
     def condition(t: str, ok: bool, reason: str, message: str) -> dict[str, str]:
@@ -383,7 +498,7 @@ def reconcile(
 
     # A fraction asked for on the workload would be silently replaced by whole
     # cards. A rollback still goes through: it applies nothing.
-    fraction = fraction_refusal(meta.get("annotations") or {})
+    fraction = fraction_refusal(annotations)
     if fraction and not regressed:
         return Reconciled(
             status={"conditions": [condition("Ready", False, "UnsizedGpuFraction", fraction)]}
@@ -534,7 +649,8 @@ def reconcile(
         ),
         *([condition("Ready", False, "Pending", "no replica is available yet")] if ok else []),
     ]
-    return Reconciled(objects=(obj_dep,) if obj_dep else (), status=status)
+    objects = (obj_dep, service_for(obj_dep)) if obj_dep else ()
+    return Reconciled(objects=objects, status=status)
 
 
 def demo() -> None:
@@ -584,6 +700,7 @@ def demo() -> None:
     dep = r.objects[0]
     assert dep["kind"] == "Deployment" and dep["metadata"]["namespace"] == "ml"
     assert dep["spec"]["template"]["spec"]["containers"][0]["image"].startswith("vllm/")
+    assert r.objects[1]["kind"] == "Service"
     # Every knob explains itself — this is the point of the status subresource.
     assert r.status["knobs"] and all(len(k["why"]) > 30 for k in r.status["knobs"])
 

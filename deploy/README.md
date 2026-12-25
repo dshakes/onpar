@@ -66,6 +66,21 @@ the Deployment reports an available replica. The Deployment is pinned with a
 image tag is unpinned (`:latest`) by default, and the CRD has no image field yet,
 so it cannot be pinned from the InferenceWorkload.
 
+Alongside the Deployment the controller applies a ClusterIP Service of the same
+name, so the engine is reachable inside the cluster at
+`http://<name>.<namespace>:8000` (30000 for SGLang). A `startupProbe` on
+`/health` allows 30 minutes to download and load the weights, and a
+`readinessProbe` keeps the pod out of the Service until the engine answers.
+
+The weights are cached in an `emptyDir` at `/root/.cache/huggingface`: a
+container restart keeps them, a new pod downloads them again. A
+PersistentVolumeClaim is your choice, because storage classes are
+cluster-specific; mount it at that path in place of the `hf-cache` volume. Note
+that the controller re-applies the Deployment on every pass, so a volume swapped
+by hand on an operator-managed Deployment may be reverted or rejected.
+
+The controller needs `kubectl` 1.24 or newer to write status.
+
 ### Two things worth knowing before you apply it
 
 **`spec.phase` is yours.** The controller lowers it on a regression — a rollback

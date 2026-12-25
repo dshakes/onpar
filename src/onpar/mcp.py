@@ -90,9 +90,7 @@ def _explain(model_id: str, context: str = "32k", concurrency: int = 1) -> dict[
     hw = hardware.detect()
     ctx = _parse_size(context)
     m = catalog.get(model_id)
-    f = fit.best_quant(m, hw, ctx, concurrency) or fit.solve(
-        m, min(m.quants, key=lambda q: catalog.QUANT_BITS[q]), hw, ctx, concurrency
-    )
+    f = fit.size(m, hw, ctx, concurrency)
     return {"model": model_id, "fits": f.feasible, "arithmetic": f.explain()}
 
 
@@ -398,6 +396,7 @@ def _where(model: str, context: str = "32k", concurrency: int = 1) -> dict[str, 
                 "name": pl.profile_name,
                 "fits": pl.fit is not None,
                 "quant": pl.fit.quant if pl.fit else None,
+                "engine": pl.fit.engine if pl.fit else None,
                 "total_gb": round(pl.fit.total_bytes / GB, 1) if pl.fit else None,
                 "tokens_per_sec_estimate": (
                     round(pl.fit.tokens_per_sec) if pl.fit and pl.fit.tokens_per_sec else None

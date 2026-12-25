@@ -69,7 +69,7 @@ from .catalog import ModelSpec
 from .engines import Setting, adapter_for, unknown_flags
 from .fit import Fit
 from .hardware import Hardware
-from .plan import Engine, Knob, Requirements, Workload
+from .plan import Engine, Knob, Requirements, Workload, _pick_engine
 from .plan import plan as configure
 
 __all__ = [
@@ -487,10 +487,12 @@ def _stems(model: ModelSpec) -> list[str]:
 def candidates(model: ModelSpec, quant: str, engine: str) -> tuple[str, ...]:
     """Repo names worth checking for (model, quant, engine), best guess first.
 
-    vLLM and SGLang take the base repo — they quantise on load, or accept a
-    pre-quantised repo under its own name — so that goes first and is usually
-    the whole list. MLX cannot: the precision is in the weights, so the search
-    is over `mlx-community` spellings at the right bit-width.
+    vLLM and SGLang load a checkpoint at the precision it was published in; they
+    do not quantise on load. A lower precision is a different repo under its own
+    name, and the catalogue names one repo per model, so that is the whole list
+    and the solver sizes it as published (ADR-0031). MLX is different:
+    the precision is in the weights, so the search is over `mlx-community`
+    spellings at the right bit-width.
 
     llama.cpp cannot either, and for a sharper reason: it does not load a
     transformers repo at all. It loads GGUF. Handing `llama-server --model` a
@@ -686,19 +688,25 @@ def _launchable_alternative(hw: Hardware, req: Requirements) -> tuple[int, str] 
     return None
 
 
-def _does_not_fit(model: ModelSpec, hw: Hardware, context: int, concurrency: int) -> Refusal:
+def _does_not_fit(
+    model: ModelSpec, hw: Hardware, context: int, concurrency: int, engine: str
+) -> Refusal:
     """The refusal for a model too big for this machine, with the shortfall."""
-    smallest = min(model.quants, key=lambda q: catalog.QUANT_BITS[q])
-    f = fit.solve(model, smallest, hw, context, concurrency)
+    smallest = min(fit.loadable(model, engine), key=lambda q: catalog.QUANT_BITS[q])
+    f = fit.solve(model, smallest, hw, context, concurrency, engine)
+    out = fit.ways_out(f, hw)
     short = f.total_bytes - f.usable_bytes
     return Refusal(
         reason=(
-            f"{model.name} does not fit {hw.name}: even at {smallest} it needs "
+            f"{model.name} does not fit {hw.name}: "
+            + (f"at {smallest} ({f.precision_why})" if out else f"even at {smallest}")
+            + f" it needs "
             f"{f.total_bytes / GB:.1f} GB against {f.usable_bytes / GB:.1f} GB usable — "
             f"short by {short / GB:.1f} GB at {context:,} context, concurrency {concurrency}"
         ),
         next_step=(
-            f"`onpar host {model.id}` ranks the places that can run it, free "
+            (f"{out} Or: " if out else "")
+            + f"`onpar host {model.id}` ranks the places that can run it, free "
             f"tiers first, and writes a deploy artifact. `onpar where "
             f"{model.id}` lists the hardware; `--context`/`--concurrency` lower "
             f"the requirement here."
@@ -762,14 +770,13 @@ def plan(
 
     Raises:
         KeyError: the model id is not in the catalogue.
+        UnloadablePrecision: the engine that would serve cannot load `quant`.
         ValueError: `quant` is not one this model publishes, or `engine` names
             no known engine.
     """
     model = catalog.get(model_id)
     machine = hw or hardware.detect()
 
-    if quant is not None and quant not in model.quants:
-        raise ValueError(f"{model.id} does not publish {quant!r}; it has {', '.join(model.quants)}")
     forced = Engine(engine) if engine is not None else None
 
     if forced is not None:
@@ -784,16 +791,6 @@ def plan(
                 next_step="drop --engine and let the planner pick one this hardware can run",
             )
 
-    if quant is None:
-        best = fit.best_quant(model, machine, context, concurrency)
-        if best is None:
-            return _does_not_fit(model, machine, context, concurrency)
-        sized = best
-    else:
-        sized = fit.solve(model, quant, machine, context, concurrency)
-        if not sized.feasible:
-            return _does_not_fit(model, machine, context, concurrency)
-
     req = Requirements(
         Workload.INTERACTIVE,
         concurrency=concurrency,
@@ -805,8 +802,19 @@ def plan(
         from .techniques import UseCase, requirements_for
 
         req, _assumed = requirements_for(UseCase(use_case), req)
+
+    # The engine before the size: it decides which precisions exist (ADR-0031).
+    engine_name = (forced or _pick_engine(machine, req)[0]).value
+    can_load = fit.loadable(model, engine_name)
+    if quant is not None and quant not in model.quants and quant not in can_load:
+        raise ValueError(f"{model.id} does not publish {quant!r}; it has {', '.join(model.quants)}")
+    if quant is None:
+        sized = fit.size(model, machine, context, concurrency, engine_name)
+    else:
+        sized = fit.solve(model, quant, machine, context, concurrency, engine_name)
+    if not sized.feasible:
+        return _does_not_fit(model, machine, context, concurrency, engine_name)
     deployment = configure(machine, req, model, sized.quant, force_engine=forced)
-    engine_name = deployment.engine.value
 
     if engine_name in ("llama.cpp", "ollama"):
         # Both pre-allocate KV for every parallel slot at start-up rather than
@@ -821,7 +829,7 @@ def plan(
         slots = deployment.get(Setting.MAX_CONCURRENT)
         if slots is not None and isinstance(slots.value, int) and slots.value > concurrency:
             padded = n = slots.value
-            sized = fit.solve(model, sized.quant, machine, context, n)
+            sized = fit.solve(model, sized.quant, machine, context, n, engine_name)
             # The padding is headroom, not a requirement. When the KV for the
             # padded count does not fit, launch with fewer slots rather than
             # refuse a model that fits at the concurrency the caller asked for
@@ -831,9 +839,9 @@ def plan(
             # launch is never at a count the fit was not checked at.
             while not sized.feasible and n > concurrency:
                 n = max(concurrency, n // 2)
-                sized = fit.solve(model, sized.quant, machine, context, n)
+                sized = fit.solve(model, sized.quant, machine, context, n, engine_name)
             if not sized.feasible:
-                return _does_not_fit(model, machine, context, n)
+                return _does_not_fit(model, machine, context, n, engine_name)
             if n < padded:
                 why = (
                     f"{n} slots, not the {padded} interactive headroom would give: "

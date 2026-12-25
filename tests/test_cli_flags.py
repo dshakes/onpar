@@ -349,9 +349,9 @@ def test_measure_guesses_quant_at_the_measured_context_not_a_32k_default(capsys,
     seen_contexts = []
     real_best_quant = cli.fit.best_quant
 
-    def spy_best_quant(spec, hw, context, concurrency):
+    def spy_best_quant(spec, hw, context, concurrency, engine=None):
         seen_contexts.append(context)
-        return real_best_quant(spec, hw, context, concurrency)
+        return real_best_quant(spec, hw, context, concurrency, engine)
 
     monkeypatch.setattr(cli.fit, "best_quant", spy_best_quant)
 
