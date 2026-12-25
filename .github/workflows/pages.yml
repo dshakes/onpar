@@ -1,6 +1,7 @@
 # Build the public site and deploy it to GitHub Pages as one artifact:
 #   https://dshakes.github.io/onpar/       <- landing page (site/index.html), /assets, /install.sh
-#   https://dshakes.github.io/onpar/lab/   <- interactive memory lab and CLI reference
+#   https://dshakes.github.io/onpar/lab/   <- command, SDK and MCP reference
+#   https://dshakes.github.io/onpar/learn/ <- the interactive course
 #   https://dshakes.github.io/onpar/docs/  <- Starlight, generated from docs/*.md and docs/adr/*.md
 # Plain static HTML, no server. The build fails on any broken internal docs link.
 name: pages
@@ -65,7 +66,7 @@ jobs:
           cache: npm
           cache-dependency-path: site/package-lock.json
       # prebuild syncs docs/ into Starlight, the build validates every internal link,
-      # postbuild copies the landing page, assets and lab into site/dist.
+      # postbuild copies the landing page, assets, lab and learn into site/dist.
       - name: build site
         run: cd site && npm ci && npm run build
       - uses: actions/configure-pages@v5

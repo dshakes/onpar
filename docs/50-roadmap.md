@@ -10,6 +10,14 @@ Sequenced so each phase ships something **independently useful** — no phase is
 > production traffic. [GA readiness](95-ga-readiness.md) is the status page. onpar is
 > a beta.
 
+## What is new in 1.8.0
+
+- **`onpar` with no arguments is a guided start.** It names the machine, asks what you want to build, runs the four agents (Profiler, Scout, Tuner, Critic) and offers the next step. Nothing starts or downloads until you choose it. Recording: [start-interactive.txt](guide/_runs/start-interactive.txt). Limit: run on one Apple silicon Mac. In a script it never prompts and exits 0, where it used to exit 2.
+- **The app shows the agents working.** Home opens on "What do you want to build?" and shows each agent's result with its reasons. A Plain / Technical switch changes the wording. Screenshots: [docs/assets/app](assets/app/). Limit: not checked in the native window, Safari or a screen reader.
+- **A course you operate.** Twelve lessons at `/learn/`, each an interactive simulation computed by the solver or labelled as an illustration. Limit: figures with no onpar recording were removed; pre/post-training, LoRA, TPU and kernels have no lesson.
+- **New look.** Logo, colours and type across the site, the app and the diagrams ([brand guide](brand/README.md)).
+- **Fixed:** the crew's printed run command dropped the use case, so a plan made for one engine could start another.
+
 ## What is new in 1.7.0
 
 What you can do now that 1.6.0 could not do, each with its evidence and its limit.

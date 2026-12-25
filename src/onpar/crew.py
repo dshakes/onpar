@@ -462,9 +462,11 @@ def _tuner(
 def _critic(run: Run, model: Any) -> None:
     """Checks the run and writes the verdict. It can block. It cannot approve."""
     role = "critic"
+    # The use case travels with the command: without it `onpar run` would plan for
+    # chat, and a goal that needs a schema enforced would start an engine that cannot.
     serve = (
         f"onpar run {model.id} --context {run.get('context')} "
-        f"--concurrency {run.get('concurrency')}"
+        f"--concurrency {run.get('concurrency')} --use-case {run.get('use case')}"
     )
     if run.blocks:
         run._emit(

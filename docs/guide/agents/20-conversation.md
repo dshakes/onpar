@@ -2,10 +2,11 @@
 
 Can you describe the workload in a sentence instead of filling in a form?
 
-Type `onpar` with no verb in a terminal and it asks one thing: what you are
-building. It reads your answer, works out what it can, and shows a full plan
-straight away. Then it asks at most one question per turn, and only a question
-whose answer would change the deployment.
+Type `onpar` with no verb and it asks what you want to build, then four agents plan
+it: see [start with `onpar`](../start/10-install.md). `onpar build` is for refining a
+description over several turns. It reads your sentence, works out what it can, and
+shows a full plan straight away. Then it asks at most one question per turn, and only
+a question whose answer would change the deployment.
 
 That last rule is computed, not curated. There are three questions it can ask:
 how many requests are in flight, how long the prompts are, and whether requests
@@ -21,8 +22,7 @@ take it.
 
 ## The run
 
-`onpar build` is the same conversation in one command, for a script or a
-pasted description:
+One turn is one command, so a script or an agent can hold the conversation:
 
 <!-- run: build -->
 
@@ -37,15 +37,11 @@ plan. It does not run either, and nothing you say to it changes that.
 
 ## When it says no
 
-A bare `onpar` only converses when standard input is a terminal. In a script, a
-Dockerfile or a CI step it prints the usage error and exits 2, exactly as a
-missing verb always has. A command that waits forever for input in CI is worse
-than one that fails at once.
-
-Inside the conversation, `q` stops with the answer so far. Stopping before you
-have described anything prints that there is nothing to answer, rather than a
-plan built on nothing. Closing input with Ctrl-D prints the answer so far, and
-Ctrl-C does the same and exits 130.
+`onpar build` never waits for input: each turn prints and exits, and the next one
+continues from the saved state. A bare `onpar` asks only when both ends are a
+terminal. In a script, a Dockerfile or a CI step it prints the machine and the
+commands to run next, and exits. A command that waits forever for input in CI is
+worse than either.
 
 ## The knobs that matter
 

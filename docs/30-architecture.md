@@ -318,7 +318,7 @@ What it does not do: it has no TLS and no SSO, and it binds 127.0.0.1 by default
 | **Job API** (`onpar api`) | host platforms; see above | — |
 | **Python SDK** (`onpar.sdk`) | in-process callers | — |
 | **MCP server** (`onpar-mcp`) | Claude Code / Cursor analyse and recommend. Eleven read-only tools; none can move production traffic. The crew is not one of them | P1 |
-| **Conversation** (bare `onpar`) | one question at a time, only when it changes the plan. A usage error (exit 2) in CI | P0 |
+| **Guided start** (bare `onpar`) | asks what you want to build, then four agents plan it. In CI it prints the machine and the next commands, and never waits | P0 |
 
 ### The app
 

@@ -98,7 +98,7 @@ Why incumbents will not follow: Kitaru (316 stars, Apache-2.0) replays sessions 
 
 1. **Door one: `uvx --from onpar onpar fit`.** No account, no config, no traffic. It prints what runs on your machine. That is the shareable artifact. The `--from` is required on every `uvx` line.
 2. **Door two: MCP.** `onpar-mcp` gives Claude Code and Cursor eleven read-only tools. An agent can size, explain, advise, prove and read a receipt. A human pushes the button.
-3. **Door three: bare `onpar`.** A conversation that asks one question at a time and only when it changes the plan. In CI it is a usage error, exit 2.
+3. **Door three: bare `onpar`.** It asks what you want to build, and four agents plan it while you watch. In CI it prints the machine and the next commands, and never waits.
 4. **Then the loop.** `pip install onpar onpar-gateway onpar-core` adds capture and proof. `npx onpar-cli@1.7.0 fit` covers JavaScript teams. `onpar learn` and the docs-site memory lab teach the model of inference that makes the verdict legible.
 
 The gateway is in the request path only while migrating ([ADR-0015](adr/0015-in-the-path-only-while-migrating.md)). It is a datapath, not a load balancer.
@@ -130,7 +130,7 @@ Pricing anchors to spend migrated, not seats. The north-star metric is dollars o
 
 ## Status
 
-**Beta, built in the open.** Version 1.7.0. 3530 tests (3182 Python, 348 Rust). 32 ADRs. All three distributions are on PyPI. See [GA readiness](95-ga-readiness.md) for the ranked blockers.
+**Beta, built in the open.** Version 1.7.0. 3587 tests (3239 Python, 348 Rust). 32 ADRs. All three distributions are on PyPI. See [GA readiness](95-ga-readiness.md) for the ranked blockers.
 
 onpar has served models on an NVIDIA L40S, an L4 and four L4s in a real Kubernetes cluster, on one day ([runs](guide/_runs/aws-second-run-2026-12-25/)). It has not run on AMD, Intel or TPU hardware, or routed with llm-d.
 

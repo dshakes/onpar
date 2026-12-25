@@ -1,37 +1,39 @@
 # Learn inference on your own numbers
 
-Why does a model fit or not, and what limits its speed, on the machine you are
-sitting at?
+There are two ways in, and they teach the same things.
 
-`onpar learn` teaches LLM inference with figures computed for your hardware, not
-for a textbook machine. Each figure comes from onpar's own code: hardware
-detection, the catalogue, the fit solver, the planner, the engine adapters and
-the cutover gate. Where a lesson compares machines, it solves on named hardware
-profiles. No number is hard-coded, and a roofline figure is labelled a roofline
-estimate, as it is in `onpar fit`.
+- **[The interactive course](https://dshakes.github.io/onpar/learn/)**: twelve short lessons in a browser. Each is a
+  machine you operate. No technical background needed.
+- **`onpar learn`**: the same ideas in your terminal, worked out for the machine you
+  are sitting at.
 
 ## The run
 
 <!-- run: learn-1 -->
 
-Every number in that lesson is this machine's: 128 GB installed, 96 GB counted
-as usable, and the weight arithmetic for a real catalogue model. Run it on
-another machine and the lesson changes with it.
+The weight arithmetic is for a real catalogue model, and the memory is this
+machine's. Run it on another machine and the lesson changes. No number is
+hard-coded, and a roofline figure is labelled an estimate.
 
-## Read the concepts
+## The course, and the page that goes with each lesson
 
-Each page answers one question in about five minutes.
+| Lesson | Written version |
+|---|---|
+| [1. What a model is](https://dshakes.github.io/onpar/learn/#model) | [memory](20-memory.md) |
+| [2. Reading, then writing](https://dshakes.github.io/onpar/learn/#tokens) | [speed](25-speed.md) |
+| [3. Where the memory goes](https://dshakes.github.io/onpar/learn/#memory) | [memory](20-memory.md) |
+| [4. Smaller notes](https://dshakes.github.io/onpar/learn/#attention) | [memory](20-memory.md#four-ways-to-size-it-wrong) |
+| [5. Fewer bits](https://dshakes.github.io/onpar/learn/#quantisation) | [quantisation](30-quantisation.md) |
+| [6. What sets the speed](https://dshakes.github.io/onpar/learn/#speed) | [speed](25-speed.md) |
+| [7. Serving a crowd](https://dshakes.github.io/onpar/learn/#batching) | [batching and caching](40-batching-and-caching.md) |
+| [8. Three things called "the cache"](https://dshakes.github.io/onpar/learn/#caching) | [batching and caching](40-batching-and-caching.md) |
+| [9. Guessing ahead](https://dshakes.github.io/onpar/learn/#drafting) | [speculative decoding](35-speculative-decoding.md) |
+| [10. Engines, and sharing a GPU](https://dshakes.github.io/onpar/learn/#engines) | [engines](50-engines.md), [GPU sharing](55-gpu-sharing.md) |
+| [11. Proving it, then moving](https://dshakes.github.io/onpar/learn/#proof) | [proving on par](60-proving-on-par.md) |
+| [12. Agents that can't make things up](https://dshakes.github.io/onpar/learn/#agents) | [agents](65-agents.md) |
 
-1. [What does serving a model cost in memory?](20-memory.md)
-2. [Why is tokens per second a memory question?](25-speed.md)
-3. [What does quantisation buy, and what does it cost?](30-quantisation.md)
-4. [What is speculative decoding, and when does it hurt?](35-speculative-decoding.md)
-5. [How does one server handle many requests?](40-batching-and-caching.md)
-6. [Which optimisation applies to your kind of work?](45-use-cases.md)
-7. [Which engine, and why are there several?](50-engines.md)
-8. [How can several workloads share one GPU?](55-gpu-sharing.md)
-9. [How do you prove a model is on par?](60-proving-on-par.md)
-10. [Can an AI agent run this for you?](65-agents.md)
+One more page has no lesson: [which optimisation applies to your kind of
+work](45-use-cases.md).
 
 ## Five tracks, 36 lessons
 
@@ -97,12 +99,7 @@ cutover.
 - `--model MODEL_ID` uses another catalogue model as the worked example.
 - `--no-quiz` shows each answer without asking the question first.
 - `--json` returns lessons, figures, questions and answers for a program.
-- Over MCP, `onpar_learn` returns the same lessons to an agent. It is read-only:
-  nothing is configured or started.
-
-The [interactive lab](https://dshakes.github.io/onpar/lab/#edu-why) has a memory lab that sizes weights,
-KV cache and overhead as you move the sliders, and the written chapters with
-diagrams.
+- Over MCP, `onpar_learn` returns the same lessons to an agent, read-only.
 
 Next: [ten seconds to a fit](../start/20-ten-seconds.md), the same arithmetic as
 a single command.

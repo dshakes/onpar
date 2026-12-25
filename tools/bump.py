@@ -73,6 +73,8 @@ SURFACES: tuple[tuple[str, str, str], ...] = (
     ("site/index.html", "uvx pin", rf"(uvx --from onpar==)({_V})( onpar fit)"),
     ("site/index.html", "npx pin", rf"(npx onpar-cli@)({_V})( fit)"),
     ("site/index.html", "npx note", rf"(runs onpar==)({_V})( exactly)"),
+    ("site/index.html", "beta badge", rf"(<b>Beta</b> )({_V})(\.)"),
+    ("SECURITY.md", "latest release", rf"(latest release, currently )({_V})(\.)"),
     # The copy buttons carry the command a second time, in an attribute.
     ("site/index.html", "uvx copy button", rf'(data-c="uvx --from onpar==)({_V})( onpar fit")'),
     ("site/index.html", "npx copy button", rf'(data-c="npx onpar-cli@)({_V})( fit")'),

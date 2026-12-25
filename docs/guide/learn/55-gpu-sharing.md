@@ -1,5 +1,7 @@
 # How can several workloads share one GPU?
 
+**[Try it: let a neighbour grab your memory](https://dshakes.github.io/onpar/learn/#engines)** (choose “Sharing one GPU”)
+
 The cluster says it has 80 GPUs. Why are there only 8 cards?
 
 A small model can leave most of a card idle, so clusters divide cards. What
@@ -51,13 +53,10 @@ The HAMi, DRA and KAI rows are in
 [ADR-0027](../../adr/0027-fractional-gpus-are-sized-by-the-request.md). Those
 three and MIG have not run on a real cluster.
 
-One more trap: the memory label is documented in MiB, and some versions write
-bytes. onpar infers the unit from the size of the number and says so.
-
 ## What it does not do
 
 onpar does not create, resize or schedule any of these schemes. It reads what
 the cluster publishes. `onpar fit` on your own machine does not look at a
-cluster at all. Other sharing systems are not covered on this page.
+cluster at all.
 
 Next: [proving the model is on par](60-proving-on-par.md).

@@ -7,7 +7,7 @@
 const $ = id => document.getElementById(id);
 const GB = 1024 ** 3;
 const ALLOWED = ['class', 'open', 'value', 'max', 'disabled', 'aria-label', 'aria-hidden', 'tabindex',
-  'type', 'scope', 'data-state'];
+  'type', 'scope', 'data-state', 'data-role'];
 
 function h(tag, attrs, ...kids) {
   const el = document.createElement(tag);
@@ -27,7 +27,8 @@ const gb = bytes => (bytes / GB).toFixed(1) + ' GB';
 const num = (n, digits = 1) => n == null ? '?' : Number(n).toFixed(digits);
 const usd = n => '$' + Number(n).toLocaleString(undefined, {maximumFractionDigits: n < 100 ? 2 : 0});
 /* onpar writes commands in its sentences between backticks. */
-const prose = text => h('p', {}, String(text).split('`').map((t, i) => i % 2 ? h('code', {}, t) : t));
+const ticks = text => String(text).split('`').map((t, i) => i % 2 ? h('code', {}, t) : t);
+const prose = text => h('p', {}, ticks(text));
 
 /* An icon is a copy of the one in the page, pointed at a named symbol. */
 function icon(name, cls) {
@@ -39,8 +40,10 @@ function icon(name, cls) {
 const spinner = () => icon('run', 'spin');
 const button = (text, click, cls) => h('button', {type: 'button', class: cls, click}, text);
 
-/* A command the person could type instead of pressing the button. */
-function cmd(text, label = 'Same thing in a terminal') {
+/* A command the person could type instead of pressing the button. One press away in
+   plain words, open in technical ones, and always open where the command is the point. */
+let technical = false;
+function cmd(text, label = 'Same thing in a terminal', pinned = false) {
   if (!text) return null;
   // A flag never breaks across lines; what is copied is the plain text.
   const code = h('code', {}, text.split(/(\s+)/).map(t => /^-[\w-]{1,24}$/.test(t) ? h('span', {class: 'flag'}, t) : t));
@@ -49,7 +52,16 @@ function cmd(text, label = 'Same thing in a terminal') {
     catch { getSelection().selectAllChildren(code); toast('done', 'Selected. Press Cmd+C or Ctrl+C to copy'); }
     setTimeout(() => copy.replaceChildren(icon('copy')), 1500);
   }}, icon('copy'));
-  return h('div', {class: 'cmd'}, h('div', {class: 'label', 'aria-hidden': 'true'}, label), h('div', {}, code, copy));
+  return h('details', {class: pinned ? 'cmd pinned' : 'cmd', open: pinned || technical}, h('summary', {}, label), h('div', {}, code, copy));
+}
+/* The same thing said twice; the switch in the corner shows one of them. */
+const both = (plain, tech) => [h('span', {class: 'plain-only'}, plain), h('span', {class: 'tech-only'}, tech)];
+function wording(on) {
+  technical = on;
+  document.documentElement.dataset.words = on ? 'technical' : 'plain';
+  $('technical').setAttribute('aria-pressed', on);
+  $('plain').setAttribute('aria-pressed', !on);
+  for (const d of document.querySelectorAll('details.cmd:not(.pinned)')) d.open = on;
 }
 
 /* ── talking to the server ─────────────────────────────────────────────────
@@ -77,6 +89,18 @@ async function call(path, body, signal) {
 const get = async (path, q = {}) => (await call(`${path}?${new URLSearchParams(q)}`)).json();
 const post = async (path, body = {}) => (await call(path, body)).json();
 
+/* An answer that arrives as one JSON object a line. */
+async function* lines(r) {
+  const reader = r.body.pipeThrough(new TextDecoderStream()).getReader();
+  for (let rest = ''; ;) {
+    const {value, done} = await reader.read();
+    if (done) return;
+    const parts = (rest + value).split('\n');
+    rest = parts.pop();
+    for (const line of parts.filter(Boolean)) yield JSON.parse(line);
+  }
+}
+
 function complain(e) {
   $('alert').hidden = !e;
   if (!e) return put('alert');
@@ -103,21 +127,24 @@ const press = fn => async event => {
 
 /* ── small pieces every screen uses ────────────────────────────────────────── */
 /* What kind of number this is. It goes beside every figure. */
-const KIND = {estimate: ['estimate', 'Estimate', 'plain'], measured: ['check', 'Measured', 'good'],
-  unusable: ['alert', 'Not a measurement', 'warn'], unknown: ['unknown', 'Unknown', 'plain'],
-  rated: ['estimate', 'Rated, not measured', 'plain'], once: ['wait', 'One reply', 'plain']};
-const FIT = {fits: ['check', 'Fits', 'good'], change: ['change', 'Fits with a change', 'warn'],
+const KIND = {estimate: ['estimate', 'Estimate', 'est'], measured: ['check', 'Measured', 'good'],
+  unusable: ['cross', 'Not a measurement', 'bad'], unknown: ['unknown', 'Unknown', 'plain'],
+  rated: ['estimate', 'Rated, not measured', 'est'], once: ['wait', 'One reply', 'plain']};
+const FIT = {fits: ['check', 'Fits', 'good'], change: ['change', 'Fits with a change', 'plain'],
   no: ['cross', 'Does not fit', 'bad']};
 const tag = ([name, word, cls]) => h('span', {class: `tag ${cls}`}, icon(name), word);
 
 const fig = (label, value, unit, kind, more) => h('div', {class: 'fig'}, h('span', {class: 'label'}, label),
   h('b', {class: /^[~?\d.,$]*$/.test(value) || String(value).length < 7 ? '' : 'words'}, value, unit ? h('small', {}, unit) : null), kind ? tag(KIND[kind]) : null, more ? h('span', {class: 'dim'}, more) : null);
+/* A token is about three quarters of a word, which is the unit a person can picture. */
+const words = rate => Math.round(rate * 0.75);
 const speedFig = rate => fig('Speed, one request', rate == null ? '?' : `~${Math.round(rate)}`, 'tokens/s', rate == null ? 'unknown' : 'estimate',
-  rate == null ? null : 'With a full conversation');
+  rate == null ? null : `About ${words(rate)} words a second`);
 
 const empty = (title, text, ...more) => h('div', {class: 'empty'}, icon('wait'),
   h('div', {}, h('div', {}, h('b', {}, title), text ? p(text) : null), more));
 const note = (text, cls = '') => h('div', {class: `note ${cls}`}, icon('alert'), h('div', {}, [text].flat().map(t => t instanceof Node ? t : prose(t))));
+const badNote = text => note(text, 'bad');
 const skeleton = n => Array.from({length: n}, () => h('div', {class: 'skel', 'aria-hidden': 'true'}));
 /* Only while there is nothing to show; a refresh keeps what is on screen. */
 const loading = (id, n) => { if (!$(id).childElementCount) put(id, h('span', {class: 'sr'}, 'Loading'), skeleton(n)); };
@@ -180,6 +207,7 @@ function end(what, state, text, detail, quiet) {
   if (!quiet) toast(state, text, detail);
 }
 function drawEvents() {
+  drawRail();
   once('events', events, () => events.length ? h('ol', {}, events.map(e => h('li', {'data-state': e.state},
     stateIcon(e.state), h('b', {}, h('span', {class: 'sr'}, `${STATE[e.state][1]}: `), e.text),
     h('time', {}, e.at.toLocaleTimeString([], {hour: '2-digit', minute: '2-digit'})), e.detail ? prose(e.detail) : null)))
@@ -231,15 +259,21 @@ let disk = new Map();  // what is complete on this computer, by id
 const SETUP_ON = ['explore', 'download', 'deploy', 'cost'];
 const LOAD = {home, explore, prove, download: chosen, deploy: chosen, optimize: suggest, use: snippets};
 
+/* One bar: under the question while Home is asking it, at the top everywhere else. */
+function placeBar() {
+  const asking = screen === 'home' && !$('welcome').hidden, spot = $(asking ? 'hero-bar' : 'bar');
+  $('frame').dataset.asking = asking;
+  if ($('command').parentElement !== spot) spot.append($('command'));
+}
 function go(name) {
   screen = name;
-  $('frame').dataset.at = name;
   document.title = `${sentence(name)} · onpar`;
   for (const s of document.querySelectorAll('[data-screen]')) s.hidden = s.dataset.screen !== name;
   for (const b of document.querySelectorAll('[data-go]')) {
     if (b.dataset.go === name) b.setAttribute('aria-current', 'page');
     else b.removeAttribute('aria-current');
   }
+  placeBar();
   $('setup').hidden = !SETUP_ON.includes(name);
   $('setup').dataset.for = name;
   $('tuning').open = name === 'explore';
@@ -265,7 +299,7 @@ const engineName = e => ENGINE[e] || e || '?';
 /* ── home ──────────────────────────────────────────────────────────────────── */
 async function home() {
   loading('tiles', 3); loading('next', 1); loading('disk', 1);
-  const [d, s, hw] = await Promise.all([get('/api/home'), get('/api/posture'), get('/api/hardware')]);
+  const [d, s, hw] = await Promise.all([get('/api/home'), get('/api/posture'), get('/api/hardware'), welcome()]);
   const e = d.engine;
   disk = new Map(d.on_disk.map(m => [m.model, m]));
   put('tiles',
@@ -274,7 +308,7 @@ async function home() {
       hw.bandwidth_gbps ? 'rated' : 'unknown', 'Sets how fast replies can be')),
     h('div', {class: 'card'}, h('div', {class: 'fig'}, h('span', {class: 'label'}, 'Engine'), h('b', {}, engineName(e.name)),
       tag(e.installed ? ['check', 'Installed', 'good'] : ['cross', 'Not installed', 'bad']),
-      h('span', {class: 'dim'}, 'The program that runs the model')), e.installed ? null : cmd(e.install, 'Install it from a terminal')));
+      h('span', {class: 'dim'}, 'The program that runs the model')), e.installed ? null : cmd(e.install, 'Install it from a terminal', true)));
   const n = d.next;
   put('next', h('div', {class: 'card lead-card'}, n.why ? p(n.why) : null,
     h('p', {}, button(n.label, press(() => doStep(n)))), cmd(n.command)));
@@ -291,8 +325,21 @@ async function home() {
 }
 
 /* ── steps: a plan the person starts one piece at a time ───────────────────── */
-const DO = {deploy: s => deploy({...s.body, ...(s.yes ? {accept_download: true} : {})}), plan: () => check(),
+const DO = {deploy: s => deploy({...s.body, ...(s.yes ? {accept_download: true} : {})}), plan: () => checkOrNext(),
   measure: () => measure(), stop: () => stop()};
+/* A model can fit and still have no ready-made download. Then the next largest that
+   fits is checked, and the steps are about that one. */
+async function checkOrNext() {
+  for (;;) {
+    try { return await check(); } catch (e) {
+      const next = e.info?.absent && plan?.spare?.shift();
+      if (!next) throw e;
+      plan.steps.forEach((s, i) => Object.assign(s, {body: next.steps[i].body, command: next.steps[i].command}));
+      put('plan-said', p(`That one has no ready-made download, so this is ${next.name}, the next largest that fits.`));
+      choose(next.body);
+    }
+  }
+}
 async function doStep(s) {
   choose(s.body);
   await go(s.screen);
@@ -302,36 +349,34 @@ async function doStep(s) {
 let plan = null;  // {steps, other}
 const NEXT = ['waiting', 'ask', 'failed'];
 
-/* The sentence goes to a fixed table on the server. What it does not recognise
-   goes to the build conversation, which asks one question back. */
-let buildState = '';
+/* The sentence goes to a fixed table on the server. A question about speed, cost or
+   proof becomes steps, and so does a model named outright. Anything else is something
+   to build, which is the agents' to work out. */
 async function ask(text) {
-  const crew = text.match(/^\s*crew\s*[:,]\s*(.+)$/i);
-  if (crew) return crewTurn(crew[1]);
-  const r = buildState ? {intent: null} : await get('/api/goal', {say: text});
-  if (!r.intent) return buildTurn(text);
-  const steps = r.steps.filter(s => !s.alternative).map(s => ({...s, state: 'waiting', note: ''}));
-  showPlan({steps, other: r.steps.find(s => s.alternative)}, h('b', {}, r.goal), prose(r.say));
+  const goal = text.replace(/^\s*crew\s*[:,]\s*/i, '');
+  const r = await get('/api/goal', {say: goal});
+  if (!r.intent || (r.intent === 'run' && !r.named)) return agents(goal);
+  const steps = r.steps.filter(s => !s.alternative).map(fresh);
+  showPlan({steps}, h('b', {}, r.goal), prose(r.say));
 }
+const fresh = s => ({...s, state: 'waiting', note: ''});
 function showPlan(next, ...said) {
   plan = next;
   put('plan-said', ...said);
   $('plan').hidden = false;
+  drawRail();
   $('rail').scrollTop = 0;
   drawPlan();
   // The plan opens beside the screen, so say so and put the keyboard on its button.
   if (plan) $('plan-next').focus();
 }
 function closePlan() {
-  plan = null; buildState = '';
+  plan = null;
   $('plan').hidden = true;
-  askingBack('');
+  drawRail();
 }
-/* The bar is one control: a goal, or the answer to the question just asked. */
-function askingBack(question) {
-  $('goal').placeholder = question ? 'Type your answer' : 'Say it in your own words';
-  $('plan-it').textContent = question ? 'Answer' : 'Make a plan';
-}
+/* The side column is there only when it has something to say. */
+const drawRail = () => { $('frame').dataset.rail = $('plan').hidden && !events.length ? 'empty' : 'full'; };
 
 /* A timing onpar would not vouch for does not hold up the steps after it. */
 const nextStep = steps => steps.find((s, i) => NEXT.includes(s.state)
@@ -346,16 +391,9 @@ function drawPlan() {
   const word = busy >= 0 ? (waitsForPrompt ? 'Send a prompt to finish' : `Step ${busy + 1} is running`) : !s ? (steps.some(x => x.state === 'opened') ? 'No steps left' : 'All steps done')
     : s.state === 'ask' ? s.go : `${s.state === 'failed' ? 'Try again' : 'Run'}: ${s.label}`;
   if ($('plan-next').textContent !== word) $('plan-next').textContent = word;
-  once('plan-steps', [steps, plan?.other, now.state === 'ready' && now.measure_command], () => steps.length ? [h('ol', {}, steps.map((x, n) => h('li', {'data-state': x.state},
+  once('plan-steps', [steps, now.state === 'ready' && now.measure_command], () => steps.length ? h('ol', {}, steps.map((x, n) => h('li', {'data-state': x.state},
     stateIcon(x.state), h('div', {}, h('b', {}, `${n + 1}. ${x.label}`), h('span', {class: 'dim'}, STATE[x.state][1] + (x.note || x.why ? `. ${x.note || x.why}` : '')),
-      planCommand(x, x === s || x.state === 'running'))))),
-    plan.other ? h('div', {class: 'stack'}, p(plan.other.why, 'dim'), button(plan.other.label, press(takeOther), 'quiet small')) : null] : null);
-}
-
-/* Open on the step that is next, folded on the rest, so the whole plan stays in view. */
-function planCommand(s, open) {
-  const text = s.action === 'measure' && now.state === 'ready' ? now.measure_command : s.command;
-  return text ? h('details', {open}, h('summary', {}, 'Command'), cmd(text, 'Same thing in a terminal')) : null;
+      cmd(x.action === 'measure' && now.state === 'ready' ? now.measure_command : x.command))))) : null);
 }
 
 async function runStep() {
@@ -382,15 +420,6 @@ async function runStep() {
     if (size) { s.go = `Download ${gb(size)} and start`; set('ask', `This downloads ${gb(size)} first.`); }
     else { set('failed', sentence(e.message)); throw e; }
   }
-}
-/* The quicker choice replaces the model in the steps that need one. */
-function takeOther() {
-  const o = plan.other;
-  plan.other = null;
-  put('plan-said', h('b', {}, 'Use the model already here'), p(o.why));
-  plan.steps = [{...o, label: o.label.replace(/^Or start (.*) now$/, 'Start $1'), state: 'waiting', note: ''},
-    ...plan.steps.filter(s => !['plan', 'deploy'].includes(s.action))];
-  return runStep();
 }
 /* Steps end when the server says so, whichever button started them. */
 function settle() {
@@ -419,32 +448,113 @@ function promptSent(text) {
   if (s) { Object.assign(s, {state: 'done', note: text}); drawPlan(); }
 }
 
-async function buildTurn(text) {
-  const r = await get('/api/build', {
-    say: text, state: buildState,
-    // The page and the hardware are the same machine, so asking is a wasted question.
-    machine: buildState ? '' : 'detect',
-  });
-  buildState = r.done ? '' : r.state;
-  const list = (title, lines) => lines.length ? [h('b', {}, title), lines.map(t => p(t, 'dim'))] : null;
-  showPlan(null, p(r.said, 'said'), r.question ? [h('b', {}, r.question), p('Answer in the bar above.', 'dim')] : null,
-    list('Understood', r.evidence), list('Assuming', r.assuming));
-  askingBack(r.question);
-  if (r.question) $('goal').focus();
+/* ── the agents at work ────────────────────────────────────────────────────────
+   The server runs the crew and sends a line as each agent starts and ends. It is over
+   in milliseconds, so the page plays the lines back at a pace a person can follow,
+   and says so. Nothing shown is made up: a card is filled from its own agent's line. */
+const USE_ICON = {chat: ['use', 'Chat'], agent: ['agent', 'Agent'], rag: ['doc', 'Documents'], extraction: ['rows', 'Rows'],
+  voice: ['voice', 'Voice'], batch: ['night', 'Night']};
+const AGENT_ICON = {profiler: ['search', 'Profiler'], scout: ['explore', 'Scout'], tuner: ['change', 'Tuner'], critic: ['prove', 'Critic']};
+const SAY = {waiting: 'Waiting', working: 'Working', done: 'Done', blocked: 'Said no', skipped: 'Not needed'};
+const PACE = 800;
+const pause = ms => new Promise(done => setTimeout(done, ms));
+let hello = null, playing = 0, atWork = false;
+
+async function welcome() {
+  if (hello) return;
+  hello = await get('/api/welcome');
+  wording(hello.technical);
+  put('machine', h('span', {}, 'Four agents plan it on this computer: '), h('b', {}, hello.machine), h('span', {}, `. Models can use about ${num(hello.usable_gb, 0)} GB, and ${hello.fits} of the ${hello.known} onpar knows fit.`));
+  put('choices', hello.choices.map(c => h('button', {type: 'button', class: 'choice', click: press(() => agents(c.goal, c.label))},
+    icon(USE_ICON[c.use_case][0]), h('b', {}, c.label), h('span', {}, c.about))));
 }
 
-/* The four roles' run, each value with what kind of value it is (ADR-0024). */
-async function crewTurn(goal) {
-  const r = await get('/api/crew', {goal});
-  const show = v => Array.isArray(v) ? v.join(', ') || 'none'
-    : typeof v === 'number' && !Number.isInteger(v) ? v.toFixed(1) : String(v ?? '');
-  const last = [...r.events].reverse().find(e => e.type === 'verdict') || {};
-  showPlan(null, h('b', {}, r.goal), h('b', {}, r.verdict), prose(last.why || ''), (last.value || []).map(c => cmd(c, 'Command')),
-    h('details', {}, h('summary', {}, 'How it got there'), h('div', {class: 'stack'},
-      r.events.filter(e => ['fact', 'note', 'block'].includes(e.type)).map(e => h('div', {},
-        h('div', {class: 'who'}, e.role), h('b', {}, e.type === 'block' ? `Blocked: ${e.name}` : `${e.name}: ${show(e.value)}`),
-        e.kind && e.kind !== 'computed' ? h('span', {class: 'dim'}, ` [${e.kind}]`) : null, e.why ? p(e.why, 'dim') : null)))));
+async function agents(goal, title) {
+  const mine = ++playing;
+  closePlan();
+  await go('home');
+  $('welcome').hidden = $('choices').hidden = $('here').hidden = true;
+  $('crew').hidden = false;
+  placeBar();
+  $('crew-title').textContent = title || goal;
+  put('result', h('p', {class: 'soon'}, 'Your plan appears here'));
+  const cards = Object.fromEntries(hello.agents.map(a => [a.role, {...a, state: 'waiting'}]));
+  const draw = () => put('agents', Object.values(cards).map(agentCard));
+  draw();
+  $('main').scrollTop = 0;
+  atWork = true;
+  paint();
+  const slow = matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : PACE;
+  let result = null, took = 0;
+  try {
+    for await (const e of lines(await call('/api/agents', {goal}))) {
+      if (e.error) throw new Error(e.error);
+      if (e.result) { result = e.result; continue; }
+      took += e.ms || 0;
+      Object.assign(cards[e.role], e);
+      draw();
+      if (e.state !== 'working') $('crew-said').textContent = `${cards[e.role].name}: ${e.plain || SAY[e.state]}`;
+      await pause(e.state === 'working' ? slow : slow / 4);
+      if (mine !== playing) return;  // started over, or asked something else
+    }
+    put('result', result.ok ? planCard(result, took) : refusalCard(result));
+  } catch (e) {
+    if (mine === playing) startOver();
+    throw e;
+  } finally { if (mine === playing) { atWork = false; paint(); } }
 }
+function startOver() {
+  playing++;
+  atWork = false;
+  $('welcome').hidden = $('choices').hidden = $('here').hidden = false;
+  $('crew').hidden = true;
+  placeBar();
+  closePlan();
+  paint();
+}
+
+function agentCard(a) {
+  const over = a.state === 'done' || a.state === 'blocked';
+  const doubt = a.role === 'critic' && a.state === 'done';
+  return h('li', {class: 'agent', 'data-state': a.state, 'data-role': a.role},
+    h('div', {class: 'top'}, h('span', {class: 'face'}, icon(AGENT_ICON[a.role][0])), h('div', {}, h('h3', {}, a.name), h('span', {}, SAY[a.state]))),
+    over ? h('p', {}, both(a.plain, ticks(a.technical))) : p(a.job),
+    h('div', {class: 'foot'}, a.state === 'working' ? $('ripple').content.firstElementChild.cloneNode(true) : null,
+      a.state === 'blocked' ? tag(['cross', 'Refused', 'bad']) : doubt ? tag(['alert', 'Not proven', 'est']) : null,
+      over ? button('Why', () => sheet(`${a.name}: how it got there`, whyAgent(a)), 'quiet small') : null));
+}
+/* The agent's own log, each value with where it came from (ADR-0024). */
+const FACT = {computed: ['check', 'Worked out', 'good'], assumed: ['estimate', 'Assumed', 'est'], measured: KIND.measured, estimate: KIND.estimate,
+  block: ['cross', 'Refused', 'bad'], note: ['wait', 'Note', 'plain'], verdict: ['prove', 'Verdict', 'plain']};
+const whyAgent = a => [p(`${a.job}. It took ${a.ms} ms. No language model was asked: this is arithmetic and tables, on this computer.`),
+  h('div', {class: 'stack'}, a.facts.map(f => h('div', {class: 'card'}, h('div', {class: 'bar'}, h('b', {}, sentence(f.name)), tag(FACT[f.kind] || FACT.note)),
+    f.value ? p(f.value) : null, f.why ? h('div', {class: 'dim'}, prose(sentence(f.why))) : null, f.source ? h('p', {class: 'dim tech-only'}, `From ${f.source}`) : null)))];
+
+const doing = steps => press(() => { showPlan({steps: steps.map(fresh)}, p('Press once for each step. Nothing downloads until you say yes.')); return runStep(); });
+function planCard(r, took) {
+  const rate = r.speed.tokens_per_sec, ready = steps => steps.filter(s => s.action !== 'plan');
+  const start = press(() => {
+    showPlan({steps: (r.on_disk ? ready(r.steps) : r.steps).map(fresh), spare: [...r.next_best]}, p('Press once for each step. Nothing downloads until you say yes.'));
+    return runStep();
+  });
+  return h('div', {class: 'card'}, h('div', {class: 'split'},
+    h('div', {}, h('div', {}, h('span', {class: 'label'}, 'Your plan'), h('h3', {}, r.name), h('span', {class: 'dim'}, both(
+      `The largest model that runs well here, using ${r.engine.title}`, `${r.body.model} at ${r.body.quant}, on ${r.engine.title}, ${r.body.context.toLocaleString()} tokens, ${r.body.concurrency} at once`))),
+      h('div', {class: 'figs'}, both(fig('Writes about', r.speed.words_per_sec ?? '?', 'words a second', r.speed.kind), fig('Speed, one request', rate == null ? '?' : `~${num(rate, 0)}`, 'tokens/s', r.speed.kind))),
+      memoryBar(r.memory)),
+    h('div', {class: 'doubt'}, tag(['alert', 'Not proven', 'est']), p(r.unproven),
+      r.assumed.length ? [h('b', {}, 'Assumed, because you did not say'), h('ul', {}, r.assumed.map(t => h('li', {}, sentence(t)))), p('To change it, say it in the bar above, like “for 20 people”.')] : null,
+      r.licence_note ? p(`Licence: ${r.licence_note}.`) : null)),
+    r.engine.installed ? null : note([`To start it you first need ${r.engine.title}.`, cmd(r.engine.install, 'Install it from a terminal', true)].filter(Boolean)),
+    h('div', {class: 'actions'}, button(r.on_disk ? `Start ${r.name}` : 'Check its size and start', start),
+      r.instead && !r.on_disk ? button(`Start ${r.instead.name}, already here`, doing(ready(r.instead.steps)), 'quiet') : null,
+      button('See other models', () => go('explore'), 'quiet'), button('Compare the cost', () => { choose(r.body); go('cost'); }, 'quiet')),
+    h('details', {class: 'tech-only'}, h('summary', {}, 'The arithmetic'), h('pre', {tabindex: '0', 'aria-label': 'The arithmetic'}, r.arithmetic)),
+    cmd(r.command), p(`The agents took ${took.toFixed(took < 10 ? 1 : 0)} ms. They are shown slower so you can follow.`, 'dim'));
+}
+const refusalCard = r => h('div', {class: 'card'}, h('div', {}, tag(['cross', 'Not on this computer', 'bad']), h('h3', {}, r.plain)), p(r.way_out),
+  h('p', {class: 'tech-only dim'}, r.why), r.commands.map(c => cmd(c, 'In a terminal', true)),
+  h('div', {class: 'actions'}, button('Ask for something else', startOver), button('See what fits', () => go('explore'), 'quiet')));
 
 /* ── explore ───────────────────────────────────────────────────────────────── */
 /* The smallest settings on offer. A model that fits only at these "fits with a change". */
@@ -477,19 +587,19 @@ function drawModels() {
   const row = (id, ...cells) => h('tr', {click: press(() => openModel(id))}, cells);
   // The row takes the press too; the name is the button a keyboard reaches.
   const link = (id, name) => h('button', {type: 'button', class: 'link', click: press(e => { e.stopPropagation(); return openModel(id); })}, h('strong', {}, name));
-  const licence = (name, clean) => h('td', {}, name, clean ? null : h('div', {class: 'warn'}, 'Read it first'));
+  const licence = (name, clean) => h('td', {}, name, clean ? null : h('div', {class: 'dim'}, 'Read it first'));
   const widths = h('colgroup', {}, ['w-fit', '', 'w-speed', 'w-mem', 'w-lic'].map(w => h('col', {class: w})));
   put('models', h('div', {class: 'stack'},
     p(`${found.feasible.length} of ${found.feasible.length + found.rejected.length} models fit at ` +
       `${found.context.toLocaleString()} tokens and ${found.concurrency} request${found.concurrency > 1 ? 's' : ''} at once.`),
     fits.length + not.length ? h('div', {class: 'table'}, h('table', {}, widths,
-      h('thead', {}, h('tr', {}, ['Fit', 'Model', 'Speed, estimate', 'Memory', 'Licence'].map(t => h('th', {scope: 'col'}, t)))),
+      h('thead', {}, h('tr', {}, ['Fit', 'Model', 'Speed', 'Memory', 'Licence'].map(t => h('th', {scope: 'col'}, t)))),
       h('tbody', {}, fits.map(c => row(c.model_id,
         h('td', {}, tag(FIT.fits)),
         h('td', {}, link(c.model_id, c.name), h('div', {class: 'dim'}, `Precision ${c.quant}`, c.architecture_verified ? '' : '. Memory is an estimate'),
           disk.has(c.model_id) ? tag(['download', `On this computer at ${disk.get(c.model_id).quant}`, 'good']) : null),
-        h('td', {}, h('strong', {}, c.tokens_per_sec_estimate == null ? '?' : `~${Math.round(c.tokens_per_sec_estimate)}`), ' tok/s',
-          c.slow ? h('div', {class: 'warn'}, 'Slow') : null),
+        h('td', {}, h('strong', {}, c.tokens_per_sec_estimate == null ? '?' : `~${Math.round(c.tokens_per_sec_estimate)}`), ' tok/s', c.tokens_per_sec_estimate == null ? null : h('div', {}, tag(KIND.estimate)),
+          c.slow ? h('div', {class: 'dim'}, 'Slow') : null),
         h('td', {}, memoryBar({weights_gb: c.weights_gb, kv_gb: c.kv_gb, overhead_gb: c.total_gb - c.weights_gb - c.kv_gb, total_gb: c.total_gb, usable_gb: usable}, true)),
         licence(c.license, c.license_clean_commercial))),
       not.map(r => {
@@ -512,7 +622,7 @@ async function openModel(id) {
       near ? p('It fits with conversations up to 8k tokens and one request at a time.') : null,
       h('div', {class: 'figs'}, d.refusal ? null : speedFig(d.tokens_per_sec_estimate), fig('Precision', d.quant, '', null, have ? 'The copy on this computer' : null),
         fig('Licence', m?.license || '?', '', null, m && !m.license_ok ? 'Read it before commercial use' : null))),
-    memoryBar(d.memory), m && !m.verified ? note('The memory figure is an estimate: this model’s design is not confirmed yet.') : null,
+    memoryBar(d.memory), m && !m.verified ? note('The memory figure is an estimate: this model’s design is not confirmed yet.', 'est') : null,
     d.refusal ? h('div', {class: 'stack'}, h('b', {}, 'Ways out'), p(WAYS_OUT), cmd(`onpar host ${id}`, 'Places to rent that can run it, free ones first'), cmd(`onpar where ${id}`, 'Every kind of hardware that can run it')) : null,
     h('div', {class: 'stack'}, h('b', {}, 'How this was worked out'), h('pre', {tabindex: '0', 'aria-label': 'The arithmetic'}, d.arithmetic), cmd(d.command))],
   !d.refusal ? [leave(() => { choose({model: id, quant: have?.quant ?? '', engine: ''}); go(have ? 'deploy' : 'download'); }, 'Choose this model')]
@@ -612,6 +722,8 @@ function paint() {
   once('lamp', [phase, name], () => [glyph === 'run' ? spinner() : icon(glyph), h('span', {}, up ? name : word)]);
   $('lamp').setAttribute('aria-label', `${word}${name && phase !== 'planning' && phase !== 'stopped' ? `: ${name}` : ''}. Open Deploy`);
   const f = setup(), size = $('setup').elements.context.selectedOptions[0]?.text.split(',')[0];
+  const busy = atWork || BUSY.includes(now.state) || now.measuring || trying || !!talking;
+  if (busy) document.documentElement.dataset.busy = ''; else delete document.documentElement.dataset.busy;
   setText('tuning-now', [f.quant || 'best precision that fits', size, `${f.concurrency} at once`, f.engine ? engineName(f.engine) : 'engine chosen for you'].join(' · '));
 
   $('start').disabled = !idle || trying;
@@ -630,7 +742,7 @@ function paint() {
 
   drawStepper(phase);
   once('running-now', [phase, name, now.quant, now.error, now.measurement?.median_tokens_per_sec, now.tokens_per_sec_estimate], () => now.state === 'stopped'
-    ? empty('No model is running', 'Start one and it shows up here.')
+    ? empty('No model is running', 'Pick something to build above, or start one that is already here.')
     : h('div', {class: 'card'}, h('div', {}, tag(WORD[phase]), phase === 'planning' ? null : h('h3', {}, name)), now.error ? p(sentence(now.error)) : null,
       up ? h('div', {class: 'figs'}, bestSpeed()) : null, now.memory ? memoryBar(now.memory, true) : null));
   once('running', [phase, now.error, now.endpoint, now.command, now.ready_seconds, idle && picked], () => {
@@ -638,7 +750,7 @@ function paint() {
     return [now.error ? note([sentence(now.error), 'Open Engine output below for its last words, or choose other settings and start again.'], 'bad') : null,
       now.name ? h('div', {class: 'card'}, h('div', {}, tag(WORD[phase]), h('h3', {}, `${now.name} at ${now.quant}`)),
         up ? h('div', {class: 'figs'}, bestSpeed(), fig('Ready in', Math.round(now.ready_seconds), 's', 'measured')) : null,
-        memoryBar(now.memory), up ? cmd(now.endpoint, 'Address for your own programs') : null, cmd(now.command),
+        memoryBar(now.memory), up ? cmd(now.endpoint, 'Address for your own programs', true) : null, cmd(now.command),
         h('details', {}, h('summary', {}, `Details: engine ${engineName(now.engine)}`), h('div', {class: 'stack'}, p(now.engine_why, 'dim'),
           cmd(now.engine_command, 'What onpar ran'), [...now.notes, ...now.gaps].map(t => p(t, 'dim'))))) : null,
       idle ? forecast() : null];
@@ -710,10 +822,10 @@ function measured(m) {
     : gap === 0 ? 'The two match.' : `${m.measured ? 'Measured' : 'This run'} is ${Math.abs(gap)}% ${gap < 0 ? 'slower' : 'faster'} than predicted.`;
   const row = (label, value, kind, bar) => h('div', {class: 'row'}, h('div', {}, h('span', {class: 'dim'}, label), h('b', {}, value), tag(KIND[kind])), bar);
   return h('div', {class: 'card'}, h('h3', {}, words), p('In tokens a second, on five short replies.', 'dim'),
-    m.measured ? null : note([h('b', {}, 'Do not rely on this number. onpar will not record it.'), 'Quit other heavy programs, wait a minute, then measure again.',
+    m.measured ? null : badNote([h('b', {}, 'Do not rely on this number. onpar will not record it.'), 'Quit other heavy programs, wait a minute, then measure again.',
       h('details', {}, h('summary', {}, `Why: ${m.refused.length} reason${m.refused.length > 1 ? 's' : ''}`), h('div', {class: 'stack'}, m.refused.map(t => prose(sentence(t)))))]),
     h('div', {class: 'versus'},
-      row('Predicted for this test', est ? `~${num(est)}` : '?', est ? 'estimate' : 'unknown', meter((est || 0) / top, 'was')),
+      row('Predicted for this test', est ? `~${num(est)}` : '?', est ? 'estimate' : 'unknown', meter((est || 0) / top, 'guess')),
       row(m.measured ? 'Measured' : 'Seen', num(got), m.measured ? 'measured' : 'unusable', meter((got || 0) / top))),
     h('div', {class: 'figs'}, fig('First token after', m.ttft_ms, 'ms', m.measured ? 'measured' : 'unusable'), fig('Replies timed', m.samples.length),
       fig('Spread', m.spread == null ? '?' : `${Math.round(m.spread * 100)}%`, '', null, 'between fastest and slowest')),
@@ -731,7 +843,7 @@ function trial(t) {
   const row = (label, m, cls) => h('div', {class: 'row'}, h('div', {}, h('span', {class: 'dim'}, label), h('b', {}, num(m.median_tokens_per_sec)), tag(KIND[m.measured ? 'measured' : 'unusable'])),
     h('div', {}, meter(m.median_tokens_per_sec / top, cls), h('span', {class: 'dim'}, `First token after ${m.ttft_ms} ms`)));
   return h('div', {class: 'card lead-card'}, h('h3', {}, gap === 0 ? `No change in speed with ${what}` : `${Math.abs(gap)}% ${gap < 0 ? 'slower' : 'faster'} with ${what}`),
-    sure ? null : note('At least one side is not a usable measurement, so this difference may be noise.'),
+    sure ? null : badNote('At least one side is not a usable measurement, so this difference may be noise.'),
     h('div', {class: 'versus'}, row('Before, tokens/s', a, 'was'), row('After, tokens/s', b)),
     p('Speed only. Whether the answers got better or worse is a question for Prove.', 'dim'), cmd(t.command));
 }
@@ -749,8 +861,8 @@ async function suggest() {
     }
   });
   put('suggestions', d.suggestions.length ? d.suggestions.map(s => h('div', {class: 'card'},
-    h('div', {class: 'bar'}, h('h3', {}, s.action), h('span', {class: 'tag plain'}, `${sentence(s.impact)} impact`)),
-    p(s.because), p(`Expect: ${s.expect}`, 'dim'), s.change ? cmd(s.command) : null,
+    h('div', {class: 'bar'}, h('h3', {}, both(s.plain, s.action)), h('span', {class: 'tag plain'}, `${sentence(s.impact)} impact`)),
+    h('div', {class: 'stack tech-only'}, p(s.because), p(`Expect: ${s.expect}`, 'dim')), s.change ? cmd(s.command) : null,
     s.change ? h('p', {}, button(`Try ${settings(s.change)}`, attempt(s), 'quiet'))
       : p('This one cannot be tried with a restart.', 'dim'))) : p('Nothing to suggest for these settings.', 'dim'),
     cmd(d.command));
@@ -775,28 +887,20 @@ async function send(event) {
   let ended = false;
   try {
     const r = await call('/api/chat', {messages}, talking.signal);
-    const reader = r.body.pipeThrough(new TextDecoderStream()).getReader();
-    for (let rest = ''; ;) {
-      const {value, done} = await reader.read();
-      if (done) break;
-      const lines = (rest + value).split('\n');
-      rest = lines.pop();
-      for (const line of lines.filter(Boolean)) {
-        const e = JSON.parse(line);
-        if (e.text) { reply.textContent += e.text; say(); }
-        if (e.error) throw new Error(e.error);
-        if (e.done) {
-          ended = true;
-          say(e.note ? p(`Speed: ? (${e.note})`, 'dim') : h('div', {class: 'figs'}, fig('First token after', e.ttft_ms, 'ms'),
-            fig('Speed', e.tokens_per_sec, 'tokens/s', 'once'), fig('Length', e.tokens, 'tokens')));
-          const summary = e.note ? 'Reply finished.' : `First token after ${e.ttft_ms} ms, then ${e.tokens_per_sec} tokens a second.`;
-          end('reply', 'done', 'Replied to your prompt', summary, true);
-          promptSent(summary);
-          $('spoken').textContent = `${reply.textContent} ${summary}`;
-        }
+    for await (const e of lines(r)) {
+      if (e.text) { reply.textContent += e.text; say(); }
+      if (e.error) throw new Error(e.error);
+      if (e.done) {
+        ended = true;
+        say(e.note ? p(`Speed: ? (${e.note})`, 'dim') : h('div', {class: 'figs'}, fig('First token after', e.ttft_ms, 'ms'),
+          fig('Speed', e.tokens_per_sec, 'tokens/s', 'once'), fig('Length', e.tokens, 'tokens')));
+        const summary = e.note ? 'Reply finished.' : `First token after ${e.ttft_ms} ms, then ${e.tokens_per_sec} tokens a second.`;
+        end('reply', 'done', 'Replied to your prompt', summary, true);
+        promptSent(summary);
+        $('spoken').textContent = `${reply.textContent} ${summary}`;
       }
     }
-    if (!ended) say(p('The reply was cut off. Send it again, or check Deploy to see if the model is still running.', 'warn'));
+    if (!ended) say(p('The reply was cut off. Send it again, or check Deploy to see if the model is still running.', 'bad'));
   } catch (e) {
     say(e.name === 'AbortError' ? p('You stopped this reply.', 'dim') : note([sentence(e.message), 'Check in Deploy that the model is running, then send it again.'], 'bad'));
   }
@@ -810,11 +914,11 @@ async function snippets() {
   const m = JSON.stringify(now.served_model), quoted = s => `'${s.replaceAll("'", `'\\''`)}'`;
   const body = JSON.stringify({model: now.served_model, messages: [{role: 'user', content: 'Hello'}]});
   put('snippets', h('div', {class: 'card'},
-    cmd(now.endpoint, 'Address, for any program that speaks the OpenAI format'),
-    cmd(`curl ${now.endpoint}/chat/completions -H 'Content-Type: application/json' -d ${quoted(body)}`, 'curl'),
+    cmd(now.endpoint, 'Address, for any program that speaks the OpenAI format', true),
+    cmd(`curl ${now.endpoint}/chat/completions -H 'Content-Type: application/json' -d ${quoted(body)}`, 'curl', true),
     cmd(`from openai import OpenAI\n\nclient = OpenAI(base_url="${now.endpoint}", api_key="unused")\n` +
       `reply = client.chat.completions.create(\n    model=${m},\n    messages=[{"role": "user", "content": "Hello"}],\n)\n` +
-      'print(reply.choices[0].message.content)', 'Python, with the openai package')));
+      'print(reply.choices[0].message.content)', 'Python, with the openai package', true)));
 }
 
 /* ── prove ─────────────────────────────────────────────────────────────────── */
@@ -824,7 +928,7 @@ async function prove() {
   put('receipts', d.receipts.length ? h('div', {class: 'stack'}, d.receipts.map((r, i) => h('details', {class: 'card', open: i === 0},
     h('summary', {}, `${r.candidate} against ${r.incumbent}, ${r.issued}`), h('div', {class: 'stack'}, h('pre', {tabindex: '0', 'aria-label': 'Receipt'}, r.text), cmd(r.command)))))
     : empty('No receipt yet', 'Nothing on this computer says an open model is good enough for you. Make a receipt in a terminal, then look again.',
-      cmd(`onpar prove evalset.json --candidate-endpoint ${now.state === 'ready' ? now.endpoint : '<endpoint>'} --out ${d.looked_in}/receipt.json`, 'Make one in a terminal')));
+      cmd(`onpar prove evalset.json --candidate-endpoint ${now.state === 'ready' ? now.endpoint : '<endpoint>'} --out ${d.looked_in}/receipt.json`, 'Make one in a terminal', true)));
   const m = d.migration;
   put('migration', !m ? empty('Not started', 'No move to an open model has been started on this computer.') : m.error ? note(m.error, 'bad') : h('div', {class: 'card'},
     h('div', {class: 'figs'}, fig('Moving to', m.candidate), fig('Stage', m.stage), fig('Since', m.started)),
@@ -856,12 +960,12 @@ async function bill() {
   const spread = Math.max(1, ...w.placements.map(p => p.moe_batch_optimism || 1));
   const row = (name, r, cls) => h('div', {class: 'row'},
     h('div', {}, h('span', {class: 'dim'}, 'A month'), h('b', {}, usd(r.month_usd)), h('span', {class: 'dim'}, `${usd(r.usd_per_mtok)} per million`)),
-    h('div', {class: 'mem'}, h('strong', {}, name), meter(r.month_usd / top, cls), r.note ? p(r.note, 'dim warn') : null,
+    h('div', {class: 'mem'}, h('strong', {class: cls === 'closed' ? 'closed-name' : ''}, name), meter(r.month_usd / top, cls), r.note ? p(r.note, 'dim') : null,
       h('details', {}, h('summary', {}, 'How this was worked out'), p(r.arithmetic, 'dim'), r.source ? p(`Price: ${r.source}`, 'dim') : null)));
   put('bill', h('div', {class: 'stack'}, h('div', {class: 'card lead-card'},
     h('h3', {}, !best ? 'There is nothing to compare with at these settings.' : saves > 0 ? `${best.where} could cost ${usd(saves)} a month less than you pay now.`
       : 'Nothing here costs less than you pay now.'), h('div', {}, tag(KIND.estimate)),
-    h('div', {class: 'versus'}, row('What you pay now', d.closed, 'was'), others.map(r => row(r.kind === 'rented' ? `Rent: ${r.where}` : r.where, r))),
+    h('div', {class: 'versus'}, row('What you pay now', d.closed, 'closed'), others.map(r => row(r.kind === 'rented' ? `Rent: ${r.where}` : r.where, r))),
     d.owned.missing ? p(d.owned.missing, 'dim') : null,
     d.rented.length ? null : p('No rented hardware onpar has a price for can run this at these settings.'),
     p(d.basis, 'dim'), cmd(d.command)),
@@ -871,7 +975,7 @@ async function bill() {
           h('td', {class: 'n'}, p.tokens_per_sec ? `~${p.tokens_per_sec} tok/s` : '–'),
           h('td', {class: 'n'}, p.aggregate_tokens_per_sec ? `~${p.aggregate_tokens_per_sec} tok/s` : '–'),
           h('td', {class: 'n'}, p.usd_per_mtok ? usd(p.usd_per_mtok) : '–')))),
-      spread > 1 ? note(`Mixture-of-experts: with several requests at once these speeds may be up to ${spread.toFixed(1)}x too high.`) : null,
+      spread > 1 ? note(`Mixture-of-experts: with several requests at once these speeds may be up to ${spread.toFixed(1)}x too high.`, 'est') : null,
       cmd(d.where_command)))));
 }
 
@@ -920,14 +1024,19 @@ async function boot() {
     c.addEventListener('mousedown', e => e.preventDefault());  // keeps focus, so the list stays open for the click
     c.addEventListener('click', press(async () => { closePlan(); await ask(c.textContent); }));
   }
+  $('again').addEventListener('click', () => { startOver(); $('goal').focus(); });
+  for (const id of ['plain', 'technical']) $(id).addEventListener('click', press(() => {
+    wording(id === 'technical');
+    return post('/api/wording', {technical});
+  }));
   $('plan-close').addEventListener('click', () => { closePlan(); $('goal').focus(); });
   $('plan-next').addEventListener('click', press(runStep));
   $('sheet-close').addEventListener('click', () => $('sheet').close());
   $('sheet').addEventListener('click', e => { if (e.target === $('sheet')) $('sheet').close(); });
   $('lamp').addEventListener('click', () => go('deploy'));
   $('theme').addEventListener('click', () => {
-    const root = document.documentElement, dark = root.dataset.theme ? root.dataset.theme === 'dark' : matchMedia('(prefers-color-scheme: dark)').matches;
-    root.dataset.theme = dark ? 'light' : 'dark';
+    const root = document.documentElement;
+    root.dataset.theme = root.dataset.theme === 'light' ? 'dark' : 'light';
   });
   $('setup').addEventListener('submit', e => e.preventDefault());
   $('setup').addEventListener('change', e => { if (e.target !== $('filter')) changedSetup(); });

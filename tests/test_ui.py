@@ -146,11 +146,9 @@ def test_a_hostile_description_is_data_not_instructions():
     assert "deployed" not in turn["said"].lower()
 
 
-def test_the_page_actually_calls_the_engine():
-    """The tests above exercise `ui._build`. That proves the route works and
-    proves nothing about whether the browser reaches it — and "the engine is now
-    wired up" while the page still dead-ends is exactly the shape of a green
-    signal over something that did not happen.
+def test_the_page_sends_free_text_to_the_agents():
+    """A route that works proves nothing about whether the browser reaches it. Free
+    text goes to the agents (ADR-0032); `/api/build` stays for programs.
 
     This reads the shipped page. It is a weak test — it cannot run the
     JavaScript — but it is the strongest one available without a browser, and it
@@ -159,14 +157,12 @@ def test_the_page_actually_calls_the_engine():
     import pathlib
 
     page = (pathlib.Path(ui.__file__).parent / "workbench.js").read_text()
-    assert "/api/build" in page, "the page never calls the conversation route"
+    assert "/api/agents" in page, "the page never calls the agents"
     # The dead end it replaced: free text that matched none of the patterns got
     # "I don't have a computation for that" while `session.py`, on the same
     # machine, would have understood it and asked a follow-up.
     assert "I don't have a computation for that" not in page
-    assert "if (!r.intent) return buildTurn(text);" in page, (
-        "unmatched text no longer routes to the conversation"
-    )
+    assert "if (!r.intent || (r.intent === 'run' && !r.named)) return agents(goal);" in page
 
 
 def test_the_conversation_works_over_a_real_socket(workbench):

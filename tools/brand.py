@@ -1,202 +1,247 @@
 #!/usr/bin/env python3
-"""Generate onpar's brand: the mark, the wordmark, the lockups, the icons and the tokens.
+"""Generate onpar's brand: the mark, the wordmark, the icons, the animation and the tokens.
 
 Every brand file is written by this script. Nobody hand-edits an SVG under
 site/assets/brand/ or docs/assets/brand/; change the geometry or the palette
 here and run it again. Why it is shaped the way it is: docs/brand/README.md.
 
-    python3 tools/brand.py
+    python3 tools/brand.py             # every SVG, the tokens, the checks
+    python3 tools/brand.py --raster    # also logo.gif (needs Chrome and ffmpeg)
 
 Writes the same files to site/assets/brand/ (what the site serves) and
 docs/assets/brand/ (what the README links), plus site/public/favicon.svg for
-the Starlight docs. Then it re-reads every file it wrote and checks it.
+the Starlight docs. Then it re-reads every file it wrote and checks it, and
+checks every text colour pair against WCAG AA.
 
 ## The idea
 
-The name is a claim: "on par", two things level. In onpar the two things are
-the incumbent (the closed model you pay for, amber) and the candidate (the open
-model you are proving, teal), and what decides whether they are level is the
-gate. So the mark is a two-bar chart under a gate line: both bars reach the
-line, and the line is level because they do. The wordmark is drawn from the
-same stroke, so its x-height is the height of the bars.
+The name is a claim: "on par", two things level. The straight bar is the closed
+model you pay for. The line below it is the open one: it starts out as a wave,
+settles, and runs level with the bar. That is the product in one drawing. The
+wordmark continues it: the bar is the letters' x-height and the settled line is
+their baseline, so the name sits between the two lines.
 
-## Three candidates were drawn; one was kept
-
-A. SPLIT DISC. A disc cut down the middle by a gap, amber half and teal half,
-   brought level into one circle. Strongest silhouette at 16 px. Rejected: it is
-   the ◐ glyph, which is already the site's theme toggle, and it reads as a
-   yin-yang or a contrast icon before it reads as anything about models.
-
-B. DOT, GATE, DOT. The embryo on the old site header and og card: an amber dot,
-   a short gate line, a teal dot, side by side. Rejected: it does not survive
-   16 px (each dot becomes two pixels and the line one), and side by side says
-   "connected", not "level". It reads as a dumbbell.
-
-C. THRESHOLD BARS (kept). Two bars, amber and teal, both reaching a gate line
-   above them. It is what an onpar result looks like: the candidate scored up to
-   the line the incumbent set. It is rectangles on a pixel grid, so the 16 px
-   favicon is drawn on whole pixels and stays crisp, and in one colour it still
-   reads (two equal bars under a line). Animated, the teal bar rises and the
-   tilted gate settles level: the whole product in one second.
-
-`candidates.svg` draws all three side by side at 64 px and 16 px.
+In motion the lower line is a live wave that settles from right to left, holds
+level, and loops. It is SMIL path animation, because CSS cannot animate a path's
+`d` in every browser. A still copy replaces it under `prefers-reduced-motion`,
+and a renderer that ignores SMIL draws the still mark.
 """
 
 from __future__ import annotations
 
+import math
 import pathlib
 import re
+import shutil
+import subprocess
+import sys
+import tempfile
 
 ROOT = pathlib.Path(__file__).resolve().parents[1]
 OUTS = (ROOT / "site" / "assets" / "brand", ROOT / "docs" / "assets" / "brand")
 FAVICON = ROOT / "site" / "public" / "favicon.svg"
+CHROME = "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome"
 
 # --- palette ------------------------------------------------------------------
-# The site's validated two-pole palette (formerly site/index.html :root). Dark
-# is the designed mode; light is re-picked, not inverted, because #2fd4c4 on
-# white is a pastel nobody can read.
+# Meaning is fixed everywhere: green is the open model, or proven. Violet is the
+# closed, paid model. Amber is an estimate. Red is refused or failed.
 DARK = {
-    "void": "#050a0f",
-    "deep": "#08111a",
-    "panel": "#0b1620",
-    "panel2": "#0f1e2b",
-    "ink": "#e9f4f8",
-    "ink2": "#93aab8",
-    "ink3": "#5b7385",
-    "line": "#152633",
-    "line2": "#1e3546",
-    "incumbent": "#f0a340",
-    "incumbent-dim": "#7a5420",
-    "candidate": "#2fd4c4",
-    "candidate-dim": "#186b64",
-    "candidate-wash": "#0c2a2a",
-    "proof": "#8fb3ff",
-    "alarm": "#ff6b81",
+    "bg": "#0B0C0E",
+    "surface": "#131518",
+    "raised": "#1A1D21",
+    "line": "#26292E",
+    "line-strong": "#3B4047",
+    "ink": "#F2F3EE",
+    "ink2": "#A0A69B",
+    "accent": "#C8F53C",
+    "on-accent": "#0B0C0E",
+    "accent-text": "#C8F53C",
+    "accent-wash": "#1C2210",
+    "violet": "#9D8CFF",
+    "amber": "#FFB547",
+    "red": "#FF6B5E",
 }
 LIGHT = {
-    "void": "#fbfcfd",
-    "deep": "#f3f6f8",
-    "panel": "#ffffff",
-    "panel2": "#f7f9fb",
-    "ink": "#0d1620",
-    "ink2": "#42586a",
-    "ink3": "#6b8296",
-    "line": "#dde5ea",
-    "line2": "#c9d6de",
-    "incumbent": "#b45309",
-    "incumbent-dim": "#e0b184",
-    "candidate": "#0d7d72",
-    "candidate-dim": "#7cc4bc",
-    "candidate-wash": "#c9f2ee",
-    "proof": "#3d5fb8",
-    "alarm": "#c02a41",
+    "bg": "#F7F7F2",
+    "surface": "#FFFFFF",
+    "raised": "#EFEFE8",
+    "line": "#E2E3DA",
+    "line-strong": "#C3C5B9",
+    "ink": "#0E100C",
+    "ink2": "#565B50",
+    "accent": "#C8F53C",
+    "on-accent": "#0E100C",
+    "accent-text": "#3B6E00",
+    "accent-wash": "#EEF8D0",
+    "violet": "#5B45E0",
+    "amber": "#9A5B00",
+    "red": "#C4321F",
+}
+#: Names the lab page and the Starlight theme already read, pointed at the tokens
+#: above, so those pages follow the brand without a second palette.
+LEGACY = {
+    "void": "var(--bg)",
+    "deep": "var(--surface)",
+    "panel": "var(--surface)",
+    "panel2": "var(--raised)",
+    "ink3": "var(--ink2)",
+    "line2": "var(--line-strong)",
+    "incumbent": "var(--violet)",
+    "incumbent-dim": "color-mix(in srgb,var(--violet) 55%,var(--bg))",
+    "candidate": "var(--accent-text)",
+    "candidate-dim": "color-mix(in srgb,var(--accent-text) 60%,var(--bg))",
+    "candidate-wash": "var(--accent-wash)",
+    "proof": "var(--ink2)",
+    "alarm": "var(--red)",
 }
 
-# (gate, incumbent bar, candidate bar, wordmark) per colourway.
-WAYS = {
-    "light": (LIGHT["ink"], LIGHT["incumbent"], LIGHT["candidate"], LIGHT["ink"]),
-    "dark": (DARK["ink"], DARK["incumbent"], DARK["candidate"], DARK["ink"]),
-    "black": ("#000000",) * 4,
-    "white": ("#ffffff",) * 4,
-}
-
-# --- the mark (candidate C), on a 64-unit grid --------------------------------
-# Drawn at 4x the 16 px favicon grid, so every edge lands on a whole favicon
-# pixel: gate 1..15 x 2..4, bars 2..7 and 9..14 x 6..14 (in 16 px units).
-GATE = (4, 8, 56, 8)  # x, y, w, h
-INC = (8, 24, 20, 32)
-CAN = (36, 24, 20, 32)
-RADIUS = 2
+# --- the mark, on a 32-unit grid ----------------------------------------------
+X0, X1 = 7.0, 25.0  # both lines
+Y_BAR, Y_WAVE = 11.5, 20.5
+STROKE = 3.2
+AMP, WAVELEN = 4.1, 9.4  # of the live wave
+SEGMENTS = 18
 
 
-def rect(r: tuple[int, int, int, int], fill: str, cls: str = "", rx: float = RADIUS) -> str:
-    c = f' class="{cls}"' if cls else ""
-    x, y, w, h = r
-    return f'<rect{c} x="{x}" y="{y}" width="{w}" height="{h}" rx="{rx}" fill="{fill}"/>'
+def _path(y) -> str:
+    """A smooth cubic path through y(x) from X0 to X1. One structure for every
+    frame, which is what lets SMIL interpolate between them."""
+    h = (X1 - X0) / SEGMENTS
+
+    def slope(x: float) -> float:
+        return (y(x + 1e-3) - y(x - 1e-3)) / 2e-3
+
+    d = f"M{X0:g} {y(X0):.2f}"
+    for i in range(SEGMENTS):
+        a, b = X0 + i * h, X0 + (i + 1) * h
+        d += (
+            f"C{a + h / 3:.2f} {y(a) + slope(a) * h / 3:.2f} "
+            f"{b - h / 3:.2f} {y(b) - slope(b) * h / 3:.2f} {b:.2f} {y(b):.2f}"
+        )
+    return d
 
 
-def mark_body(way: str, animated: bool = False) -> str:
-    gate, inc, can, _ = WAYS[way]
+def _still(x: float) -> float:
+    """The resting mark: two swings, then level with the bar."""
+    s = (x - X0) / (X1 - X0)
+    fade = math.exp(-((s / 0.4) ** 2))
+    return Y_WAVE - AMP * 1.12 * fade * math.sin(2 * math.pi * (x - X0) / 9.6 - 0.75)
+
+
+#: The loop, in seconds: a live wave, the settling, the hold, the restart.
+LOOP, LIVE, SETTLE, WAKE = 6.0, 1.3, 1.5, 0.7
+FPS = 10
+
+
+def _smooth(t: float) -> float:
+    t = min(1.0, max(0.0, t))
+    return t * t * (3 - 2 * t)
+
+
+def _moving(t: float):
+    """y(x) at time t. The right end settles first, as in the still mark."""
+
+    def y(x: float) -> float:
+        s = (x - X0) / (X1 - X0)
+        start = LIVE + (1 - s) * 0.7
+        amp = 1 - _smooth((t - start) / SETTLE)
+        amp = max(amp, _smooth((t - (LOOP - WAKE)) / WAKE))
+        # Nine whole periods per loop, so the last frame meets the first.
+        phase = 2 * math.pi * ((x - X0) / WAVELEN - 9 * t / LOOP)
+        return Y_WAVE - AMP * 0.92 * amp * math.sin(phase)
+
+    return y
+
+
+def frames() -> list[str]:
+    n = int(LOOP * FPS)
+    return [_path(_moving(i * LOOP / n)) for i in range(n + 1)]
+
+
+BAR = f"M{X0:g} {Y_BAR:g}H{X1:g}"
+STILL = _path(_still)
+
+
+def lines(bar: str, wave: str, animated: bool = False, stroke: float = STROKE) -> str:
+    """The two lines. `bar` and `wave` are colours."""
+    common = f'fill="none" stroke-linecap="round" stroke-linejoin="round" stroke-width="{stroke:g}"'
+    top = f'<path d="{BAR}" stroke="{bar}" {common}/>'
+    if not animated:
+        return top + f'<path d="{STILL}" stroke="{wave}" {common}/>'
+    vals = ";".join(frames())
     return (
-        rect(GATE, gate, "g" if animated else "")
-        + rect(INC, inc)
-        + rect(CAN, can, "c" if animated else "")
+        top
+        + f'<path class="onpar-live" d="{STILL}" stroke="{wave}" {common}>'
+        + f'<animate attributeName="d" dur="{LOOP:g}s" repeatCount="indefinite" values="{vals}"/>'
+        + "</path>"
+        + f'<path class="onpar-still" d="{STILL}" stroke="{wave}" {common}/>'
     )
 
 
+MOTION_CSS = (
+    "<style>.onpar-still{display:none}"
+    "@media (prefers-reduced-motion:reduce){"
+    ".onpar-live{display:none}.onpar-still{display:inline}}</style>"
+)
+
 # --- the wordmark ---------------------------------------------------------------
-# "onpar" built, not typeset: every letter is a ring, a stem or an arch in one
-# stroke weight, so it renders identically everywhere with no font to load, and
-# its geometry matches the mark's. Designed at x-height 40, stroke 8.
-XH, STROKE, DESC, TRACK = 40, 8, 16, 7
+# "onpar" in Geist SemiBold (SIL OFL), tracked -28/1000 and converted to outlines
+# once with fontTools, so no file here needs the font to render.
+WORD_XH, WORD_W = 534, 2702
+WORD_D = (
+    "M302 12 Q223 12 164 -22 Q104 -57 72 -120 Q39 -182 39 -267 Q39 -352 72 -414 Q104 -477 164 "
+    "-512 Q223 -546 302 -546 Q381 -546 440 -512 Q499 -477 532 -414 Q564 -352 564 -267 Q564 "
+    "-182 532 -120 Q499 -57 440 -22 Q381 12 302 12 Z M302 -92 Q363 -92 397 -138 Q431 -184 431 "
+    "-267 Q431 -350 397 -396 Q363 -442 302 -442 Q240 -442 206 -396 Q172 -350 172 -267 Q172 "
+    "-184 206 -138 Q240 -92 302 -92 Z M645 0 V-534 H761 L764 -443 Q786 -498 828 -522 Q871 "
+    "-546 924 -546 Q1012 -546 1059 -490 Q1106 -433 1106 -343 V0 H978 V-302 Q978 -370 958 -406 "
+    "Q937 -442 885 -442 Q833 -442 803 -406 Q773 -370 773 -302 V0 Z M1218 150 V-534 H1341 "
+    "L1343 -454 Q1366 -499 1408 -522 Q1450 -546 1503 -546 Q1579 -546 1630 -508 Q1680 -471 "
+    "1705 -408 Q1730 -344 1730 -267 Q1730 -190 1704 -127 Q1679 -64 1628 -26 Q1578 12 1502 12 "
+    "Q1451 12 1410 -10 Q1368 -33 1346 -73 V150 Z M1472 -92 Q1530 -92 1564 -138 Q1597 -185 "
+    "1597 -267 Q1597 -349 1564 -396 Q1530 -442 1472 -442 Q1414 -442 1380 -398 Q1346 -354 1346 "
+    "-267 Q1346 -180 1380 -136 Q1413 -92 1472 -92 Z M1966 12 Q1882 12 1831 -26 Q1780 -64 1780 "
+    "-134 Q1780 -203 1823 -242 Q1866 -281 1954 -298 L2131 -333 Q2131 -447 2028 -447 Q1982 "
+    "-447 1955 -426 Q1928 -404 1919 -364 L1789 -370 Q1805 -454 1867 -500 Q1929 -546 2028 -546 "
+    "Q2142 -546 2200 -488 Q2259 -431 2259 -324 V-130 Q2259 -109 2266 -101 Q2274 -93 2289 -93 "
+    "H2306 V0 Q2289 4 2259 4 Q2216 4 2186 -14 Q2156 -32 2148 -81 V-82 Q2128 -40 2080 -14 "
+    "Q2031 12 1966 12 Z M1992 -81 Q2056 -81 2094 -118 Q2131 -155 2131 -216 V-246 L1993 -218 "
+    "Q1950 -209 1932 -192 Q1913 -174 1913 -146 Q1913 -81 1992 -81 Z M2363 0 V-534 H2483 L2486 "
+    "-430 Q2502 -484 2533 -509 Q2564 -534 2614 -534 H2663 V-424 H2613 Q2552 -424 2522 -396 "
+    "Q2491 -369 2491 -308 V0 Z "
+)
+#: The bar's upper edge and the settled line's lower edge.
+TOP, BASE = Y_BAR - STROKE / 2, Y_WAVE + STROKE / 2
+WORD_SCALE = (BASE - TOP) / WORD_XH
+WORD_X = 38.5
+LOCKUP_W = WORD_X + WORD_W * WORD_SCALE + 1.5
+
+# (tile, bar, wave, word) per colourway. A tile of None leaves the lines bare.
+WAYS = {
+    "light": (DARK["bg"], DARK["ink"], DARK["accent"], LIGHT["ink"]),
+    "dark": (DARK["raised"], DARK["ink"], DARK["accent"], DARK["ink"]),
+    "black": (None, "#000000", "#000000", "#000000"),
+    "white": (None, "#ffffff", "#ffffff", "#ffffff"),
+}
 
 
-def _ring(cx: float) -> str:
-    r = (XH - STROKE) / 2
-    return f"M{cx - r} {XH / 2}a{r} {r} 0 1 0 {2 * r} 0a{r} {r} 0 1 0 {-2 * r} 0"
+def mark_body(way: str, animated: bool = False) -> str:
+    tile, bar, wave, _ = WAYS[way]
+    bg = f'<rect width="32" height="32" rx="8" fill="{tile}"/>' if tile else ""
+    return bg + lines(bar, wave, animated)
 
 
-def _letters() -> tuple[str, float]:
-    """The wordmark path (top of x-height at y=0, baseline at y=XH) and its width."""
-    h, s, r = XH, STROKE / 2, (XH - STROKE) / 2
-    arch = 14  # n and r shoulders: centre line radius
-    d, x = [], 0.0
-    # o
-    d.append(_ring(x + XH / 2))
-    x += XH + TRACK
-    # n: stem, then an arch to a second stem
-    w = 36
-    d.append(f"M{x + s} 0V{h}M{x + s} {s + arch}a{arch} {arch} 0 0 1 {w - 2 * s} 0V{h}")
-    x += w + TRACK
-    # p: descending stem and a ring
-    d.append(f"M{x + s} 0V{h + DESC}")
-    d.append(_ring(x + s + r))
-    x += XH + TRACK
-    # a: ring and a closing stem
-    d.append(_ring(x + XH / 2))
-    d.append(f"M{x + XH - s} 0V{h}")
-    x += XH + TRACK
-    # r: stem and a quarter shoulder ending in a short flat terminal
-    d.append(f"M{x + s} {h}V0M{x + s} {s + arch}a{arch} {arch} 0 0 1 {arch} {-arch}h6")
-    x += s + arch + 6
-    return "".join(d), x
-
-
-WORD_D, WORD_W = _letters()
-WORD_H = XH + DESC
-
-
-def word(color: str, x: float, y: float, scale: float) -> str:
-    """The wordmark with its x-height top at (x, y)."""
+def word(color: str, x: float = WORD_X, base: float = BASE, scale: float = WORD_SCALE) -> str:
     return (
-        f'<path transform="translate({x:g} {y:g}) scale({scale:g})" d="{WORD_D}" '
-        f'fill="none" stroke="{color}" stroke-width="{STROKE}"/>'
+        f'<path transform="translate({x:.3f} {base:.3f}) scale({scale:.5f})" '
+        f'd="{WORD_D}" fill="{color}"/>'
     )
 
 
 # --- documents --------------------------------------------------------------------
 
-ANIM_CSS = (
-    "<style>"
-    # Frame one is the rested, level mark; the uneven state starts 2% in and
-    # is gone by the end. So a renderer that ignores CSS animation, one that
-    # freezes an <img> SVG on its first frame, and a reader who asked for less
-    # motion all see the level mark. It plays once, then rests.
-    ".c,.g{transform-box:fill-box;animation:1.5s linear .2s 1}"
-    ".c{transform-origin:50% 100%;animation-name:rise}"
-    ".g{transform-origin:0% 50%;animation-name:settle}"
-    "@keyframes rise{0%{transform:none}"
-    "2%{transform:scaleY(.62);animation-timing-function:cubic-bezier(.2,.7,.3,1)}"
-    "100%{transform:none}}"
-    "@keyframes settle{0%{transform:none}"
-    "2%{transform:rotate(8deg);animation-timing-function:cubic-bezier(.2,.7,.3,1)}"
-    "100%{transform:none}}"
-    "@media (prefers-reduced-motion:reduce){.c,.g{animation:none}}"
-    "</style>"
-)
 
-
-def svg(w: float, h: float, label: str, body: str, vb: str | None = None) -> str:
+def svg(w: float, h: float, body: str, vb: str | None = None, label: str = "onpar") -> str:
     vb = vb or f"0 0 {w:g} {h:g}"
     return (
         f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="{vb}" width="{w:g}" '
@@ -204,132 +249,127 @@ def svg(w: float, h: float, label: str, body: str, vb: str | None = None) -> str
     )
 
 
-def mark_svg(way: str, animated: bool = False, size: int = 64) -> str:
-    css = ANIM_CSS if animated else ""
-    return svg(size, size, "onpar", css + mark_body(way, animated), vb="0 0 64 64")
+def mark_svg(way: str, size: int = 64, animated: bool = False) -> str:
+    css = MOTION_CSS if animated else ""
+    return svg(size, size, css + mark_body(way, animated), vb="0 0 32 32")
 
 
-# Horizontal lockup: the mark's content box (x 4..60, y 8..56), then the
-# wordmark with its x-height spanning the bars (y 24..56), so the letters stand
-# on the same baseline as the bars and the gate line rides above both.
-H_SCALE = INC[3] / XH  # x-height == bar height
-H_GAP = 14
-
-
-def lockup_h_body(way: str, animated: bool = False) -> tuple[str, float, float]:
-    color = WAYS[way][3]
-    x0 = GATE[0] + GATE[2] + H_GAP
-    body = mark_body(way, animated) + word(color, x0, INC[1], H_SCALE)
-    w = x0 + WORD_W * H_SCALE + GATE[0]
-    return body, w, 64 + DESC * H_SCALE - 8  # room for the p's descender
-
-
-def lockup_group(way: str, x: float, y: float, scale: float) -> str:
-    """The horizontal lockup as a <g>, its gate line's top-left at (x, y): for
-    composing into another SVG (the og card) without a second copy of the art."""
-    body, _, _ = lockup_h_body(way)
-    return (
-        f'<g transform="translate({x - GATE[0] * scale:g} {y - GATE[1] * scale:g}) '
-        f'scale({scale:g})">{body}</g>'
-    )
+def lockup_body(way: str, animated: bool = False) -> str:
+    return mark_body(way, animated) + word(WAYS[way][3])
 
 
 def lockup_h_svg(way: str, animated: bool = False) -> str:
-    body, w, h = lockup_h_body(way, animated)
-    css = ANIM_CSS if animated else ""
-    # Trim the mark's top padding: the gate line is the top of the lockup.
-    w, h = round(w), round(h - 4)
-    return svg(w, h, "onpar", css + body, vb=f"0 4 {w} {h}")
+    css = MOTION_CSS if animated else ""
+    w = round(LOCKUP_W)
+    return svg(w * 3, 96, css + lockup_body(way, animated), vb=f"0 0 {w} 32")
 
 
 def lockup_v_svg(way: str) -> str:
-    color = WAYS[way][3]
-    scale = 0.5
-    ww = WORD_W * scale
-    w = max(ww, 64) + 16
-    mx = (w - 64) / 2
-    body = f'<g transform="translate({mx:g} 0)">{mark_body(way)}</g>' + word(
-        color, (w - ww) / 2, 70, scale
+    scale = 0.0185
+    w = 60
+    body = f'<g transform="translate({(w - 32) / 2:g} 1)">{mark_body(way)}</g>' + word(
+        WAYS[way][3], (w - WORD_W * scale) / 2, 48, scale
     )
-    h = 70 + WORD_H * scale + 6
-    return svg(round(w), round(h), "onpar", body, vb=f"0 0 {round(w)} {round(h)}")
+    return svg(w * 3, 54 * 3, body, vb=f"0 0 {w} 54")
+
+
+def lockup_group(way: str, x: float, y: float, scale: float) -> str:
+    """The lockup as a <g> with its tile's corner at (x, y), for composing into
+    another SVG (the social card) without a second copy of the art."""
+    return f'<g transform="translate({x:g} {y:g}) scale({scale:g})">{lockup_body(way)}</g>'
 
 
 def app_icon_svg() -> str:
-    # Mark at 62% of the tile on the deep surface, on-dark colours.
-    s = 512 * 0.62 / 64
-    off = (512 - 64 * s) / 2
     body = (
-        f'<rect width="512" height="512" rx="112" fill="{DARK["deep"]}"/>'
-        f'<rect x="1.5" y="1.5" width="509" height="509" rx="110.5" fill="none" '
-        f'stroke="{DARK["line2"]}" stroke-width="3"/>'
-        f'<g transform="translate({off:g} {off:g}) scale({s:g})">{mark_body("dark")}</g>'
+        f'<rect width="32" height="32" rx="7.2" fill="{DARK["bg"]}"/>'
+        f'<rect x=".25" y=".25" width="31.5" height="31.5" rx="6.95" fill="none" '
+        f'stroke="{DARK["line"]}" stroke-width=".5"/>' + lines(DARK["ink"], DARK["accent"])
     )
-    return svg(512, 512, "onpar", body)
+    return svg(512, 512, body, vb="0 0 32 32")
 
 
 def favicon_svg() -> str:
-    # Whole-pixel geometry on the 16 grid, square corners (a 0.5 px radius is
-    # blur at this size). The gate follows the browser chrome's theme.
+    # Redrawn for 16 px: whole-pixel bar, a heavier line and one clear swing, so
+    # the wave is still a wave when a pixel is two units wide.
+    c = 'fill="none" stroke-linecap="round" stroke-width="4"'
     body = (
-        "<style>.g{fill:" + LIGHT["ink"] + "}"
-        "@media (prefers-color-scheme:dark){.g{fill:" + DARK["ink"] + "}}</style>"
-        '<rect class="g" x="1" y="2" width="14" height="2"/>'
-        f'<rect x="2" y="6" width="5" height="8" fill="{DARK["incumbent"]}"/>'
-        f'<rect x="9" y="6" width="5" height="8" fill="{DARK["candidate"]}"/>'
+        f'<rect width="32" height="32" rx="7" fill="{DARK["bg"]}"/>'
+        f'<path d="M7 10H25" stroke="{DARK["ink"]}" {c}/>'
+        f'<path d="M7 23.5C9 17.5 11.5 17.5 13.5 21.2S17 22 19 22H25" '
+        f'stroke="{DARK["accent"]}" {c}/>'
     )
-    return svg(16, 16, "onpar", body)
+    return svg(32, 32, body)
 
 
-def candidates_svg() -> str:
-    """A, B and C side by side, at 64 px and at 16 px, on both surfaces."""
-    _, inc, can, _ = WAYS["dark"]
-    a = (
-        f'<path d="M30 8a24 24 0 0 0 0 48z" fill="{inc}"/>'
-        f'<path d="M34 8a24 24 0 0 1 0 48z" fill="{can}"/>'
+def banner_svg() -> str:
+    """The README's animated logo: the lockup on its own dark ground, so it reads
+    on a light or a dark page, with the wave running in from the left edge."""
+    w, h = 960, 260
+    s = 4.6
+    x, y = (w - LOCKUP_W * s) / 2, (h - 32 * s) / 2
+    c = 'fill="none" stroke-linecap="round"'
+    bar_y, wave_y = y + Y_BAR * s, y + Y_WAVE * s
+    left, right = x + 1.5 * s, x + LOCKUP_W * s + 2 * s
+    rails = (
+        f'<path d="M0 {bar_y:.1f}H{left - 20:.1f}M{right + 6:.1f} {bar_y:.1f}H{w}" '
+        f'stroke="{DARK["violet"]}" stroke-opacity=".55" stroke-width="2" {c}/>'
+        f'<path d="M{right + 6:.1f} {wave_y:.1f}H{w}" stroke="{DARK["accent"]}" '
+        f'stroke-opacity=".55" stroke-width="2" {c}/>'
     )
-    b = (
-        f'<circle cx="12" cy="32" r="8" fill="{inc}"/>'
-        f'<rect x="24" y="31" width="16" height="2" fill="{DARK["line2"]}"/>'
-        f'<circle cx="52" cy="32" r="8" fill="{can}"/>'
+
+    def lead(t: float) -> str:
+        """The candidate's line on its way in: rough far out, calmer near the mark."""
+        d, n = "", 60
+        for i in range(n + 1):
+            px = (left - 20) * i / n
+            swing = 26 * (1 - i / n) ** 1.2 + 1.5
+            py = wave_y - swing * math.sin(2 * math.pi * (px / 62 - 9 * t / LOOP))
+            d += f"{'M' if not i else 'L'}{px:.1f} {py:.1f}"
+        return d
+
+    n = 54
+    vals = ";".join(lead(i * LOOP / n) for i in range(n + 1))
+    wave = (
+        f'<path class="onpar-live" d="{lead(0)}" stroke="{DARK["accent"]}" stroke-opacity=".55" '
+        f'stroke-width="2" stroke-linejoin="round" {c}><animate attributeName="d" '
+        f'dur="{LOOP:g}s" repeatCount="indefinite" values="{vals}"/></path>'
+        f'<path class="onpar-still" d="{lead(0)}" stroke="{DARK["accent"]}" '
+        f'stroke-opacity=".55" stroke-width="2" {c}/>'
     )
-    c = mark_body("dark")
-    out = [f'<rect width="600" height="260" fill="{DARK["deep"]}"/>']
-    for i, (body, name) in enumerate(((a, "A split disc"), (b, "B dot gate dot"), (c, "C kept"))):
-        x = 40 + i * 190
-        out.append(f'<g transform="translate({x} 40)">{body}</g>')
-        out.append(f'<g transform="translate({x + 90} 64) scale(0.25)">{body}</g>')
-        # Labels as shapes would be absurd; this sheet is the one brand file
-        # with text, and it carries no presentation attributes.
-        out.append(
-            f'<text x="{x}" y="150" style="fill:{DARK["ink2"]};font:14px ui-sans-serif,'
-            f'system-ui,sans-serif">{name}</text>'
-        )
-    return svg(600, 180, "Three mark candidates; C was kept", "".join(out), vb="0 0 600 180")
+    body = (
+        MOTION_CSS
+        + f'<rect width="{w}" height="{h}" rx="20" fill="{DARK["bg"]}"/>'
+        + rails
+        + wave
+        + f'<g transform="translate({x:.1f} {y:.1f}) scale({s:g})">'
+        + lockup_body("dark", animated=True)
+        + "</g>"
+    )
+    return svg(w, h, body)
 
 
 # --- tokens.css ---------------------------------------------------------------------
 
 TYPE = {
-    "font-sans": "ui-sans-serif,-apple-system,'Segoe UI',Inter,system-ui,sans-serif",
-    "font-mono": "ui-monospace,SFMono-Regular,'SF Mono',Menlo,monospace",
+    "font-sans": "Geist,ui-sans-serif,-apple-system,'Segoe UI',system-ui,sans-serif",
+    "font-mono": "'Geist Mono',ui-monospace,'SF Mono',Menlo,monospace",
     "fs-2xs": "11px",
     "fs-xs": "12.5px",
     "fs-sm": "14.5px",
     "fs-base": "16px",
-    "fs-md": "17.5px",
-    "fs-lg": "19.5px",
-    "fs-h2": "clamp(26px,3.5vw,40px)",
-    "fs-h1": "clamp(35px,5.4vw,64px)",
-    "track-tight": "-.03em",
-    "track-caps": ".16em",
+    "fs-md": "18px",
+    "fs-lg": "21px",
+    "fs-h2": "clamp(32px,4.6vw,60px)",
+    "fs-h1": "clamp(42px,6.2vw,88px)",
+    "track-tight": "-.045em",
+    "track-caps": ".08em",
 }
 SHAPE = {
-    "r-xs": "5px",
+    "r-xs": "6px",
     "r-sm": "8px",
-    "r-md": "10px",
-    "r-lg": "12px",
-    "r-xl": "14px",
+    "r-md": "12px",
+    "r-lg": "16px",
+    "r-xl": "24px",
     "sp-1": "4px",
     "sp-2": "8px",
     "sp-3": "12px",
@@ -337,14 +377,22 @@ SHAPE = {
     "sp-5": "24px",
     "sp-6": "32px",
     "sp-7": "48px",
-    "sp-8": "86px",
+    "sp-8": "96px",
 }
 MOTION = {
-    "dur-fast": "200ms",
-    "dur-base": "350ms",
-    "dur-slow": "750ms",
-    "ease-out": "cubic-bezier(.2,.7,.3,1)",
+    "dur-fast": "160ms",
+    "dur-base": "320ms",
+    "dur-slow": "700ms",
+    "ease-out": "cubic-bezier(.2,.7,.2,1)",
 }
+FACES = "".join(
+    f"@font-face{{font-family:'{family}';src:url('../fonts/{file}') format('woff2');"
+    "font-weight:100 900;font-style:normal;font-display:swap}\n"
+    for family, file in (
+        ("Geist", "Geist-Variable.woff2"),
+        ("Geist Mono", "GeistMono-Variable.woff2"),
+    )
+)
 
 
 def _decls(d: dict[str, str], indent: str = "  ") -> str:
@@ -354,14 +402,25 @@ def _decls(d: dict[str, str], indent: str = "  ") -> str:
 def tokens_css() -> str:
     return (
         "/* onpar design tokens. GENERATED by tools/brand.py; edit there, not here.\n"
-        "   The single source for colour, type, radius, spacing and motion across the\n"
-        "   landing page, the lab and the Starlight docs. Dark is the default;\n"
-        "   [data-theme='light'] selects light, and with no attribute set the\n"
-        "   reader's system preference decides. */\n"
-        ":root{\n" + _decls(DARK) + _decls(TYPE) + _decls(SHAPE) + _decls(MOTION) + "}\n"
-        ":root[data-theme='light']{\n" + _decls(LIGHT) + "}\n"
+        "   Dark is the default. [data-theme='light'] selects light, and with no\n"
+        "   attribute set the reader's system preference decides.\n"
+        "   Green: the open model, or proven. Violet: the closed, paid model.\n"
+        "   Amber: an estimate, not measured. Red: refused or failed.\n"
+        "   On a light surface green text is --accent-text; --accent is a fill. */\n"
+        + FACES
+        + ":root{\n  color-scheme:dark;\n"
+        + _decls(DARK)
+        + _decls(TYPE)
+        + _decls(SHAPE)
+        + _decls(MOTION)
+        + "}\n"
+        "/* Earlier names, kept as aliases. New CSS uses the names above. */\n"
+        ":root,:root[data-theme]{\n" + _decls(LEGACY) + "}\n"
+        ":root[data-theme='light']{\n  color-scheme:light;\n" + _decls(LIGHT) + "}\n"
         "@media (prefers-color-scheme:light){\n"
-        "  :root:not([data-theme='dark']){\n" + _decls(LIGHT, "    ") + "  }\n}\n"
+        "  :root:not([data-theme='dark']){\n    color-scheme:light;\n"
+        + _decls(LIGHT, "    ")
+        + "  }\n}\n"
         "@media (prefers-reduced-motion:reduce){\n"
         "  :root{--dur-fast:0ms;--dur-base:0ms;--dur-slow:0ms}\n}\n"
         "/* Brand images come in a dark and a light colourway; show the one that\n"
@@ -379,7 +438,7 @@ def tokens_css() -> str:
 
 
 def files() -> dict[str, str]:
-    out = {
+    return {
         "mark.svg": mark_svg("light"),
         "mark-on-dark.svg": mark_svg("dark"),
         "mark-mono-black.svg": mark_svg("black"),
@@ -390,20 +449,46 @@ def files() -> dict[str, str]:
         "lockup-horizontal-mono-white.svg": lockup_h_svg("white"),
         "lockup-stacked.svg": lockup_v_svg("light"),
         "lockup-stacked-on-dark.svg": lockup_v_svg("dark"),
+        "mark-animated.svg": mark_svg("dark", animated=True),
         "logo-animated.svg": lockup_h_svg("light", animated=True),
         "logo-animated-on-dark.svg": lockup_h_svg("dark", animated=True),
+        "logo-banner.svg": banner_svg(),
         "app-icon.svg": app_icon_svg(),
         "favicon.svg": favicon_svg(),
-        "candidates.svg": candidates_svg(),
         "tokens.css": tokens_css(),
     }
-    return out
+
+
+def _luminance(hex_: str) -> float:
+    rgb = [int(hex_[i : i + 2], 16) / 255 for i in (1, 3, 5)]
+    lin = [c / 12.92 if c <= 0.04045 else ((c + 0.055) / 1.055) ** 2.4 for c in rgb]
+    return 0.2126 * lin[0] + 0.7152 * lin[1] + 0.0722 * lin[2]
+
+
+def contrast(a: str, b: str) -> float:
+    hi, lo = sorted((_luminance(a), _luminance(b)), reverse=True)
+    return (hi + 0.05) / (lo + 0.05)
+
+
+def contrast_table() -> list[tuple[str, str, str, float]]:
+    """(theme, text, ground, ratio) for every pair the pages set text in."""
+    rows = []
+    for theme, p in (("dark", DARK), ("light", LIGHT)):
+        for ink in ("ink", "ink2", "accent-text", "violet", "amber", "red"):
+            for ground in ("bg", "surface", "raised"):
+                rows.append((theme, ink, ground, contrast(p[ink], p[ground])))
+        rows.append((theme, "on-accent", "accent", contrast(p["on-accent"], p["accent"])))
+        rows.append(
+            (theme, "accent-text", "accent-wash", contrast(p["accent-text"], p["accent-wash"]))
+        )
+        rows.append((theme, "ink", "accent-wash", contrast(p["ink"], p["accent-wash"])))
+    return rows
 
 
 def check(name: str, text: str) -> None:
     """The repo's SVG rules (tests/test_docs_lab.py), applied to brand files."""
     if not name.endswith(".svg"):
-        assert "--candidate:" in text and "[data-theme='light']" in text, name
+        assert "--accent:" in text and "[data-theme='light']" in text, name
         return
     head = text[:600]
     vb = re.search(r'viewBox="([\d.\- ]+)"', head)
@@ -412,20 +497,54 @@ def check(name: str, text: str) -> None:
     _, _, vw, vh = map(float, vb.group(1).split())
     w, h = map(float, wh.groups())
     assert abs(w / h - vw / vh) < 0.01, f"{name}: {w}x{h} vs viewBox {vw}x{vh}"
-    for tag in re.findall(r"<text[^>]*>", text):
-        assert not re.search(r'\s(fill|font-size)="', tag), f"{name}: attribute on {tag}"
-    for style in re.findall(r'style="([^"]*)"', text):
-        for decl in style.split(";"):
-            prop, _, v = decl.partition(":")
-            bad = prop.strip() in ("font-size", "stroke-width", "letter-spacing")
-            assert not (bad and re.fullmatch(r"[0-9.]+", v.strip())), f"{name}: unitless {decl}"
-    if "animation" in text:
-        assert "prefers-reduced-motion" in text, name
-        # Frame one must be the rested mark (see ANIM_CSS).
-        assert all(
-            k.startswith("0%{transform:none}")
-            for k in re.findall(r"@keyframes \w+\{(.*?)\}\}", text)
-        ), name
+    assert "<text" not in text, f"{name}: brand art carries no live text"
+    if "<animate" in text:
+        assert "prefers-reduced-motion" in text and "onpar-still" in text, name
+
+
+def raster() -> None:
+    """logo.gif: every frame drawn from the same function as the SVG, shot once
+    as a contact sheet in headless Chrome and cut apart by ffmpeg."""
+    if not (pathlib.Path(CHROME).exists() and shutil.which("ffmpeg")):
+        sys.exit("brand --raster needs Google Chrome and ffmpeg on PATH")
+    fps, w, h, cols = 20, 640, 220, 10
+    n = int(LOOP * fps)
+    rows = math.ceil(n / cols)
+    s = 5.2
+    x, y = (w - LOCKUP_W * s) / 2, (h - 32 * s) / 2
+    c = f'fill="none" stroke-linecap="round" stroke-linejoin="round" stroke-width="{STROKE}"'
+    cells = []
+    for i in range(n):
+        d = _path(_moving(i / fps))
+        cells.append(
+            f'<g transform="translate({(i % cols) * w + x:.1f} {(i // cols) * h + y:.1f}) '
+            f'scale({s})"><rect width="32" height="32" rx="8" fill="{DARK["raised"]}"/>'
+            f'<path d="{BAR}" stroke="{DARK["ink"]}" {c}/>'
+            f'<path d="{d}" stroke="{DARK["accent"]}" {c}/>{word(DARK["ink"])}</g>'
+        )
+    sheet = svg(
+        w * cols,
+        h * rows,
+        f'<rect width="100%" height="100%" fill="{DARK["bg"]}"/>' + "".join(cells),
+    )
+    with tempfile.TemporaryDirectory() as tmp:
+        src, png = pathlib.Path(tmp) / "sheet.svg", pathlib.Path(tmp) / "sheet.png"
+        src.write_text(sheet)
+        subprocess.run(
+            [CHROME, "--headless=new", "--disable-gpu", "--hide-scrollbars",
+             f"--user-data-dir={tmp}/profile", f"--window-size={w * cols},{h * rows}",
+             f"--screenshot={png}", src.as_uri()],
+            check=True, capture_output=True, timeout=120,
+        )  # fmt: skip
+        for out in OUTS:
+            subprocess.run(
+                ["ffmpeg", "-y", "-loglevel", "error", "-i", str(png), "-vf",
+                 f"untile={cols}x{rows},setpts=N/({fps}*TB),split[a][b];"
+                 "[a]palettegen=max_colors=48[p];[b][p]paletteuse=dither=none",
+                 "-r", str(fps), "-loop", "0", str(out / "logo.gif")],
+                check=True,
+            )  # fmt: skip
+    print(f"brand: logo.gif, {n} frames at {fps} fps, {(OUTS[0] / 'logo.gif').stat().st_size} B")
 
 
 def main() -> None:
@@ -439,7 +558,17 @@ def main() -> None:
         for name in out:
             check(name, (d / name).read_text())
     check("favicon.svg", FAVICON.read_text())
+    # The loop must close: the last frame is the first.
+    f = frames()
+    assert f[0] == f[-1], "the animation jumps when it loops"
+    failed = [r for r in contrast_table() if r[3] < 4.5]
+    assert not failed, f"below WCAG AA: {failed}"
     print(f"brand: {len(out)} files -> " + ", ".join(str(d.relative_to(ROOT)) for d in OUTS))
+    if "--contrast" in sys.argv:
+        for theme, ink, ground, ratio in contrast_table():
+            print(f"  {theme:<6} {ink:<12} on {ground:<12} {ratio:5.2f}:1")
+    if "--raster" in sys.argv:
+        raster()
 
 
 if __name__ == "__main__":

@@ -63,8 +63,30 @@ HUB_HOST = urlparse(launch.MODEL_URL).hostname or ""
 #: Variables that make an engine fetch from somewhere else.
 HUB_OVERRIDES = ("HF_ENDPOINT", "MODEL_ENDPOINT")
 
+#: How each engine writes its own name.
+ENGINE_NAMES = {"mlx": "MLX", "vllm": "vLLM", "sglang": "SGLang", "ollama": "Ollama"}
+
+#: `onpar advise`, for someone who does not run servers. The exact sentence is one switch away.
+PLAIN_ADVICE = {
+    "measure-prefix-sharing": "If your prompts all start with the same text, measure how much. "
+    "That text can be read once instead of every time.",
+    "right-size-context": "Allow shorter conversations, if yours never get this long. "
+    "It frees memory.",
+    "verify-speculative-at-your-batch": "Check that the speed-up trick in use still helps when "
+    "several people ask at once.",
+    "spend-the-headroom": "There is memory to spare. A more precise copy of the model may "
+    "answer better.",
+    "consider-pd-disaggregation": "Long prompts and fast replies are competing. A second "
+    "machine could take one of the two.",
+    "state-a-latency-budget": "Decide how long a person should wait for a reply, so onpar can "
+    "warn you when it takes longer.",
+    "structured-output-unenforced": "This program does not enforce the format you asked for. "
+    "Check each reply before you use it.",
+}
+
 MAX_CHAT_CHARS = 200_000
 MAX_CHAT_TOKENS = 4096
+MAX_GOAL_CHARS = 2000
 _REPO = re.compile(r"[A-Za-z0-9][A-Za-z0-9._-]*/[A-Za-z0-9][A-Za-z0-9._-]*")
 _SHARD = re.compile(r"-\d{5}-of-(\d{5})\.gguf$")
 
@@ -349,7 +371,7 @@ class Session:
             exists=self._exists,
         )
         if isinstance(p, launch.Refusal):
-            raise Conflict(p.reason, tried=list(p.tried), next_step=p.next_step)
+            raise Conflict(p.reason, tried=list(p.tried), next_step=p.next_step, absent=p.absent)
         return p, self.weights(p.repo)
 
     def preview(self, body: dict[str, Any]) -> dict[str, Any]:
@@ -573,7 +595,9 @@ class Session:
             change = self._change_for(s.id, choice, p)
             command = replace(choice, **change).command() if change else None
             rows.append(
-                asdict(s) | {"impact": s.impact.value, "change": change, "command": command}
+                asdict(s)
+                | {"impact": s.impact.value, "change": change, "command": command}
+                | {"plain": PLAIN_ADVICE.get(s.id, s.action)}
             )
         named = replace(choice, quant=p.quant, engine=p.engine)
         return {
@@ -773,10 +797,13 @@ class Session:
 
     # -- home ------------------------------------------------------------------- #
 
-    def ready_to_start(self) -> list[dict[str, Any]]:
-        """Catalogue models with a complete copy already on this disk, biggest first."""
-        base = Choice("")
-        engine = fit.recommend_runtime(self.hw, base.context, base.concurrency)[0]
+    def ready_to_start(self, base: Choice | None = None) -> list[dict[str, Any]]:
+        """Catalogue models with a complete copy already on this disk, biggest first.
+
+        `base` carries the settings each has to fit at; its model is ignored.
+        """
+        base = base or Choice("")
+        engine = base.engine or fit.recommend_runtime(self.hw, base.context, base.concurrency)[0]
         out = []
         for m in catalog.load():
             for quant in fit.quant_preference(fit.loadable(m, engine)):
@@ -839,8 +866,8 @@ class Session:
             top = have[0]
             return _step(
                 f"Start {top['name']}",
-                f"It is already on this disk ({top['bytes'] / GB:.1f} GB), so nothing "
-                f"needs downloading.",
+                f"{top['name']} is already on this disk ({top['bytes'] / GB:.1f} GB), so "
+                f"nothing needs downloading.",
                 top["command"],
                 "deploy",
                 "deploy",
@@ -916,19 +943,24 @@ def memory(f: fit.Fit) -> dict[str, float]:
     }
 
 
-def engine_here(hw: Hardware) -> dict[str, Any]:
-    """The engine a default start would use, and whether its program is on this computer."""
+def engine_here(hw: Hardware, name: str | None = None) -> dict[str, Any]:
+    """An engine, and whether its program is on this computer.
+
+    Without a `name`, the one a default start would use.
+    """
     from .engines import adapter_for
 
-    base = Choice("")
-    name, why = fit.recommend_runtime(hw, base.context, base.concurrency)
+    base, why = Choice(""), ""
+    if name is None:
+        name, why = fit.recommend_runtime(hw, base.context, base.concurrency)
     adapter = adapter_for(name)
     program = adapter.help_argv[0] if adapter and adapter.help_argv else name
     return {
         "name": name,
         "why": why,
         "installed": shutil.which(program) is not None,
-        "install": launch.INSTALL_HINT.get(name),
+        "install": launch.INSTALL_HINT.get(name)
+        or ("brew install llama.cpp" if (name, hw.kind) == ("llama.cpp", "apple") else None),
     }
 
 
@@ -1270,8 +1302,8 @@ def goal(session: Session, text: str) -> dict[str, Any]:
     text = text.strip()
     if not text:
         raise ValueError("say what you want to do")
-    if len(text) > 2000:
-        raise ValueError("that is over 2,000 characters; say it shorter")
+    if len(text) > MAX_GOAL_CHARS:
+        raise ValueError(f"that is over {MAX_GOAL_CHARS:,} characters; say it shorter")
     intent = next((name for name, rx in INTENTS if re.search(rx, text, re.I)), None)
     run = session.run if session.state == "ready" else None
     named = _named_model(text)
@@ -1358,7 +1390,86 @@ def goal(session: Session, text: str) -> dict[str, Any]:
         ]
     elif intent == "run":
         say, steps = _run_steps(session, text, named, crew)
-    return {"goal": text, "intent": intent, "say": say, "steps": steps}
+    return {
+        "goal": text,
+        "intent": intent,
+        # A goal that names no model is the agents' to answer, on Home.
+        "named": named.id if named else None,
+        "say": say,
+        "steps": steps,
+    }
+
+
+def start_steps(choice: Choice) -> list[dict[str, Any]]:
+    """From a chosen model to a first reply, one press at a time."""
+    body = asdict(choice)
+    return [
+        _step(
+            "Check the download",
+            "Repo, size and free disk. Fetches nothing.",
+            choice.command("--dry-run"),
+            "download",
+            "plan",
+            body,
+        ),
+        _step("Start it", "Asks first if weights are missing.", choice.command(), "deploy")
+        | {"action": "deploy", "body": body},
+        _step("Measure it", "Once it is ready.", "onpar measure", "optimize", "measure"),
+        _step("Ask it something", "Your own prompt, timed.", "", "use"),
+    ]
+
+
+def agents(session: Session, body: dict[str, Any], send: Callable[[dict[str, Any]], None]) -> None:
+    """Run the crew on a goal, sending each agent's progress as it happens.
+
+    Computes and nothing else: no file, no request, no engine. The result carries the
+    steps the page would run for the pick, and for each model that could stand in.
+    """
+    from . import start
+
+    text = body.get("goal")
+    if not isinstance(text, str) or not text.strip():
+        raise ValueError("say what you want to build")
+    if len(text) > MAX_GOAL_CHARS:
+        raise ValueError(f"that is over {MAX_GOAL_CHARS:,} characters; say it shorter")
+
+    def tell(step: dict[str, Any]) -> None:
+        r = step.get("result")
+        if r and r["ok"]:
+            for pick in (r, r["instead"], *r["next_best"]):
+                if pick:
+                    pick["steps"] = start_steps(Choice(**pick["body"]))
+        send(step)
+
+    start.play(text, session.hw, tell)
+
+
+def _settings_path() -> Path:
+    from .observe import state_dir
+
+    return state_dir() / "app" / "settings.json"
+
+
+def technical() -> bool:
+    """Whether this person asked for technical wording. Plain until they do."""
+    try:
+        doc = json.loads(_settings_path().read_text(encoding="utf-8"))
+        return doc["technical"] is True
+    except (OSError, ValueError, KeyError, TypeError):
+        return False
+
+
+def set_technical(body: dict[str, Any]) -> dict[str, bool]:
+    """Remember the wording. On disk, not in the page: the window's port changes each launch."""
+    from .atomicio import atomic_write_json
+
+    want = body.get("technical")
+    if not isinstance(want, bool):
+        raise ValueError(f"technical must be true or false, got {want!r:.40}")
+    path = _settings_path()
+    path.parent.mkdir(parents=True, exist_ok=True)
+    atomic_write_json(path, {"technical": want})
+    return {"technical": want}
 
 
 def _run_steps(
@@ -1394,21 +1505,7 @@ def _run_steps(
         return (r.blocks[-1].why if r.blocks else "Nothing fits that goal here."), [
             _step("Look at the models", "", "onpar fit", "explore")
         ]
-    body = asdict(choice)
-    steps = [
-        _step(
-            "Check the download",
-            "Repo, size and free disk. Fetches nothing.",
-            choice.command("--dry-run"),
-            "download",
-            "plan",
-            body,
-        ),
-        _step("Start it", "Asks first if weights are missing.", choice.command(), "deploy")
-        | {"action": "deploy", "body": body},
-        _step("Measure it", "Once it is ready.", "onpar measure", "optimize", "measure"),
-        _step("Ask it something", "Your own prompt, timed.", "", "use"),
-    ]
+    steps = start_steps(choice)
     here = [h for h in session.ready_to_start() if h["model"] != choice.model]
     if here and named is None:
         top = here[0]

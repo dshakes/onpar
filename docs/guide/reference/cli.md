@@ -8,6 +8,16 @@ receipt that no longer holds); `2` the invocation itself was wrong (fix it).
 
 ## Start here
 
+### `onpar start`
+
+say what you want to build; the same as a bare `onpar`
+
+| flag | what it does |
+|---|---|
+| `--plain` | everyday words, no flags or jargon (the default) |
+| `--technical` | show the arithmetic and the exact commands |
+| `--json` | this machine and what to run next, as one JSON object; asks nothing |
+
 ### `onpar doctor`
 
 what is installed, what each stage needs, what to run next

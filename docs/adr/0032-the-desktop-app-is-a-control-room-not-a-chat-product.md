@@ -55,7 +55,7 @@ under the same rules.
 4. Downloads come only from the Hugging Face host the resolver uses, into its
    cache folder, with the path confined. Size and free disk are shown first, and
    nothing starts until the person confirms.
-5. Every action is one a person could type, and the exact command is on screen.
+5. Every action is one a person could type, and the exact command is on screen, or one press away in plain words.
    Nothing runs that the CLI would refuse.
 6. No telemetry, and no traffic leaves except what the person starts. A panel
    shows the bound address, that a token is required, and a list, kept in memory,
@@ -120,10 +120,20 @@ The page is plain HTML, CSS and one script, under the same policy as before.
   A timing onpar refuses to vouch for is labelled "not a measurement" on every
   screen that shows it.
 - **Colours are tokens** in `workbench.css`, each with its light and dark value
-  side by side. The system picks the theme; the switch in the corner is kept in
-  memory only.
+  side by side. The switch in the corner is kept in memory only.
 - **A model that needs more than this machine has stays in the list**, with what
   it is short by. "Fits with a change" means it fits at 8k tokens and one request.
+- **Home asks what you want to build, and the agents answer** (amended 2026-12-25).
+  A choice or a sentence goes to `POST /api/agents`, which streams the four agents of
+  ADR-0024 as each starts and ends. It has the rules `/api/chat` has: token, Host,
+  Origin, JSON, size limit. It plans; it starts nothing. The page plays the lines
+  slower than they arrived and says so, with the true time. Free text no longer opens
+  the one-question conversation in the page; `/api/build` stays for programs.
+- **Plain or technical** is one switch, kept in `~/.onpar/app/settings.json` by
+  `POST /api/wording`. It is the one preference on disk. In plain words the command
+  behind a button is folded, one press away; in technical ones it is open.
+- **A colour has one meaning**: green is open, fits or measured; violet is the closed,
+  paid model; amber is an estimate or not proven; red is refused. Dark is the default.
 - `/api/explain` takes the precision and engine too, and returns the memory parts
   as fields, so the page never explains q8 beside a q4 start.
 

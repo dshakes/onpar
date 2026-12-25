@@ -164,8 +164,10 @@ def test_the_exit_code_says_which_kind_of_failure_it_was():
         "a connection failure is a runtime failure, not a usage error"
     )
 
-    # Usage: no subcommand, which is what argparse itself reports as 2.
-    assert main([]) == 2, "a missing required argument stays a usage error"
+    # Usage: a flag that does not exist. A bare `onpar` is the guided start, and is 0.
+    with pytest.raises(SystemExit) as e:
+        main(["fit", "--no-such-flag"])
+    assert e.value.code == 2, "a wrong flag stays a usage error"
 
 
 def test_every_surface_that_prints_throughput_says_it_is_an_estimate(monkeypatch, capsys):

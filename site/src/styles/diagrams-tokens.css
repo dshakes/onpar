@@ -1,23 +1,23 @@
 /* The diagram kit's --lx-* tokens (components/diagrams/interactive.css), mapped onto
    onpar's palette so the walkthrough reads as part of the site in both themes.
 
-   The onpar names are copies of the landing page's :root (site/index.html, dark, and
-   its :root[data-theme="light"] block). Keep them in sync. They are scoped to .ix so
+   The onpar names are copies of public/assets/brand/tokens.css (tools/brand.py), dark and
+   light. Keep them in sync. They are scoped to .ix so
    they cannot leak into Starlight's own theme (styles/onpar.css).
 
    Roles: gateway and solver boxes = --proof (the kit's "rt" tone), proven = --candidate
    (the kit's "ok" tone), refused = --alarm, the incumbent = --incumbent. */
 .ix {
-	--void: #050a0f; --deep: #08111a; --panel: #0b1620; --panel2: #0f1e2b;
-	--ink: #e9f4f8; --ink2: #93aab8; --ink3: #5b7385;
-	--line: #152633; --line2: #1e3546;
-	--incumbent: #f0a340; --candidate: #2fd4c4; --proof: #8fb3ff; --alarm: #ff6b81;
+	--void: #0B0C0E; --deep: #131518; --panel: #131518; --panel2: #1A1D21;
+	--ink: #F2F3EE; --ink2: #A0A69B; --ink3: #A0A69B;
+	--line: #26292E; --line2: #3B4047;
+	--incumbent: #9D8CFF; --candidate: #C8F53C; --proof: #FFB547; --alarm: #FF6B5E;
 }
 :root[data-theme='light'] .ix {
-	--void: #fbfcfd; --deep: #f3f6f8; --panel: #ffffff; --panel2: #f7f9fb;
-	--ink: #0d1620; --ink2: #42586a; --ink3: #6b8296;
-	--line: #dde5ea; --line2: #c9d6de;
-	--incumbent: #b45309; --candidate: #0d7d72; --proof: #3d5fb8; --alarm: #c02a41;
+	--void: #F7F7F2; --deep: #FFFFFF; --panel: #FFFFFF; --panel2: #EFEFE8;
+	--ink: #0E100C; --ink2: #565B50; --ink3: #565B50;
+	--line: #E2E3DA; --line2: #C3C5B9;
+	--incumbent: #5B45E0; --candidate: #3B6E00; --proof: #9A5B00; --alarm: #C4321F;
 }
 
 /* Every --lx-* token interactive.css reads. Derived, so both themes follow from the block above. */

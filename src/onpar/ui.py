@@ -38,7 +38,7 @@ from pathlib import Path
 from typing import Any
 from urllib.parse import parse_qs, urlparse
 
-from . import app, catalog, fit, hardware, sdk
+from . import app, catalog, fit, hardware, sdk, start
 
 GB = 1024**3
 DEFAULT_PORT = 7171
@@ -225,6 +225,7 @@ ROUTES = {
 #: Reads that need the session: what is running, and what this launch has done.
 SESSION_ROUTES: dict[str, Callable[[Workbench, dict[str, str]], Any]] = {
     "/api/home": lambda w, q: w.session.home(),
+    "/api/welcome": lambda w, q: start.welcome(w.session.hw) | {"technical": app.technical()},
     "/api/status": lambda w, q: w.session.status(),
     "/api/suggestions": lambda w, q: w.session.suggestions(),
     "/api/goal": lambda w, q: app.goal(w.session, q.get("say", "")),
@@ -244,10 +245,17 @@ ACTIONS: dict[str, Callable[[Workbench, dict[str, Any]], Any]] = {
     "/api/keep": lambda w, b: w.session.keep(),
     "/api/revert": lambda w, b: w.session.revert(),
     "/api/gateway": lambda w, b: app.gateway(w.session, b),
+    "/api/wording": lambda w, b: app.set_technical(b),
 }
 
-#: The one action that answers with a stream.
+#: The actions that answer with a stream, one JSON object a line. The agents' is a
+#: POST although it changes nothing: a goal is private text, and a URL gets logged.
 CHAT = "/api/chat"
+STREAMS: dict[str, Callable[[Workbench, dict[str, Any], Callable[[dict[str, Any]], None]], None]]
+STREAMS = {
+    CHAT: lambda w, b, send: w.session.chat(b, send),
+    "/api/agents": lambda w, b, send: app.agents(w.session, b, send),
+}
 
 
 class _RefusedError(Exception):
@@ -366,12 +374,12 @@ class Handler(BaseHTTPRequestHandler):
                 name, ctype = STATIC[path]
                 self._send(200, (ASSET.parent / name).read_bytes(), ctype)
                 return
-            if path in ACTIONS or path == CHAT:
+            if path in ACTIONS or path in STREAMS:
                 if self.command != "POST":
                     raise _RefusedError(405, "use POST", Allow="POST")
                 body = self._body()
-                if path == CHAT:
-                    self._chat(body)
+                if path in STREAMS:
+                    self._stream(path, body)
                 else:
                     self._json(200, ACTIONS[path](self.server, body))
                 return
@@ -452,8 +460,8 @@ class Handler(BaseHTTPRequestHandler):
             raise _RefusedError(400, "the body must be a JSON object")
         return doc
 
-    def _chat(self, body: dict[str, Any]) -> None:
-        """One JSON object per line, as the reply arrives."""
+    def _stream(self, path: str, body: dict[str, Any]) -> None:
+        """One JSON object per line, as each arrives."""
         started = False
 
         def send(event: dict[str, Any]) -> None:
@@ -468,7 +476,7 @@ class Handler(BaseHTTPRequestHandler):
             self.wfile.write(json.dumps(event).encode() + b"\n")
             self.wfile.flush()
 
-        self.server.session.chat(body, send)
+        STREAMS[path](self.server, body, send)
 
 
 def _json_default(o: object):
@@ -581,7 +589,8 @@ def demo() -> None:
         assert not any(name in p for p in ROUTES), f"{name} must not be a GET"
     for name in ("promote", "cutover", "rollback", "advance"):
         assert not any(name in p for p in ACTIONS), f"{name} is not this app's to do"
-    assert not ACTIONS.keys() & (ROUTES.keys() | SESSION_ROUTES.keys())
+    changes = ACTIONS.keys() | STREAMS.keys()
+    assert not changes & (ROUTES.keys() | SESSION_ROUTES.keys())
 
     # The page's own files must exist, and the policy must leave no inline script.
     for name, _ctype in STATIC.values():
@@ -589,7 +598,7 @@ def demo() -> None:
     assert "unsafe" not in SECURITY_HEADERS["Content-Security-Policy"]
     assert MAX_BODY_BYTES > app.MAX_CHAT_CHARS, "a full conversation must fit in a request"
 
-    print(f"workbench: {len(ROUTES) + len(SESSION_ROUTES)} reads, {len(ACTIONS) + 1} actions")
+    print(f"workbench: {len(ROUTES) + len(SESSION_ROUTES)} reads, {len(changes)} actions")
     print("ok")
 
 
