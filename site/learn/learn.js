@@ -79,7 +79,7 @@ function showMap() {
 const controlHtml = (c, i) => {
   if (c.type === 'buttons') return `<div class="ctl" data-i="${i}" role="group" aria-label="${esc(c.label)}"><span class="lab">${esc(c.label)}</span><div class="row">${c.opts.map((o) => `<button type="button" class="btn small" data-act="${esc(o)}">${esc(o)}</button>`).join('')}</div></div>`;
   if (c.type === 'select') return `<label class="ctl" data-i="${i}"><span class="lab">${esc(c.label)}</span><select>${list(c.opts).map(([, n], j) => `<option value="${j}">${esc(n)}</option>`).join('')}</select></label>`;
-  if (c.type === 'range') return `<label class="ctl" data-i="${i}"><span class="lab">${esc(c.label)} <output></output></span><input type="range" min="0" max="${c.values.length - 1}" step="1"></label>`;
+  if (c.type === 'range') return `<label class="ctl" data-i="${i}"><span class="lab">${esc(c.label)} <output></output></span><input type="range" aria-label="${esc(c.label)}" min="0" max="${c.values.length - 1}" step="1"></label>`;
   return `<fieldset class="ctl" data-i="${i}"><legend class="lab">${esc(c.label)}</legend><div class="seg">${list(c.opts).map(([, n], j) => `<label><input type="radio" name="c${i}" value="${j}"><span>${esc(n)}</span></label>`).join('')}</div></fieldset>`;
 };
 const captureHtml = (c) => `<figure class="term"><figcaption><span>${esc(c.caption)}</span><time datetime="${c.date}">${c.date}</time></figcaption><pre tabindex="0" role="group" aria-label="Recorded output: ${esc(c.caption)}">${c.cmd ? `<span class="cmd">$ ${esc(c.cmd)}</span>${c.cmd_recorded ? '' : '<span class="note"># the recording holds the output; this is the command that prints it</span>'}\n` : ''}${esc(c.text)}</pre><a href="https://github.com/dshakes/onpar/blob/main/${c.file}">Excerpt, log prefixes trimmed. Read the whole recording</a></figure>`;
@@ -129,11 +129,17 @@ function showLesson(i) {
         if (c.type === 'select') $('select', el).value = at; else $(`input[value="${at}"]`, el).checked = true;
       }
     }
-    $('#play').textContent = playing ? 'Pause' : 'Play';
+    $('#play').textContent = playing ? 'Pause' : !still.matches ? 'Play' : sim.loop ? 'Next' : 'Skip to end';
     $('#step').setAttribute('aria-disabled', ended()); // not `disabled`: that would drop keyboard focus
   }
   // Screen readers hear each state when stepping, and only the last one when playing.
+  // Reduced motion never runs a clock: Play goes straight to the end, or one step on where there is none.
   function play(on) {
+    if (on && still.matches) {
+      if (ended()) s = again();
+      let n = sim.loop || !sim.end ? 1 : 500; while (n-- && !sim.end?.(s)) sim.step(s);
+      on = false;
+    }
     clearTimeout(timer); playing = on; sayEl.setAttribute('aria-live', on ? 'off' : 'polite');
     if (on) { if (ended()) s = again(); beat(); }
     render();

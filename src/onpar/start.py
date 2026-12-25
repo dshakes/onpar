@@ -481,7 +481,7 @@ def _para(text: str, indent: str = "  ") -> str:
         term.printable(text),
         width,
         initial_indent=indent,
-        subsequent_indent=indent,
+        subsequent_indent=indent + "  " * text.startswith("· "),
         break_on_hyphens=False,
         break_long_words=False,
     )

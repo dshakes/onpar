@@ -22,6 +22,7 @@ from __future__ import annotations
 
 import math
 import pathlib
+import re
 import sys
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
@@ -755,138 +756,63 @@ def quantization() -> None:
 
 
 def in_a_box() -> None:
-    """The artifact, and the three things that can happen when it lands.
+    """One box, and what `onpar box qwen3-30b-a3b` put in it for each kind of machine.
 
-    The naive mental model is "it is a Docker container". It cannot be: a Linux
-    container has no path to Apple's GPU, so one image cannot span a CUDA server
-    and a laptop. The box is therefore an *artifact plus a binding decision made
-    on arrival* — which is exactly what makes it worth drawing, because the
-    interesting content is the three outcomes, not the packaging.
-
-    Mirrors `onpar_core::pack::Arrival` so the picture cannot drift from the
-    code: AsPacked / Resolved / Unsupported, with the re-solve reporting what it
-    gave up.
+    It used to draw a box re-solving itself on arrival, which no command does, on a
+    Mac the arrival rule refuses. Every figure here is in the recorded transcript on
+    the reference page, and the asserts keep the two together.
     """
-    W, H = 900, 580
-    p = head(
+    page = (ROOT / "site" / "lab" / "index.html").read_text()
+    for said in ("vllm @ fp16 on AMD MI300X 192 GB", "mlx @ q8 on Apple M4 Max 128 GB"):
+        assert said in page, said
+    assert "needs 86.9 GB against 72.0 GB usable" in page
+
+    W, H = 1200, 560
+    p = live(
         W,
         H,
-        "Inference in a box",
-        "One artifact carrying a model reference, a tuned plan, a provenance "
-        "record and an optional benchmark. It lands on three different machines "
-        "and produces three different outcomes: run as packed, re-solved with "
-        "the changes reported, or refused.",
+        "One box, one folder per kind of machine",
+        "A box for Qwen3 30B-A3B holds a manifest, locked weights versions and one folder for "
+        "each kind of machine that fits. AMD MI300X 192 GB gets vLLM at 16 bits. Apple M4 Max "
+        "128 GB gets MLX at 8 bits. NVIDIA H100 80 GB is left out, because the model needs "
+        "86.9 GB there and 72.0 GB is usable.",
+        ".no{fill:var(--red)}.wire{fill:none;stroke:var(--line);stroke-width:3}"
+        ".go{fill:none;stroke:var(--accent-text);stroke-width:3}"
+        ".gone{fill:none;stroke:var(--red);stroke-width:3;stroke-dasharray:4 9}",
     )
     p.append(
-        '<text x="28" y="50" class="sub">One artifact · three machines · three '
-        "honest outcomes. Not a container — a container cannot reach Apple's "
-        "GPU.</text>"
+        '<rect x="360" y="36" width="480" height="136" rx="20" fill="var(--surface)" '
+        'stroke="var(--line)" stroke-width="2"/>'
+        + icon("tensor", 384, 58, 92)
+        + '<text x="500" y="94" class="big">Your box</text>'
+        '<text x="500" y="124" class="say">manifest, weights lock,</text>'
+        '<text x="500" y="148" class="say">one folder per machine</text>'
     )
-
-    # --- the artifact ---------------------------------------------------------
-    bx, by, bw, bh = 300, 78, 300, 112
-    p.append(
-        f'<rect x="{bx}" y="{by}" width="{bw}" height="{bh}" rx="12" '
-        f'fill="var(--panel)" stroke="var(--s1)" stroke-width="2"/>'
-    )
-    p.append(
-        f'<text x="{bx + bw / 2:.0f}" y="{by + 24}" class="lb" '
-        f'text-anchor="middle" style="fill:var(--s1)">the box · OCI artifact</text>'
-    )
-    for i, line in enumerate(
-        [
-            "model reference + digest",
-            "the plan it was tuned with",
-            "the host class it was tuned on",
-            "benchmark, or an explicit none",
-        ]
-    ):
-        p.append(f'<text x="{bx + 20}" y="{by + 46 + i * 16}" class="ax">· {line}</text>')
-
-    # --- three hosts ----------------------------------------------------------
     hosts = [
-        (
-            0,
-            "same host class",
-            "H100 80GB",
-            "AS PACKED",
-            ["plan used unchanged", "benchmark still valid"],
-        ),
-        (
-            1,
-            "different silicon",
-            "M4 Max 128GB",
-            "RE-SOLVED",
-            [
-                "CUDA engines cannot run here",
-                "→ llama.cpp on Metal",
-                "benchmark invalidated",
-            ],
-        ),
-        (
-            2,
-            "smaller machine",
-            "RTX 4090 24GB",
-            "RE-SOLVED, DEGRADED",
-            ["context 32k → 8k, for example", "each cut reported", "benchmark invalidated"],
-        ),
+        ("rack", "AMD MI300X", "192 GB", "vLLM at 16 bits", "folder: linux-rocm", True),
+        ("laptop", "Apple M4 Max", "128 GB", "MLX at 8 bits", "folder: darwin-metal", True),
+        ("gpu", "NVIDIA H100", "80 GB", "Left out", "needs 86.9 GB, 72.0 GB usable", False),
     ]
-    cw, gap = 262, 20
-    x0 = (W - (len(hosts) * cw + (len(hosts) - 1) * gap)) / 2
-    top = 258
-
-    for i, (slot, why, host, verdict, changes) in enumerate(hosts):
-        x = x0 + i * (cw + gap)
-        mid = x + cw / 2
-        # Connector from the artifact down to this host.
+    for i, (key, name, mem, got, detail, fits) in enumerate(hosts):
+        cx = 210 + i * 390
+        # The refused wire stops short of the trunk the other two share.
+        d = f"M600 172V206H{cx}V244" if fits else f"M620 206H{cx}V244"
+        p.append(f'<path d="{d}" class="wire"/>')
+        p.append(f'<path d="{d}" class="{"go a-flow" if fits else "gone"}"/>')
         p.append(
-            f'<path d="M {bx + bw / 2:.0f} {by + bh} V {top - 46:.0f} '
-            f'H {mid:.0f} V {top:.0f}" fill="none" stroke="var(--grid)" '
-            f'stroke-width="1.5"/>'
+            f'<rect x="{cx - 175}" y="244" width="350" height="262" rx="20" '
+            f'fill="var(--surface)" stroke="var(--{"line" if fits else "red"})" '
+            'stroke-width="2"/>'
+            + icon(key, cx - 48, 260, 96)
+            + f'<text x="{cx}" y="394" text-anchor="middle" class="big">{name}</text>'
+            f'<text x="{cx}" y="420" text-anchor="middle" class="say">{mem}</text>'
+            f'<text x="{cx}" y="458" text-anchor="middle" class="big {"ok" if fits else "no"}" '
+            f'style="font-size:23px">{got}</text>'
+            f'<text x="{cx}" y="484" text-anchor="middle" class="say">{detail}</text>'
         )
-        p.append(
-            f'<text x="{mid:.0f}" y="{top - 12:.0f}" class="ax" text-anchor="middle">{why}</text>'
-        )
-        p.append(
-            f'<rect x="{x:.0f}" y="{top}" width="{cw}" height="132" rx="10" '
-            f'fill="var(--panel)" stroke="var(--grid)"/>'
-        )
-        p.append(
-            f'<rect x="{x:.0f}" y="{top}" width="{cw}" height="4" rx="2" fill="var(--s{slot})"/>'
-        )
-        p.append(f'<text x="{x + 18:.0f}" y="{top + 30}" class="lb">{host}</text>')
-        p.append(
-            f'<text x="{x + 18:.0f}" y="{top + 52}" class="ax" '
-            f'style="fill:var(--s{slot})">{verdict}</text>'
-        )
-        for j, c in enumerate(changes):
-            p.append(f'<text x="{x + 18:.0f}" y="{top + 78 + j * 18}" class="ax">{c}</text>')
-
-    # --- the refusal ----------------------------------------------------------
-    ry = top + 152
     p.append(
-        f'<rect x="{x0:.0f}" y="{ry}" width="{len(hosts) * cw + (len(hosts) - 1) * gap}" '
-        f'height="52" rx="10" fill="var(--panel)" stroke="var(--s3)"/>'
-    )
-    p.append(f'<rect x="{x0:.0f}" y="{ry}" width="4" height="52" rx="2" fill="var(--s3)"/>')
-    p.append(
-        f'<text x="{x0 + 20:.0f}" y="{ry + 22}" class="lb" style="fill:var(--s3)">'
-        f"UNSUPPORTED: still too big at 2k context and one request</text>"
-    )
-    p.append(
-        f'<text x="{x0 + 20:.0f}" y="{ry + 40}" class="ax">A box that quietly '
-        f"served a quarter of the context it was built for would be worse than "
-        f"one that refuses: nobody finds out until a long request truncates.</text>"
-    )
-
-    p.append(legend(28, ry + 84, [(0, "as packed"), (1, "re-solved"), (3, "refused")]))
-    note(
-        p,
-        28,
-        ry + 112,
-        "The rule is written and tested in onpar_core::pack. No command calls it "
-        "yet: onpar box solves each machine class when it builds, and re-solving "
-        "on a different machine is a step you run.",
+        '<text x="600" y="540" text-anchor="middle" class="say">What onpar box wrote for '
+        "Qwen3 30B-A3B, 32k context, 8 at once.</text>"
     )
     save("in-a-box.svg", p)
 
@@ -897,8 +823,9 @@ def in_a_box() -> None:
 def degradation() -> None:
     """What `onpar_core::pack::resolve_here` gives up, in the order it gives it up.
 
-    Precision is never reduced: context halves to `MIN_DEGRADED_CONTEXT`, then
-    concurrency halves, then the answer is no.
+    Each step tries every precision the engine can load before it cuts anything:
+    context halves to `MIN_DEGRADED_CONTEXT`, then concurrency halves, then the
+    answer is no.
     """
     W, H = 900, 366
     p = head(
@@ -907,11 +834,11 @@ def degradation() -> None:
         "When the box lands somewhere smaller",
         "What is given up, in order: context is halved until it reaches 2,048 tokens, "
         "then concurrency is halved until it reaches one, then the box is refused. "
-        "Precision is not reduced.",
+        "Every published precision is tried at each step first.",
     )
     p.append(
-        '<text x="28" y="50" class="sub">Context first, then concurrency. '
-        "Precision is not touched, and every cut is reported</text>"
+        '<text x="28" y="50" class="sub">Context first, then requests. '
+        "Each step tries every published precision, and every cut is reported</text>"
     )
 
     steps = [
@@ -947,6 +874,16 @@ def degradation() -> None:
         "onpar_core::pack; no command calls it yet, so today you re-solve on the new machine.",
     )
     save("degradation.svg", p)
+
+
+def receipt_anatomy() -> None:
+    """The one hand-drawn picture: its layout is its own, its colours are the brand's."""
+    f = ROOT / "docs" / "assets" / "receipt-anatomy.svg"
+    dark, light = ("".join(f"--{k}:{v};" for k, v in p.items()) for p in (brand.DARK, brand.LIGHT))
+    css = f":root{{{dark}}}@media (prefers-color-scheme:light){{:root{{{light}}}}}"
+    svg, n = re.subn(r"/\*palette\*/.*", lambda _: "/*palette*/" + css, f.read_text())
+    assert n == 1, "receipt-anatomy.svg lost its palette line"
+    f.write_text(svg)
 
 
 # --- 9. TPUs ------------------------------------------------------------------
@@ -2744,13 +2681,13 @@ def end_to_end() -> None:
         if i:
             p.append(_arrow(x - gap + 3, y + 52, x - 3, y + 52))
     p.append(
-        '<text x="28" y="212" class="lb">Each arrow to the right: evidence from onpar migrate, '
+        '<text x="128" y="212" class="lb">Each arrow to the right: evidence from onpar migrate, '
         "then a person approves it.</text>"
     )
     p.append(
-        '<path d="M 852 192 L 852 250 L 108 250 L 108 222" stroke="var(--s3)" stroke-width="1.8" '
+        '<path d="M 852 192 L 852 250 L 108 250 L 108 204" stroke="var(--s3)" stroke-width="1.8" '
         'fill="none" stroke-dasharray="5 4"/>'
-        '<path d="M 103 226 L 108 217 L 113 226 z" fill="var(--s3)"/>'
+        '<path d="M 102 206 L 108 194 L 114 206 z" fill="var(--s3)"/>'
         '<text x="128" y="243" class="lb">Back to shadow: the gateway does this by itself</text>'
     )
     p.append(
@@ -2886,7 +2823,6 @@ def inference_live() -> None:
 
 def crew_live() -> None:
     """The four agents working one goal. Every result is what `run_crew` printed."""
-    import re
 
     import site_data
 
@@ -3227,6 +3163,7 @@ if __name__ == "__main__":
     quantization()
     in_a_box()
     degradation()
+    receipt_anatomy()
     tpus()
     kernels()
     silicon()

@@ -56,12 +56,13 @@
   header{position:sticky;top:0;z-index:50;backdrop-filter:blur(14px);
          background:color-mix(in srgb,var(--void) 80%,transparent);border-bottom:1px solid var(--line)}
   nav{display:flex;align-items:center;height:60px;max-width:1400px;margin:0 auto;padding:0 24px;gap:22px}
+  @media(max-width:420px){nav{gap:15px;padding:0 20px}}
   /* The lockup (assets/brand/, tools/brand.py), one image per theme. */
   .brand{display:flex;align-items:center}
   .brand img{height:26px;width:auto;vertical-align:middle}
   .brand:hover{text-decoration:none}
   .themetoggle{display:inline-flex;align-items:center;justify-content:center;
-    width:32px;height:32px;border-radius:var(--r-sm);border:1px solid var(--line2);
+    flex:none;width:32px;height:32px;border-radius:var(--r-sm);border:1px solid var(--line2);
     background:transparent;color:var(--ink2);cursor:pointer;font-size:14px;line-height:1}
   .themetoggle:hover{color:var(--ink);border-color:var(--candidate)}
   nav .sp{flex:1}
@@ -87,6 +88,8 @@
   .lede{font-size:18px;color:var(--ink2);max-width:70ch}
   ul,ol{color:var(--ink2);margin:10px 0 10px 22px;max-width:78ch}
   li{margin:5px 0}
+  p code,td code{white-space:nowrap}
+  p strong{color:var(--ink)}
   em{color:var(--ink);font-style:normal;font-weight:600}
   hr{border:0;border-top:1px solid var(--line);margin:44px 0}
 
@@ -129,7 +132,13 @@
     max-width:100%;max-height:68vh;width:auto;height:auto;
     object-fit:contain;margin-inline:auto;display:block}
 
-  figcaption{font-size:12.5px;color:var(--ink3);margin-top:8px}
+  figcaption{font-size:13px;color:var(--ink3);margin:10px auto 0;max-width:78ch;text-align:center}
+  /* A 1200-wide picture shrunk to a phone is unreadable: let it scroll sideways instead. */
+  @media(max-width:700px){
+    figure{overflow-x:auto} figure img{max-width:none;max-height:none;width:760px;object-fit:contain}
+    figcaption{position:sticky;left:0;text-align:left;width:calc(100vw - 48px)}
+  }
+  @media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}}
 
   @media(max-width:900px){
     .shell{grid-template-columns:1fr;gap:0}
@@ -203,15 +212,13 @@
 <p class="note">This is the reference. The lessons are at <a href="../learn/">Learn</a>, and the written docs at <a href="../docs/">Docs</a>.</p>
 
 <h1>Reference</h1>
-<p class="lede">onpar sizes the model to your machine, picks the engine, writes its native config
-  with every knob set, and proves the result on your own traffic. If you've never sized a KV
-  cache, <a href="../learn/">the course</a> lets you try it. If you have, skip
-  to <a href="#tuning">optimization controls</a> and drive it directly.</p>
+<p class="lede">Every command, what it prints and what it will not do. New to the ideas?
+  <a href="../learn/">Take the course</a>. Know them already? Go to
+  <a href="#tuning">optimization controls</a>.</p>
 
 <div class="note">
-  <p><b>Status legend.</b> <span class="pill live">LIVE</span> works today ·
-  <span class="pill soon">PLANNED</span> specified, not built. Every section is marked. We would
-  rather lose you at the legend than at the terminal.</p>
+  <p><span class="pill live">LIVE</span> works today.
+  <span class="pill soon">PLANNED</span> is specified, not built.</p>
 </div>
 
 <!-- ══════════ WHAT ══════════ -->
@@ -235,12 +242,11 @@ proves the result on your traffic, and agents can drive every step.</p>
 
 <!-- ══════════ KIOSK ══════════ -->
 <h2 id="kiosk">The kiosk walkthrough <span class="pill live">LIVE</span></h2>
-<p>One command goes from a sentence to a runnable server. You say what you are building; it reads
-  the machine, sizes a model, picks the engine, sets the knobs, and explains every choice it made
-  on your behalf. It asks only when the answer would change the plan, and while it waits it
-  answers with its assumption stated out loud rather than with a blank prompt.</p>
+<p>Say what you are building. onpar reads the machine, sizes a model, picks the engine, sets the
+  knobs and explains each choice. It asks only when the answer would change the plan. Until you
+  answer, it plans with an assumption and tells you what it assumed.</p>
 
-<pre><span class="u">$ onpar build "coding assistant for 20 engineers"</span>
+<pre tabindex="0" role="group" aria-label="Example"><span class="u">$ onpar build "coding assistant for 20 engineers"</span>
 
 Qwen3.5 122B-A10B (MoE) at q4 on M4 Max — 75.9 GB of 96.0 GB, 21 candidates fit. Engine: mlx.
 
@@ -288,62 +294,55 @@ Nothing above has been run. Deployment is yours to trigger, and no
 eval result moves production traffic without a human.</pre>
 
 <p>Run on an M4 Max on 25 December 2026, release 1.7.0, as are the other transcripts on this page unless marked as an example.
-  <strong>NOT EXPRESSED</strong> is the block worth reading twice. It is every knob the plan wanted
-  that this engine has no flag for — stated, rather than silently emitted as a flag that would fail
-  at start-up. Then <code>onpar run</code> starts it, or <code>onpar box</code> packages it for
-  somewhere else.</p>
+  Read <strong>NOT EXPRESSED</strong> twice. It lists every knob the plan wanted that this engine has
+  no flag for. Next, <code>onpar run</code> starts the model, or <code>onpar box</code> packages it
+  for another machine.</p>
 
-<pre><span class="u">$ onpar build "coding assistant for 20 engineers" --save session.json</span>
+<pre tabindex="0" role="group" aria-label="Example"><span class="u">$ onpar build "coding assistant for 20 engineers" --save session.json</span>
 <span class="u">$ onpar build --resume session.json --concurrency 8</span>   <span class="c"># answers the open question</span></pre>
 
 <div class="note">
-  <p><b>Nothing above is a wizard.</b> The session is state on disk, not a sequence of screens:
-  <code>--save</code> writes it, <code>--resume</code> continues it, and an answer you have already
-  given is not asked again. Answer with a flag, or re-run with a better description — both land in
-  the same place.</p>
+  <p><b>The session is a file.</b> <code>--save</code> writes it and <code>--resume</code> continues
+  it. An answer you have given is not asked again. Answer with a flag, or run it again with a better
+  description.</p>
 </div>
 
 <!-- ══════════ INSTALL ══════════ -->
 <h2 id="install">Install</h2>
-<p>The sizing solver has zero runtime dependencies and runs offline, so the fastest path is to
-  run it without installing anything at all. Python 3.11 or newer.</p>
+<p>onpar needs Python 3.11 or newer and no other package. You can run it without installing it.</p>
 
-<pre><span class="u">$ uvx --from onpar onpar fit --context 32k --concurrency 8</span>   <span class="c"># run it, install nothing</span>
-<span class="u">$ npx onpar-cli fit --context 32k --concurrency 8</span>                  <span class="c"># same, if node is what you have</span>
-<span class="u">$ uv tool install onpar</span>                                    <span class="c"># or put onpar on your PATH</span>
+<pre tabindex="0" role="group" aria-label="Example"><span class="u">$ uvx --from onpar onpar fit --context 32k --concurrency 8</span>      <span class="c"># run it, install nothing</span>
+<span class="u">$ npx onpar-cli fit --context 32k --concurrency 8</span>               <span class="c"># same, if node is what you have</span>
+<span class="u">$ uv tool install onpar</span>                                         <span class="c"># or put onpar on your PATH</span>
 <span class="u">$ pipx install onpar</span>
 <span class="u">$ pip install onpar</span>
-<span class="u">$ brew install dshakes/tap/onpar</span>                            <span class="c"># macOS, from the shared tap</span>
+<span class="u">$ brew install dshakes/tap/onpar</span>                                <span class="c"># macOS, from the shared tap</span>
 
-<span class="u">$ uvx --from onpar==1.8.0 onpar fit</span>                     <span class="c"># pin a build that stays put</span>
-<span class="u">$ npx onpar-cli@1.8.0 fit</span>                                         <span class="c"># the same build, via npm</span>
-<span class="u">$ onpar version</span>                                                <span class="c"># what you have, and where it came from</span>
-<span class="u">$ onpar upgrade</span>                                                <span class="c"># how to move, for the way you installed it</span>
+<span class="u">$ uvx --from onpar==1.8.0 onpar fit</span>                             <span class="c"># pin a build that stays put</span>
+<span class="u">$ npx onpar-cli@1.8.0 fit</span>                                       <span class="c"># the same build, via npm</span>
+<span class="u">$ onpar version</span>                                                 <span class="c"># what you have, and where it came from</span>
+<span class="u">$ onpar upgrade</span>                                                 <span class="c"># how to move, for the way you installed it</span>
 
 <span class="u">$ curl -fsSL https://dshakes.github.io/onpar/install.sh | sh</span>    <span class="c"># picks whichever of those you already have</span></pre>
 
 <div class="note">
   <p><b>The distribution is <code>onpar</code>; the command is <code>onpar</code>.</b>
-  PyPI accepted the bare name, so <code>pip install onpar</code> and <code>uvx onpar</code> both work. The
-  <code>--from</code> is what bridges the two names — it is not optional, and every <code>uvx</code>
-  line in these docs carries one. On macOS, <code>brew install dshakes/tap/onpar</code> installs from the shared tap; the formula is pinned to the release tarball by checksum, and a clean arm64 runner installs and runs it on every release and weekly.</p>
+  PyPI accepted the bare name, so <code>pip install onpar</code> and <code>uvx onpar</code> both work. Lines here use <code>uvx --from</code> so that you can pin a version.
+  On macOS, <code>brew install dshakes/tap/onpar</code> installs from the shared tap. The formula is pinned to
+  the release tarball by checksum. A clean arm64 runner installs and runs it on every release and weekly.</p>
 </div>
 
 <div class="note">
-  <p><b><code>npx onpar-cli</code> works.</b> npm refused the bare name as too close to an
-  existing package, so the npm distribution is <code>onpar-cli</code> while the command
-  it installs is <code>onpar</code>. It is a shim, not a second
-  implementation — it execs <code>uvx --from onpar==&lt;version&gt; onpar</code> and falls
-  back to <code>uv tool run</code> then <code>pipx run</code>, so one of those and Python 3.11+ are
-  still required underneath. <code>npx</code> saves you naming the distribution, not installing
-  Python. The <code>==</code> is exact by design: <code>npx onpar-cli@1.8.0</code> runs
-  <code>onpar</code> 1.8.0 and nothing else, so the two registries cannot drift apart
-  under you.</p>
+  <p><b><code>npx onpar-cli</code> works.</b> npm refused the bare name as too close to an existing package, so the npm package is
+  <code>onpar-cli</code>. The command it installs is <code>onpar</code>. It is a small launcher: it runs
+  <code>uvx --from onpar==&lt;version&gt; onpar</code>, then tries <code>uv tool run</code>, then
+  <code>pipx run</code>. You still need one of those, and Python 3.11 or newer. The version is exact:
+  <code>npx onpar-cli@1.8.0</code> runs <code>onpar</code> 1.8.0 and nothing else.</p>
 </div>
 
 <!-- ══════════ LESSONS (moved to ../learn/) ══════════ -->
 <h2 id="edu-why">Lessons</h2>
-<p>The lessons are now a course you operate: <a href="../learn/">twelve simulations, in order</a>.
+<p>The lessons are now a course you operate: <a href="../learn/">sixteen simulations, in order</a>.
   This page is the reference. New to all this? Start with
   <a href="../learn/#model">what a model is</a>, or see <a href="../learn/#speed">what sets the speed</a>.</p>
 <ul class="lessons">
@@ -357,16 +356,20 @@ eval result moves production traffic without a human.</pre>
   <li id="edu-engines"><a href="../learn/#engines">Engines, and sharing a GPU</a>. Which engine onpar picks, and what a neighbour can take.</li>
   <li><a href="../learn/#proof">Proving it, then moving</a>. Narrow an interval, move traffic, watch it roll back.</li>
   <li><a href="../learn/#agents">Agents that can’t make things up</a>. A crew run, step by step.</li>
+  <li id="edu-training"><a href="../learn/#training">Should you train one?</a> Pre-training, post-training, and what to try first.</li>
+  <li id="edu-lora"><a href="../learn/#adapters">One model, many adapters</a>. What LoRA adds to a GPU, in memory.</li>
+  <li id="edu-tpu"><a href="../learn/#accelerators">Other chips</a>. One model on GPUs, a Mac and TPUs.</li>
+  <li id="edu-kernels"><a href="../learn/#kernels">Changing the engine’s code</a>. Plugins and kernels, and when they load.</li>
 </ul>
 <div class="note"><p><b>In your terminal, on your own numbers.</b> <code>onpar learn basics</code> and
   <code>onpar learn intermediate</code> walk the same ground in fifteen lessons, and every figure
   is computed by the solver for the machine you are on.</p></div>
 
 <h2 id="recommend">Getting a recommendation <span class="pill live">LIVE</span></h2>
-<p>Recommendations combine three inputs: <em>your hardware</em>, <em>your workload</em>, and
-  <em>current capability rankings</em>. None alone is enough — a leaderboard doesn't know your GPU,
-  and your GPU doesn't know which model is good.</p>
-<pre><span class="u">$ onpar fit --context 32k --concurrency 8</span>
+<p><code>onpar fit</code> starts from your hardware and your workload, and lists every model in its
+  catalogue that fits both. The list does not say which model is good at your task.
+  <a href="#prove">Proving</a> does that.</p>
+<pre tabindex="0" role="group" aria-label="Example"><span class="u">$ onpar fit --context 32k --concurrency 8</span>
 
   M4 Max · 16 cores · 128 GB · 546 GB/s
   usable for inference: 96 GB
@@ -423,13 +426,12 @@ eval result moves production traffic without a human.</pre>
 
   ~tok/s is a memory-bandwidth roofline, not a measurement — `onpar measure` measures.
   onpar fit --explain &lt;model-id&gt;   <span class="c"># show the arithmetic</span></pre>
-<p>The <strong>NOT FEASIBLE</strong> block is the useful half — it tells you <em>why</em>, which is
-  usually the thing you actually needed to know. It separates the two failures that look identical
-  from the outside: weights that do not fit at all, and weights that fit while the KV cache for your
-  context and concurrency does not.</p>
+<p><strong>NOT FEASIBLE</strong> says why. There are two different failures. Either the weights do not
+  fit at all, or they fit and the conversation memory (the KV cache) for your context and concurrency
+  does not. You can fix the second by asking for less.</p>
 
 <h3>Seeing the arithmetic</h3>
-<pre><span class="u">$ onpar fit --explain qwen3-30b-a3b --concurrency 8</span>
+<pre tabindex="0" role="group" aria-label="Example"><span class="u">$ onpar fit --explain qwen3-30b-a3b --concurrency 8</span>
 
 Qwen3 30B-A3B (MoE) @ q8, 32,768 ctx, concurrency 8
 
@@ -463,10 +465,8 @@ Qwen3 30B-A3B (MoE) @ q8, 32,768 ctx, concurrency 8
 </div>
 
 <h2 id="models">Managing models <span class="pill live">LIVE</span></h2>
-<p><strong>There is no <code>onpar pull</code>, and that is deliberate.</strong> The serving engine
-  fetches its own weights — vLLM and MLX both do, and both do it better than a second downloader
-  would. So onpar resolves <em>which</em> repo, and the engine moves the bytes.</p>
-<pre><span class="u">$ onpar models</span>
+<p><strong>There is no <code>onpar pull</code>, and that is deliberate.</strong> The engine fetches its own weights. onpar finds <em>which</em> repo, and the engine moves the bytes.</p>
+<pre tabindex="0" role="group" aria-label="Example"><span class="u">$ onpar models</span>
 
   id                       params   active       ctx  license
   ------------------------------------------------------------------
@@ -498,17 +498,16 @@ Qwen3 30B-A3B (MoE) @ q8, 32,768 ctx, concurrency 8
   kimi-k2.7-code            1000B      32B   262,144  Modified MIT !
   deepseek-v4-pro           1600B      45B 1,040,000  <span class="g">MIT OK</span>
   kimi-k3                   2800B      50B 1,000,000  Modified MIT !</pre>
-<p><code>OK</code> is a licence with nothing to accept. <code>!</code> is a
-  conditional one — Llama's 700M monthly-active-user cap measured at the parent corporate entity,
-  Gemma's use policy, Kimi's attribution clause. It is flagged before you plan around the model
-  rather than after. Unknown licences <strong>fail closed</strong>: a missing licence field is not
+<p><code>OK</code> is a licence with nothing to accept. <code>!</code> is a licence with conditions:
+  Llama's cap of 700M monthly users, counted across the parent company; Gemma's use policy; Kimi's
+  attribution clause. Unknown licences <strong>fail closed</strong>. A missing licence field is not
   permission.</p>
 
 <h3 id="run">Serving one, here <span class="pill live">LIVE</span></h3>
-<p>Resolve the weights repo, choose the engine this machine can actually run, start it, and wait for
-  healthy. <code>--dry-run</code> stops before starting anything and prints the exact command, which
-  is the form worth reading first.</p>
-<pre><span class="u">$ onpar run qwen3-30b-a3b --dry-run</span>
+<p><code>onpar run</code> finds the weights, picks an engine this machine can run, starts it and waits
+  until it answers. With <code>--dry-run</code> it prints the exact command and starts nothing. Try that
+  first.</p>
+<pre tabindex="0" role="group" aria-label="Example"><span class="u">$ onpar run qwen3-30b-a3b --dry-run</span>
 
   <span class="k">MODEL</span>     Qwen3 30B-A3B (MoE) @ q8   (44.2 GB of 96.0 GB usable)
   <span class="k">WEIGHTS</span>   mlx-community/Qwen3-30B-A3B-8bit   (confirmed; 1 candidate(s) checked)
@@ -535,21 +534,19 @@ Qwen3 30B-A3B (MoE) @ q8, 32,768 ctx, concurrency 8
 
   --dry-run: nothing was started.</pre>
 <p>Drop <code>--dry-run</code> and it starts. <code>--quant</code>, <code>--context</code>,
-  <code>--concurrency</code>, <code>--host</code> and <code>--port</code> override the derived
-  choices; nothing binds off loopback unless you ask it to.</p>
+  <code>--concurrency</code>, <code>--host</code> and <code>--port</code> override its choices. Only this machine can reach the
+  server unless you ask for more.</p>
 <div class="note">
   <p><b>A refusal names the shortfall and the next step.</b> <code>onpar run glm-5.2</code> on a
-  128 GB laptop answers <em>“even at q4 it needs 248.4 GB against 96.0 GB usable — short by
-  152.4 GB”</em>, and points at <code>onpar where</code> and <code>onpar host</code>. It does
-  not start something that will die at load.</p>
+  128 GB laptop says that even at q4 it needs 248.4 GB against 96.0 GB usable, which is 152.4 GB short. It points at
+  <code>onpar where</code> and <code>onpar host</code>, and starts nothing.</p>
 </div>
 
 <h3 id="cache">What the engines left on your disk <span class="pill live">LIVE</span></h3>
-<p>Proving six candidates is a sweep, not a download: each launch costs 30–45 GB in Hugging Face's
-  cache and nothing tracks it. <code>onpar cache</code> reads that cache — it is not a second
-  store — and can reclaim space without destroying the incumbent you are measuring against. The listing below
-  is an example of the layout, not a recorded run.</p>
-<pre><span class="u">$ onpar cache</span>
+<p>Trying several models fills your disk, because each one stays in Hugging Face's cache.
+  <code>onpar cache</code> reads that cache and can clear space. Pin the models you want to keep. The
+  listing below is an example of the layout, not a recorded run.</p>
+<pre tabindex="0" role="group" aria-label="Example"><span class="u">$ onpar cache</span>
 
   ~/.cache/huggingface/hub
 
@@ -579,16 +576,14 @@ Qwen3 30B-A3B (MoE) @ q8, 32,768 ctx, concurrency 8
   kept, pinned: mlx-community/Qwen3-30B-A3B-8bit
 
   <span class="w">nothing deleted — re-run with --yes</span></pre>
-<p><strong>Nothing is deleted without <code>--yes</code>.</strong> A pinned repo never enters a plan,
-  and if the budget cannot be met without touching one the plan comes up short and says so rather
-  than quietly widening. "Least recently used" here is the newest of each file's atime and mtime —
-  the Hub keeps no access log, so that is a calibration knob, not a truth, and it is why a human
-  reads the list first.</p>
+<p><strong>Nothing is deleted without <code>--yes</code>.</strong> A pinned repo is never on the list. If the budget cannot be met without one, onpar says so. "Least
+  recently used" is a guess from each file's access and change times, because the cache keeps no log.
+  Read the list before you say yes.</p>
 
 <h3 id="host">Somewhere it does not fit <span class="pill live">LIVE</span></h3>
-<p>A 355B model does not run on a laptop. <code>onpar host</code> ranks rented shapes that can
-  serve it, free tiers first, and shows the ones that cannot alongside the reason.</p>
-<pre><span class="u">$ onpar host glm-5.2</span>
+<p>A 355B model does not run on a laptop. <code>onpar host</code> ranks rented machines that can, free tiers first. It also lists the ones that
+  cannot, with the reason.</p>
+<pre tabindex="0" role="group" aria-label="Example"><span class="u">$ onpar host glm-5.2</span>
 
   GLM-5.2 · 355B (32B active, MoE) · MIT
   at 32,768 context, concurrency 4
@@ -643,34 +638,27 @@ Qwen3 30B-A3B (MoE) @ q8, 32,768 ctx, concurrency 8
   onpar host glm-5.2 --free-only        <span class="c"># only what costs nothing</span>
   Nothing was written, nothing was started, no provider was contacted.</pre>
 <p>The <code>$/Mtok</code> column assumes the machine is busy at the concurrency you asked for, so
-  real cost is higher. Throughput is a roofline estimate. Both are labelled that way in the output
-  for the same reason the <strong>NOT FEASIBLE</strong> block exists: a number without its
-  confidence is worse than no number.</p>
+  real cost is higher. Throughput is an estimate from memory speed, not a measurement. The output labels both.</p>
 
 <h2 id="deploy">Deploying <span class="pill live">LIVE</span></h2>
-<p>You name a model. Every knob is derived — see <a href="#tuning">optimization controls</a> for the
-  full list and how to override any of them. There is no <code>--target</code> flag, because you do
-  not pick one: <code>onpar box</code> solves <em>every</em> host class at once and writes the
-  ones that fit.</p>
+<p>You name a model. onpar works out <a href="#tuning">every knob</a>. There is no
+  <code>--target</code> flag: <code>onpar box</code> solves <em>every</em> kind of machine at once and
+  writes the ones that fit.</p>
 <h4>Inference in a box</h4>
-<p>A <em>box</em> is a portable, tuned artifact: manifest, weights lock, per-target bindings, and the
-  benchmark evidence behind the tuning. It ships as a standard OCI artifact through any registry.</p>
-<figure>
+<p>A <em>box</em> is a folder you can ship: a manifest, the exact weights versions, one set of files per
+  kind of machine, and the proof if you have one. It goes through any OCI registry.</p>
+<figure tabindex="0" role="group" aria-label="Diagram">
   <img src="../assets/in-a-box.svg" loading="lazy"
-       alt="One artifact landing on three machines and producing three outcomes: run as packed, re-solved with the changes reported, or refused">
-  <figcaption>It is deliberately not a container — a Linux container has no path to Apple's GPU, so
-    one image cannot span a CUDA server and a laptop. It holds one set of files per kind of machine.</figcaption>
+       alt="One box for Qwen3 30B-A3B with a folder per kind of machine: AMD MI300X gets vLLM at 16 bits, Apple M4 Max gets MLX at 8 bits, and NVIDIA H100 80 GB is left out because the model does not fit">
+  <figcaption>The figures are from the run below.</figcaption>
 </figure>
-<figure>
+<figure tabindex="0" role="group" aria-label="Diagram">
   <img src="../assets/degradation.svg" loading="lazy"
-       alt="The degradation ladder: context halved down to a 2k floor, then concurrency halved, then refusal. Precision is not changed">
-  <figcaption>The specified ladder for arrival-time re-solving: give something up rather than
-    nothing — and name what was given up. A deployment serving 8k when it was built for 32k is fine
-    if you know, and an incident if you do not. The rule is written and tested
-    in Rust, but no command calls it yet. <code>box</code> solves each host class as asked and leaves out the ones that do not fit.
-    On a different machine you re-solve yourself.</figcaption>
+       alt="What is given up on a smaller machine, in order: context halved down to a 2k floor, then requests halved, then refusal. Every published precision is tried at each step">
+  <figcaption>The rule for a box that lands on a smaller machine. It is written and tested in Rust, but no command
+    calls it yet. Today you solve again yourself.</figcaption>
 </figure>
-<pre><span class="u">$ onpar box qwen3-30b-a3b --write ./deploy --ref ghcr.io/acme/triage:v3</span>
+<pre tabindex="0" role="group" aria-label="Example"><span class="u">$ onpar box qwen3-30b-a3b --write ./deploy --ref ghcr.io/acme/triage:v3</span>
 
   <span class="k">BOX</span>       qwen3-30b-a3b · Qwen3 30B-A3B (MoE)
   <span class="k">PROOF</span>     none — no receipt was supplied, so this box carries no quality claim
@@ -711,60 +699,50 @@ Qwen3 30B-A3B (MoE) @ q8, 32,768 ctx, concurrency 8
   Run these yourself. onpar holds no registry credential, reads no
   token, and has contacted no registry.</pre>
 <div class="note">
-  <p><b>onpar never pushes.</b> It prints the exact <code>oras</code> and <code>docker</code>
-  commands and stops. It holds no registry credential and reads no token, so publishing stays an act
-  you perform with your own credentials — the same reason no eval result moves production traffic on
-  its own.</p>
+  <p><b>onpar never pushes.</b> It prints the exact <code>oras</code> and <code>docker</code> commands and stops. It holds no
+  registry credential and reads no token. You publish, with your own.</p>
 </div>
-<p>A host class the model cannot fit is <strong>not built, and named</strong> —
-  as <code>linux-cuda</code> is above: vLLM loads this model at 16 bits, which needs 86.9 GB against
-  72.0 usable. If no target fits at all, it errors rather than emitting an artifact that cannot run
-  anywhere. <code>onpar box llama-3.3-70b</code> does that at these defaults, and says why for each
-  machine.</p>
+<p>A machine the model does not fit is <strong>not built, and named</strong>. Above, that is
+  <code>linux-cuda</code>: vLLM loads this model at 16 bits, which needs 86.9 GB against 72.0 GB usable.
+  If nothing fits, you get an error and no box. <code>onpar box llama-3.3-70b</code> does that at these
+  defaults, and says why for each machine.</p>
 <div class="note">
-  <p><b>Re-solve on arrival is the operator's step today.</b> Each target is tuned for the host class
-  it names, and every file says which. The manifest's <code>RETUNE</code> header and the box README
-  tell you to re-detect, re-solve and re-benchmark on a machine that differs —
+  <p><b>On a different machine, solve again.</b> Each target is tuned for the machine it names, and every
+  file says which. The manifest's <code>RETUNE</code> header and the box README tell you to detect, solve
+  and measure again.
   <a href="https://github.com/dshakes/onpar/blob/main/docs/adr/0005-inference-in-a-box.md">ADR-0005</a>'s
-  automatic version is specified, not built. A config tuned for 80 GB
-  is wrong on 24 GB and catastrophic on a Mac, so the box says so rather than assuming.</p>
+  automatic version is specified, not built.</p>
 </div>
 <div class="note">
-  <p><b>Why a box isn't just a container.</b> A Linux container on macOS cannot reach the Apple GPU —
-  the GPU is on-die behind unified memory, Metal has no Linux driver, and no compute-passthrough API
-  exists. So the box is an <em>OCI artifact</em> with a per-host execution binding: a container on
-  Linux/Windows/k8s, a supervised native runtime on macOS. One artifact, one command, one endpoint.</p>
+  <p><b>Why a box isn't just a container.</b> A Linux container on a Mac cannot reach the Apple GPU. So the box is an <em>OCI artifact</em> that
+  holds container files for Linux and a native launch script for macOS.</p>
 </div>
 
 <h2 id="tuning">Optimization controls <span class="pill live">LIVE</span></h2>
 <p><strong>No tuning flag is ever required.</strong> Every knob below is derived from your hardware
-  and your stated traffic. There is no <code>--set</code>: you describe the workload, and the plan
-  follows from it — which is why the inputs, not the knobs, are what you type.</p>
-<div class="tablewrap"><table>
+  and your stated traffic. There is no <code>--set</code>. You describe the workload, and the plan follows from it.</p>
+<div class="tablewrap" tabindex="0" role="group" aria-label="Table"><table>
   <thead><tr><th>Knob</th><th>Derived from</th><th>Input that moves it</th></tr></thead>
   <tbody>
     <tr><td>quantization</td><td>the engine, then memory: published precision on vLLM and SGLang, the highest that fits at 8 bits or below on MLX and llama.cpp</td><td><code>--quant q4</code></td></tr>
-    <tr><td>engine (vLLM / SGLang / MLX)</td><td>platform, then prefix sharing — RadixAttention past the threshold</td><td><code>--prefix-sharing 0.8</code></td></tr>
-    <tr><td>speculative decoding</td><td>concurrency; off past the acceptance cliff, where spare compute has run out</td><td><code>--concurrency 8</code></td></tr>
-    <tr><td>prefix caching</td><td>the prefix-sharing rate you state, against a floor below which the bookkeeping costs more</td><td><code>--prefix-sharing 0.6</code></td></tr>
+    <tr><td>engine (vLLM / SGLang / MLX)</td><td>platform, then prefix sharing: SGLang once enough of each prompt is shared</td><td><code>--prefix-sharing 0.8</code></td></tr>
+    <tr><td>speculative decoding</td><td>concurrency; off when many requests leave no spare compute</td><td><code>--concurrency 8</code></td></tr>
+    <tr><td>prefix caching</td><td>the prefix-sharing rate you state; off when it is too low to pay for itself</td><td><code>--prefix-sharing 0.6</code></td></tr>
     <tr><td>tensor parallel</td><td>device count and what the solve needs</td><td>detected</td></tr>
     <tr><td><code>max_model_len</code></td><td>the context you plan for, not the model's maximum</td><td><code>--context 32k</code></td></tr>
     <tr><td><code>max_num_seqs</code></td><td>concurrency and KV headroom</td><td><code>--concurrency 8</code></td></tr>
     <tr><td>KV dtype, memory utilization</td><td>headroom after the solve</td><td>derived</td></tr>
   </tbody>
 </table></div>
-<p><code>--context</code> and <code>--concurrency</code> are accepted everywhere the planner runs —
-  <code>build</code>, <code>run</code>, <code>box</code>, <code>host</code> and <code>advise</code>;
+<p><code>--context</code> and <code>--concurrency</code> work everywhere the planner runs: <code>build</code>, <code>run</code>, <code>box</code>, <code>host</code> and <code>advise</code>;
   <code>--quant</code> on <code>run</code>, <code>box</code> and <code>host</code>;
   <code>--prefix-sharing</code> and the latency budgets on <code>build</code> and
-  <code>advise</code>. One planner sits behind all of them. What an engine has <em>no</em> flag for
-  is reported under <strong>NOT EXPRESSED</strong> rather than emitted as a flag that fails at
-  start-up — <code>--speculative-config eagle3</code> without a draft checkpoint is not a
-  configuration, it is a crash with a delay.</p>
+  <code>advise</code>. One planner sits behind all of them. When an engine has <em>no</em> flag for a knob, onpar lists it
+  under <strong>NOT EXPRESSED</strong> and leaves it out of the command.</p>
 <h3>What to change, and where production diverged</h3>
 <p><code>onpar advise</code> ranks the changes worth making. Feed it what you have actually
   observed with the <code>--seen-*</code> flags and it compares the plan against reality.</p>
-<pre><span class="u">$ onpar advise --context 32k --concurrency 8 --ttft-ms 400 --seen-concurrency 31 --seen-kv-utilisation 0.97</span>
+<pre tabindex="0" role="group" aria-label="Example"><span class="u">$ onpar advise --context 32k --concurrency 8 --ttft-ms 400 --seen-concurrency 31 --seen-kv-utilisation 0.97</span>
 
   M4 Max · mlx
 
@@ -788,39 +766,35 @@ Qwen3 30B-A3B (MoE) @ q8, 32,768 ctx, concurrency 8
     system prompt is commonly 0.8+, and that prefix is being recomputed on every request.
     <span class="c">expect:</span>  if sharing is real, a large cut in prefill cost — the saving scales with the shared
              fraction. Estimate, not measured: measure it.</pre>
-<p>Every item carries its <em>because</em> and its <em>expect</em>. Estimates pick the candidates;
-  measurement decides — which is what <code>--seen-*</code> is for, and why nothing here claims a
-  speed-up it has not been shown. <strong>It exits nonzero when production has diverged</strong> and
-  zero otherwise, so it works unchanged as a CI or cron probe. It applies nothing.</p>
+<p>Every item says why, and what to expect. None of it is measured until you measure it.
+  <strong>It exits nonzero when production has diverged</strong> and zero otherwise, so you can run it
+  from CI or cron. It applies nothing.</p>
 
 <h2 id="gateway">Gateway &amp; routing <span class="pill live">LIVE</span></h2>
 <p>An OpenAI-compatible proxy that streams through without buffering, meters tokens in flight, and
   can mirror traffic to a candidate model whose replies are timed but never served.</p>
-<pre><span class="u">$ export OPENAI_BASE_URL=http://127.0.0.1:8787/v1</span>   <span class="c"># the whole integration</span></pre>
-<div class="tablewrap"><table>
+<pre tabindex="0" role="group" aria-label="Example"><span class="u">$ export OPENAI_BASE_URL=http://127.0.0.1:8787/v1</span>   <span class="c"># the whole integration</span></pre>
+<div class="tablewrap" tabindex="0" role="group" aria-label="Table"><table>
   <thead><tr><th>Phase</th><th>Serves</th><th>Mirrors</th></tr></thead>
   <tbody>
-    <tr><td><code>off</code></td><td>incumbent</td><td>—</td></tr>
-    <tr><td><code>shadow</code></td><td>incumbent</td><td>candidate — genuinely dispatched, never served</td></tr>
+    <tr><td><code>off</code></td><td>incumbent</td><td>nothing</td></tr>
+    <tr><td><code>shadow</code></td><td>incumbent</td><td>candidate: really sent, never served</td></tr>
     <tr><td><code>canary N%</code></td><td>N% candidate</td><td>the rest, for comparison</td></tr>
-    <tr><td><code>cut</code></td><td>candidate</td><td>—</td></tr>
+    <tr><td><code>cut</code></td><td>candidate</td><td>nothing</td></tr>
   </tbody>
 </table></div>
 <p>The local console at <code>http://127.0.0.1:8787</code> shows request volume, per-backend rollup,
-  p95 latency, and shadow outcomes — including an explicit warning when the candidate is failing,
-  because a rollout gated on evidence that isn't arriving would otherwise stall silently.</p>
+  p95 latency and shadow outcomes. It warns you when the candidate is failing.</p>
 <div class="note">
   <p><b>Token counts are never fabricated.</b> When an upstream reports no usage, the console says
-  <em>unreported</em> rather than showing zero. Understating spend is the one direction a cost ledger
-  must not err in.</p>
+  <em>unreported</em> and never shows zero.</p>
 </div>
 
 <!-- ══════════ REFERENCE ══════════ -->
 <hr>
 <h2 id="cli">CLI reference</h2>
-<p>Everything below is registered today — <code>onpar --help</code> is the authority, and this
-  list is checked against it by a test.</p>
-<pre><span class="c">## start here</span>
+<p>Everything below works today. A test checks this list against <code>onpar --help</code>.</p>
+<pre tabindex="0" role="group" aria-label="Example"><span class="c">## start here</span>
 <span class="u">onpar start</span>        what a bare onpar runs: say what you want to build, four agents plan it
   --plain, --technical   everyday words (default), or tokens, settings and arithmetic
   --json                 the machine, the choices and the next commands as one object
@@ -910,12 +884,12 @@ Qwen3 30B-A3B (MoE) @ q8, 32,768 ctx, concurrency 8
 <span class="u">onpar catalog-add</span>     add a model from its published config, no reinstall
 <span class="u">onpar catalog-sources</span> where the catalogue's models come from
 <span class="u">onpar kernel</span>          scaffold a vLLM plugin and its proof plan</pre>
-<p>The one command that is <em>not</em> here is a cutover. Shadow → canary → cut runs through the
-  <a href="#gateway">gateway</a>, and the step that moves production traffic is yours: nothing in
-  this list has a flag that does it.</p>
+<p>There is no cutover command here. Shadow, canary and cut run through the
+  <a href="#gateway">gateway</a>, and you take the step that moves production traffic. Nothing in this
+  list has a flag that does it.</p>
 
 <h2 id="sdk">Python SDK <span class="pill live">LIVE</span></h2>
-<pre><span class="k">from</span> onpar <span class="k">import</span> sdk
+<pre tabindex="0" role="group" aria-label="Example"><span class="k">from</span> onpar <span class="k">import</span> sdk
 
 report = sdk.fit(context=<span class="g">"32k"</span>, concurrency=<span class="v">8</span>)
 report.best()                 <span class="c"># highest-capability candidate that isn't slow</span>
@@ -925,35 +899,33 @@ report.commercially_clean()   <span class="c"># permissive licence AND verified 
   a measurement anywhere downstream.</p>
 
 <h2 id="mcp">MCP &amp; agents <span class="pill live">LIVE</span></h2>
-<pre><span class="u">$ onpar-mcp</span>   <span class="c"># JSON-RPC 2.0 over stdio, zero dependencies</span>
+<pre tabindex="0" role="group" aria-label="Example"><span class="u">$ onpar-mcp</span>   <span class="c"># JSON-RPC 2.0 over stdio, zero dependencies</span>
 
   tools: onpar_fit · onpar_where · onpar_explain · onpar_catalog · onpar_build · onpar_advise
          onpar_distill · onpar_prove · onpar_receipt · onpar_guard · onpar_learn</pre>
 <div class="note">
   <p><b>Read-only by design.</b> <code>cutover_advance</code> and <code>deploy_apply</code> are not
   exposed, and a test asserts no tool name contains <em>cutover</em>, <em>apply</em>, <em>deploy</em>,
-  <em>promote</em> or <em>rollback</em>. An agent may analyse and recommend a migration; a human
-  presses the button that moves production traffic. That's a trust boundary, not friction.</p>
+  <em>promote</em> or <em>rollback</em>. An agent may analyse and recommend a migration. A person moves the traffic.</p>
 </div>
 
 <h2 id="arch">Architecture</h2>
-<figure>
-  <img src="../assets/e2e.svg" alt="End to end: the request path through the gateway, the loop that decides what it may reach, and the rollback the gateway makes by itself">
-  <figcaption>Purple is the live request; green is the control loop. They never cross.</figcaption>
+<figure tabindex="0" role="group" aria-label="Diagram">
+  <img src="../assets/e2e.svg" loading="lazy" alt="Who answers your users in shadow, at 5, 25 and 50 percent, and at cut, and the rollback the gateway makes by itself">
+  <figcaption>Violet is traffic the paid model answers. Lime is traffic the open model answers.</figcaption>
 </figure>
-<figure>
-  <img src="../assets/architecture.svg" alt="The surfaces, the control plane, the capture gateway, the engines and the local files">
-  <figcaption>The datapath is deliberately thin. Everything expensive happens off it.</figcaption>
+<figure tabindex="0" role="group" aria-label="Diagram">
+  <img src="../assets/architecture.svg" loading="lazy" alt="The surfaces, the control plane, the capture gateway, the engines and the local files">
+  <figcaption>Your requests pass through onpar only while you migrate.</figcaption>
 </figure>
-<p>Rust for the datapath and weights path — no GC pauses against a p95 budget, and explicit accounting
-  for GB-scale fleet memory. Python for the control plane, where the ML ecosystem lives.
+<p>The gateway is Rust, so no garbage collector pauses a request. The control plane is Python, where the
+  machine-learning tools are.
   <a href="https://github.com/dshakes/onpar/blob/main/docs/adr/0007-tech-stack.md">ADR-0007</a>
   has the reasoning, including what was rejected.</p>
 
 <hr>
 <p class="muted" style="color:var(--ink3);font-size:13px">
-  Something wrong or unclear here? <a href="https://github.com/dshakes/onpar/issues">Open an issue</a> —
-  documentation bugs are bugs.</p>
+  Something wrong or unclear here? <a href="https://github.com/dshakes/onpar/issues">Open an issue</a>.</p>
 
 </main>
 </div>

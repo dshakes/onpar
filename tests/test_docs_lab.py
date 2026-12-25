@@ -108,9 +108,17 @@ def test_every_recorded_excerpt_is_in_its_recording():
 def test_the_reference_page_points_at_lessons_that_exist():
     """The lab keeps its old anchors, and each one leads into the course."""
     lessons = set(re.findall(r"^    id: '(\w+)'", (LEARN / "lessons.js").read_text(), re.M))
-    assert len(lessons) == 12
+    assert len(lessons) == 16
     linked = set(re.findall(r'href="\.\./learn/#(\w+)"', page()))
     assert linked and linked <= lessons, linked - lessons
+
+
+def test_every_slider_is_named_for_a_screen_reader():
+    """The wrapping label names its first labelable child, which is the <output>,
+    so the slider itself was announced with no name."""
+    js = (LEARN / "learn.js").read_text()
+    sliders = re.findall(r'<input type="range"[^>]*>', js)
+    assert sliders and all("aria-label=" in tag for tag in sliders)
 
 
 @pytest.mark.skipif(shutil.which("node") is None, reason="node unavailable")
@@ -2008,7 +2016,7 @@ def _cli_reference() -> str:
     """The `<pre>` under the docs site's `CLI reference` heading, tags stripped."""
     root = Path(__file__).resolve().parents[1]
     html = (root / "site/lab/index.html").read_text()
-    m = re.search(r'<h2 id="cli">.*?<pre>(.*?)</pre>', html, re.S)
+    m = re.search(r'<h2 id="cli">.*?<pre[^>]*>(.*?)</pre>', html, re.S)
     assert m, "docs site lost its CLI reference"
     return re.sub(r"<[^>]+>", "", m.group(1))
 
