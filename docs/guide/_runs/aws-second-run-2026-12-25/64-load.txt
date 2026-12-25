@@ -1,0 +1,27 @@
+
+  Qwen/Qwen3.5-9B via http://127.0.0.1:8000/v1, under load
+
+  128 requests per level, max 128 tokens, closed loop, 0 warmup
+  prompt: 'Count slowly from one to two hundred, one number per line.'
+  SLOs: TTFT <= 500 ms and mean time per token <= 50 ms, per request
+
+  concurrency 8: 128 completed, 0 failed, 52.6 s
+    TTFT ms     p50 81 (n=128)   p95 110 (n=128)   p99 -- (n=128, needs 500)
+    ITL ms      p50 25.2 (n=16256)   p95 25.4 (n=16256)
+    tok/s/req   p50 39.6 (n=128)
+    aggregate   311.4 output tok/s
+    goodput     100% (128/128) met both SLOs, 311.4 tok/s from those requests
+
+  concurrency 32: 128 completed, 0 failed, 16.3 s
+    TTFT ms     p50 158 (n=128)   p95 181 (n=128)   p99 -- (n=128, needs 500)
+    ITL ms      p50 30.7 (n=16256)   p95 31.1 (n=16256)
+    tok/s/req   p50 32.6 (n=128)
+    aggregate   1007.7 output tok/s
+    goodput     100% (128/128) met both SLOs, 1007.7 tok/s from those requests
+
+  · Each prompt starts with its own request number, so prefix caching cannot share them. A second run sends the same prompts again, which a still-warm cache can serve and flatter TTFT.
+  · One short prompt: TTFT for long prompts will be higher.
+  · Timed by this Python client with one thread per stream; at high concurrency the client itself can be the limit.
+
+  wrote 64-load.json
+

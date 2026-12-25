@@ -580,16 +580,19 @@ def _kubernetes(head: list[str], t: TargetPlan, p: Plan, image: str, port: int) 
     args or the device count. What is patched afterwards is only what a *target*
     knows and a cluster does not — the ROCm image and its device plugin name.
     """
-    dep, _gaps = deployment_for(t.repo.split("/")[-1].lower(), "default", t.repo, p)
+    dep, _gaps = deployment_for(
+        t.repo.split("/")[-1].lower(),
+        "default",
+        t.repo,
+        p,
+        gpu_resource=GPU_RESOURCE.get(t.target.id, "nvidia.com/gpu"),
+    )
     if not dep:  # pragma: no cover — a target with no dialect never gets here
         raise ValueError(f"no Deployment could be built for {t.engine} on {t.target.id}")
 
     container = dep["spec"]["template"]["spec"]["containers"][0]
     container["image"] = image
     container["ports"] = [{"containerPort": port}]
-    if (resource := GPU_RESOURCE.get(t.target.id)) is not None:
-        count = next(iter(container["resources"]["limits"].values()))
-        container["resources"] = {"limits": {resource: count}}
 
     # The annotation was written for the operator's image; a target may swap it.
     annotations = dep["metadata"]["annotations"]

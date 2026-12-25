@@ -4,20 +4,20 @@
 
   hardware                  engine     quant     total  ~tok/s    $/hr   $/Mtok
   -----------------------------------------------------------------------------
-  NVIDIA RTX 5090           vllm       fp16      21.7G      63    0.55     2.41
-  NVIDIA L40S               vllm       fp16      21.7G      31    0.80     7.27
-  NVIDIA A100 40 GB         vllm       fp16      21.7G      55    1.10     5.56
-  NVIDIA A100 80 GB         vllm       fp16      21.7G      72    1.80     6.93
+  NVIDIA RTX 5090           vllm       fp16      21.7G      88    0.55     1.74
+  NVIDIA L40S               vllm       fp16      21.7G      42    0.80     5.24
+  NVIDIA A100 40 GB         vllm       fp16      21.7G      76    1.10     4.00
+  NVIDIA A100 80 GB         vllm       fp16      21.7G     100    1.80     4.99
   AMD MI300X 192 GB         vllm       fp16      21.7G     187    2.50     3.70
-  NVIDIA H100 80 GB SXM     vllm       fp16      21.7G     118    2.90     6.80
-  NVIDIA H200 141 GB        vllm       fp16      21.7G     170    3.60     5.89
-  NVIDIA B200 192 GB        vllm       fp16      21.7G     283    5.50     5.40
-  2× NVIDIA H100            vllm       fp16      21.7G     219    5.80     7.35
+  NVIDIA H100 80 GB SXM     vllm       fp16      21.7G     165    2.90     4.89
+  NVIDIA H200 141 GB        vllm       fp16      21.7G     236    3.60     4.24
+  NVIDIA B200 192 GB        vllm       fp16      21.7G     393    5.50     3.89
+  2× NVIDIA H100            vllm       fp16      21.7G     304    5.80     5.29
   TPU v5e (8 chips)         vllm-tpu   fp16      21.7G     211    9.60    12.63
-  4× NVIDIA H100            vllm       fp16      21.7G     421   11.60     7.66
+  4× NVIDIA H100            vllm       fp16      21.7G     584   11.60     5.52
   TPU v5p (4 chips)         vllm-tpu   fp16      21.7G     347   16.80    13.44
   TPU v6e Trillium (8 chip  vllm-tpu   fp16      21.7G     403   21.60    14.90
-  8× NVIDIA H200            vllm       fp16      21.7G    1180   28.80     6.78
+  8× NVIDIA H200            vllm       fp16      21.7G    1639   28.80     4.88
   AMD Radeon RX 7900 XTX    llama.cpp  q8        13.6G      56       -        -
   Apple M3 Ultra 512 GB     llama.cpp  q8        13.6G      48       -        -
   AMD Radeon RX 9070 XT     llama.cpp  q8        13.6G      37       -        -
@@ -33,14 +33,14 @@
   Apple M4 Pro 48 GB        llama.cpp  q8        13.6G      16       -        -
   Apple M4 Pro 24 GB        llama.cpp  q8        13.6G      16       -        -
   AMD Ryzen AI Max+ 395 12  llama.cpp  q8        13.6G      15       -        - slow
+  NVIDIA DGX Spark          vllm       fp16      21.7G      13       -        - slow
   Apple M2 Pro 32 GB        llama.cpp  q8        13.6G      12       -        - slow
+  NVIDIA Jetson AGX Orin 6  vllm       fp16      21.7G      10       -        - slow
   Apple M4 16 GB            llama.cpp  q4        10.0G      10       -        - slow
-  NVIDIA DGX Spark          vllm       fp16      21.7G      10       -        - slow
   Apple M3 Pro 36 GB        llama.cpp  q8        13.6G       9       -        - slow
   Apple M2 16 GB            llama.cpp  q4        10.0G       8       -        - slow
   Apple M3 16 GB            llama.cpp  q4        10.0G       8       -        - slow
   Snapdragon X Elite 32 GB  llama.cpp  q8        13.6G       8       -        - slow
-  NVIDIA Jetson AGX Orin 6  vllm       fp16      21.7G       7       -        - slow
   Apple M1 16 GB            llama.cpp  q4        10.0G       6       -        - slow
   CPU only (64 GB DDR5)     llama.cpp  q8        13.6G       4       -        - slow
 

@@ -1,0 +1,19 @@
+      {"apiVersion":"apps/v1","kind":"Deployment","metadata":{"annotations":{"onpar.dev/engine":"vllm","onpar.dev/engine-reason":"no structural reason to prefer another stack. PagedAttention is the best-supported default, and the widest set of models works on it.","onpar.dev/image":"the image tag is unpinned (:latest), so a later pull may run a different engine; pin a tag or digest before relying on it. onpar's recorded run of 2026-12-25 used vLLM 0.35.0","onpar.dev/not-expressed":"speculative: eagle3 needs a trained draft checkpoint and none was named; a draft model cannot be inferred from the base model. Pass a speculative config carrying \"model\": \"\u003corg\u003e/\u003cdraft-repo\u003e\" to enable it","onpar.dev/standalone":"these args are the engine's own; this Deployment runs with onpar uninstalled","onpar.dev/weights-cache":"weights are cached in an emptyDir at /root/.cache/huggingface: a container restart keeps them, a new pod downloads them again. A PersistentVolumeClaim is your choice (storage classes are cluster-specific); mount it at /root/.cache/huggingface in place of the hf-cache emptyDir"},"labels":{"app.kubernetes.io/managed-by":"onpar","app.kubernetes.io/name":"oss-l4"},"name":"oss-l4","namespace":"default"},"spec":{"replicas":1,"selector":{"matchLabels":{"app.kubernetes.io/managed-by":"onpar","app.kubernetes.io/name":"oss-l4"}},"strategy":{"type":"Recreate"},"template":{"metadata":{"labels":{"app.kubernetes.io/managed-by":"onpar","app.kubernetes.io/name":"oss-l4"}},"spec":{"containers":[{"command":["vllm","serve","openai/gpt-oss-20b","--max-model-len","4096","--max-num-seqs","32","--enable-chunked-prefill","--max-num-batched-tokens","2048","--disable-prefix-caching","--gpu-memory-utilization","0.73","--host","0.0.0.0"],"env":[{"name":"HF_HOME","value":"/root/.cache/huggingface"}],"image":"vllm/vllm-openai:latest","name":"vllm","ports":[{"containerPort":8000}],"readinessProbe":{"failureThreshold":3,"httpGet":{"path":"/health","port":8000},"periodSeconds":10,"timeoutSeconds":5},"resources":{"limits":{"nvidia.com/gpu":"1"}},"startupProbe":{"failureThreshold":180,"httpGet":{"path":"/health","port":8000},"periodSeconds":10,"timeoutSeconds":5},"volumeMounts":[{"mountPath":"/root/.cache/huggingface","name":"hf-cache"},{"mountPath":"/dev/shm","name":"dshm"}]}],"nodeSelector":{"kubernetes.io/hostname":"ip-192-168-6-220.ec2.internal"},"volumes":[{"emptyDir":{},"name":"hf-cache"},{"emptyDir":{"medium":"Memory","sizeLimit":"8Gi"},"name":"dshm"}]}}}}
+      in place of the hf-cache emptyDir'
+  strategy:
+    type: Recreate
+        readinessProbe:
+          failureThreshold: 3
+            path: /health
+          periodSeconds: 10
+        startupProbe:
+          failureThreshold: 180
+            path: /health
+          periodSeconds: 10
+        - mountPath: /root/.cache/huggingface
+          name: hf-cache
+        - mountPath: /dev/shm
+          name: dshm
+        name: hf-cache
+          medium: Memory
+        name: dshm

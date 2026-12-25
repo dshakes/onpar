@@ -1,0 +1,48 @@
+
+  NVIDIA L40S · 4 cores · 45 GB · 864 GB/s
+  usable for inference: 40 GB
+  assumes gpu-memory-utilization=0.90; 864 GB/s is the hardware catalogue's bandwidth for NVIDIA L40S, not a measurement
+
+  FEASIBLE at 32,768 context, concurrency 8
+
+  model                     quant   weights      kv   total    free  ~tok/s  license
+  ----------------------------------------------------------------------------------------
+  gpt-oss 20B (MoE)         q4        10.9G    6.1G   19.4G   21.0G     196  Apache-2.0 OK
+  Qwen3.5 9B                fp16      18.0G    8.4G   29.3G   11.2G      30  Apache-2.0 OK
+  Qwen3.5 4B                fp16       8.7G    8.4G   19.3G   21.2G      60  Apache-2.0 OK
+
+  NOT FEASIBLE
+
+  Llama 3.1 8B              weights fit (15 GB) but KV at 32,768 ctx x8 (32 GB) puts it 9 GB over the 40 GB available; fits at q4 with --engine llama.cpp
+  Gemma 3 27B               weights alone need 51 GB at fp16
+  Phi-4 14B                 weights fit (27 GB) but KV at 32,768 ctx x8 (50 GB) puts it 41 GB over the 40 GB available
+  Mistral Small 24B         weights alone need 44 GB at fp16
+  Qwen3 32B                 weights alone need 61 GB at fp16
+  Qwen3 30B-A3B (MoE)       weights alone need 57 GB at fp16 — MoE sparsity (3.3B of 30.5B active) cuts compute, not memory
+  Llama 3.3 70B             weights alone need 132 GB at fp16
+  Qwen3 235B-A22B (MoE)     weights alone need 438 GB at fp16 — MoE sparsity (22B of 235B active) cuts compute, not memory
+  DeepSeek V3 (MoE, MLA)    weights alone need 625 GB at fp8 — MoE sparsity (37B of 671B active) cuts compute, not memory
+  GLM-5.2                   weights alone need 661 GB at fp16 — MoE sparsity (32B of 355B active) cuts compute, not memory
+  Kimi K2.7 Code            weights alone need 1,863 GB at fp16 — MoE sparsity (32B of 1000B active) cuts compute, not memory
+  Kimi K3 (2.8T MoE)        weights alone need 5,215 GB at fp16 — MoE sparsity (50B of 2800B active) cuts compute, not memory
+  DeepSeek V4 Pro           weights alone need 2,980 GB at fp16 — MoE sparsity (45B of 1600B active) cuts compute, not memory
+  MiniMax M3                weights alone need 849 GB at fp16 — MoE sparsity (46B of 456B active) cuts compute, not memory
+  Granite 4.2 8B            weights fit (16 GB) but KV at 32,768 ctx x8 (40 GB) puts it 19 GB over the 40 GB available
+  Devstral Small 2 24B      weights fit (22 GB) but KV at 32,768 ctx x8 (40 GB) puts it 25 GB over the 40 GB available
+  Gemma 4 26B-A4B (MoE)     weights alone need 48 GB at fp16 — MoE sparsity (4.4B of 25.8B active) cuts compute, not memory; fits at q8 with --engine llama.cpp
+  Qwen3.8 27B               weights alone need 52 GB at fp16; fits at q4 with --engine llama.cpp
+  GLM-4.7 Flash (MoE, MLA)  weights alone need 58 GB at fp16 — MoE sparsity (5.17B of 31.2B active) cuts compute, not memory; fits at q4 with --engine llama.cpp
+  Gemma 4 31B               weights alone need 58 GB at fp16
+  Qwen3.6 35B-A3B (MoE)     weights alone need 67 GB at fp16 — MoE sparsity (4.75B of 36B active) cuts compute, not memory; fits at q4 with --engine llama.cpp
+  Qwen4 35B-A3B (MoE)       weights alone need 106 GB at fp16 — MoE sparsity (5.14B of 56.8B active) cuts compute, not memory; fits at q4 with --engine llama.cpp
+  Mistral Small 4 119B (Mo  weights alone need 111 GB at fp8 — MoE sparsity (7.06B of 119.4B active) cuts compute, not memory
+  gpt-oss 120B (MoE)        weights alone need 61 GB at q4 — MoE sparsity (5.75B of 116.8B active) cuts compute, not memory
+  Qwen3.5 122B-A10B (MoE)   weights alone need 233 GB at fp16 — MoE sparsity (12.75B of 125.1B active) cuts compute, not memory
+
+  runtime -> vllm
+             no structural reason to prefer another stack. PagedAttention is the
+             best-supported default, and the widest set of models works on it.
+
+  ~tok/s is a memory-bandwidth roofline, not a measurement — `onpar measure` measures.
+  onpar fit --explain <model-id>   # show the arithmetic
+

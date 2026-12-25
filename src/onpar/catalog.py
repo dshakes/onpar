@@ -56,6 +56,12 @@ class ModelSpec:
     kv_lora_rank: int | None = None
     #: Hugging Face repo. `None` when unknown — never guessed.
     repo: str | None = None
+    #: What `repo` occupies once loaded, in 1e9 bytes. Set only where
+    #: bits-per-weight understates it (mixed-precision checkpoints); used by
+    #: engines that load the checkpoint as published. Prefer a measured load
+    #: over the Hub's file total: gpt-oss-20b is 13.76e9 bytes on the Hub and
+    #: 13.8 GiB (14.8e9) loaded in vLLM (recorded 2026-12-25).
+    checkpoint_gb: float | None = None
     #: The published chat template opens a reasoning phase unless told not to
     #: (Qwen3's `enable_thinking`). Set only after reading the template.
     reasoning: bool = False
@@ -226,6 +232,7 @@ _TYPES: dict[str, tuple[tuple[type, ...], bool]] = {
     "verified": ((bool,), False),
     "kv_lora_rank": ((int,), True),
     "repo": ((str,), False),
+    "checkpoint_gb": ((int, float), True),
     "reasoning": ((bool,), False),
     "kv_full_layers": ((int,), True),
     "kv_window": ((int,), False),
@@ -258,6 +265,7 @@ def _check_types(spec: ModelSpec, path: Path) -> None:
         if value is None and field in (
             "kv_lora_rank",
             "repo",
+            "checkpoint_gb",
             "kv_full_layers",
             "kv_full_heads",
             "kv_full_head_dim",

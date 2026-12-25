@@ -1,0 +1,25 @@
+  SLOs: TTFT <= 500 ms and mean time per token <= 50 ms, per request
+  concurrency 1: 128 completed, 0 failed, 301.3 s
+    TTFT ms     p50 37 (n=128)   p95 37 (n=128)   p99 -- (n=128, needs 500)
+    aggregate   54.4 output tok/s
+    goodput     100% (128/128) met both SLOs, 54.4 tok/s from those requests
+  concurrency 8: 128 completed, 0 failed, 46.0 s
+    TTFT ms     p50 114 (n=128)   p95 256 (n=128)   p99 -- (n=128, needs 500)
+    aggregate   356.5 output tok/s
+    goodput     100% (128/128) met both SLOs, 356.5 tok/s from those requests
+  concurrency 32: 128 completed, 0 failed, 18.6 s
+    TTFT ms     p50 278 (n=128)   p95 329 (n=128)   p99 -- (n=128, needs 500)
+    aggregate   881.3 output tok/s
+    goodput     100% (128/128) met both SLOs, 881.3 tok/s from those requests
+  · Each prompt starts with its own request number, so prefix caching cannot share them. A second run sends the same prompts again, which a still-warm
+  · One short prompt: TTFT for long prompts will be higher.
+  · Timed by this Python client with one thread per stream; at high concurrency the client itself can be the limit.
+
+  NVIDIA L4 · 48 cores · 90 GB · 1065 GB/s · 4x
+  usable for inference: 81 GB
+  assumes gpu-memory-utilization=0.90; 4× NVIDIA L4 — tensor parallelism required; 1065 GB/s is the hardware catalogue's bandwidth for NVIDIA L4, scal
+
+  FEASIBLE at 32,768 context, concurrency 8
+
+  model                     quant   weights      kv   total    free  ~tok/s  license
+  ----------------------------------------------------------------------------------------

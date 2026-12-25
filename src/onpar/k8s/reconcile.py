@@ -166,6 +166,11 @@ def select_node(
             return None, (
                 f"{len(unsized)} accelerator node(s) could not be sized: {unsized[0].unknown}"
             )
+        blocked = [n for n in matching if n.blocked and n.kind != "cpu"]
+        if blocked:
+            return None, (
+                f"{len(blocked)} accelerator node(s) are {blocked[0].blocked} ({blocked[0].name})"
+            )
         cpu_only = [n for n in matching if n.kind == "cpu" and n.schedulable]
         if cpu_only:
             return None, (
@@ -320,6 +325,9 @@ def deployment_for(
     count = str(tp.value if tp else 1)
     resource = "google.com/tpu" if p.engine is Engine.VLLM_TPU else gpu_resource
     resources: dict[str, Any] = {"limits": {resource: count, **(gpu_limits or {})}}
+    # GPU pools are commonly tainted with the resource they offer, and only some
+    # clusters add the toleration themselves. `nodes.TOLERATED_TAINT` mirrors this.
+    taint = "nvidia.com/gpu" if resource.startswith("nvidia.com/") else resource
 
     # Without this SGLang listens on 127.0.0.1, where neither the kubelet's
     # probes nor the Service can reach it.
@@ -369,6 +377,7 @@ def deployment_for(
                     # 8x H100 node and letting the scheduler land the pod on a
                     # 1x L4 is a wrong-fit incident that sizing cannot prevent.
                     **({"nodeSelector": {"kubernetes.io/hostname": node}} if node else {}),
+                    "tolerations": [{"key": taint, "operator": "Exists"}],
                     "containers": [
                         {
                             "name": p.engine.value.replace("-", ""),

@@ -11,7 +11,7 @@
       "quant": "fp16",
       "engine": "vllm",
       "total_gb": 21.7,
-      "tokens_per_sec_estimate": 63,
+      "tokens_per_sec_estimate": 88,
       "hourly_usd": 0.55,
       "reason": ""
     },
@@ -22,7 +22,7 @@
       "quant": "fp16",
       "engine": "vllm",
       "total_gb": 21.7,
-      "tokens_per_sec_estimate": 31,
+      "tokens_per_sec_estimate": 42,
       "hourly_usd": 0.8,
       "reason": ""
     },
@@ -33,7 +33,7 @@
       "quant": "fp16",
       "engine": "vllm",
       "total_gb": 21.7,
-      "tokens_per_sec_estimate": 55,
+      "tokens_per_sec_estimate": 76,
       "hourly_usd": 1.1,
       "reason": ""
     },
@@ -44,7 +44,7 @@
       "quant": "fp16",
       "engine": "vllm",
       "total_gb": 21.7,
-      "tokens_per_sec_estimate": 72,
+      "tokens_per_sec_estimate": 100,
       "hourly_usd": 1.8,
       "reason": ""
     },
@@ -66,7 +66,7 @@
       "quant": "fp16",
       "engine": "vllm",
       "total_gb": 21.7,
-      "tokens_per_sec_estimate": 118,
+      "tokens_per_sec_estimate": 165,
       "hourly_usd": 2.9,
       "reason": ""
     },
@@ -77,7 +77,7 @@
       "quant": "fp16",
       "engine": "vllm",
       "total_gb": 21.7,
-      "tokens_per_sec_estimate": 170,
+      "tokens_per_sec_estimate": 236,
       "hourly_usd": 3.6,
       "reason": ""
     },
@@ -88,7 +88,7 @@
       "quant": "fp16",
       "engine": "vllm",
       "total_gb": 21.7,
-      "tokens_per_sec_estimate": 283,
+      "tokens_per_sec_estimate": 393,
       "hourly_usd": 5.5,
       "reason": ""
     },
@@ -99,7 +99,7 @@
       "quant": "fp16",
       "engine": "vllm",
       "total_gb": 21.7,
-      "tokens_per_sec_estimate": 219,
+      "tokens_per_sec_estimate": 304,
       "hourly_usd": 5.8,
       "reason": ""
     },
@@ -121,7 +121,7 @@
       "quant": "fp16",
       "engine": "vllm",
       "total_gb": 21.7,
-      "tokens_per_sec_estimate": 421,
+      "tokens_per_sec_estimate": 584,
       "hourly_usd": 11.6,
       "reason": ""
     },
@@ -154,7 +154,7 @@
       "quant": "fp16",
       "engine": "vllm",
       "total_gb": 21.7,
-      "tokens_per_sec_estimate": 1180,
+      "tokens_per_sec_estimate": 1639,
       "hourly_usd": 28.8,
       "reason": ""
     },
@@ -324,6 +324,17 @@
       "reason": ""
     },
     {
+      "profile": "dgx-spark",
+      "name": "NVIDIA DGX Spark",
+      "fits": true,
+      "quant": "fp16",
+      "engine": "vllm",
+      "total_gb": 21.7,
+      "tokens_per_sec_estimate": 13,
+      "hourly_usd": null,
+      "reason": ""
+    },
+    {
       "profile": "m2-pro-32",
       "name": "Apple M2 Pro 32 GB",
       "fits": true,
@@ -335,23 +346,23 @@
       "reason": ""
     },
     {
+      "profile": "jetson-agx-orin-64",
+      "name": "NVIDIA Jetson AGX Orin 64 GB",
+      "fits": true,
+      "quant": "fp16",
+      "engine": "vllm",
+      "total_gb": 21.7,
+      "tokens_per_sec_estimate": 10,
+      "hourly_usd": null,
+      "reason": ""
+    },
+    {
       "profile": "m4-16",
       "name": "Apple M4 16 GB",
       "fits": true,
       "quant": "q4",
       "engine": "llama.cpp",
       "total_gb": 10.0,
-      "tokens_per_sec_estimate": 10,
-      "hourly_usd": null,
-      "reason": ""
-    },
-    {
-      "profile": "dgx-spark",
-      "name": "NVIDIA DGX Spark",
-      "fits": true,
-      "quant": "fp16",
-      "engine": "vllm",
-      "total_gb": 21.7,
       "tokens_per_sec_estimate": 10,
       "hourly_usd": null,
       "reason": ""
@@ -397,17 +408,6 @@
       "engine": "llama.cpp",
       "total_gb": 13.6,
       "tokens_per_sec_estimate": 8,
-      "hourly_usd": null,
-      "reason": ""
-    },
-    {
-      "profile": "jetson-agx-orin-64",
-      "name": "NVIDIA Jetson AGX Orin 64 GB",
-      "fits": true,
-      "quant": "fp16",
-      "engine": "vllm",
-      "total_gb": 21.7,
-      "tokens_per_sec_estimate": 7,
       "hourly_usd": null,
       "reason": ""
     },

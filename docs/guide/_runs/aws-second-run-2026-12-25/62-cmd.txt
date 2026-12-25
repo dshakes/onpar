@@ -1,0 +1,1 @@
+vllm serve Qwen/Qwen3.5-9B --max-model-len 32768 --max-num-seqs 32 --enable-chunked-prefill --max-num-batched-tokens 2048 --disable-prefix-caching --gpu-memory-utilization 0.8 --default-chat-template-kwargs '{"enable_thinking":false}' --host 127.0.0.1 --port 8000
