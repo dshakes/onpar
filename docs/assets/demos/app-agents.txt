@@ -1,0 +1,55 @@
+# The same thing with buttons
+# recorded 2026-12-25 on Apple M4 Max, 128 GB · onpar 1.8.0 · commit 91e5545 · 32.9 s
+
+[  2.6 s] click: the question box
+[  2.8 s] type: a helpdesk assistant for 20 people
+[  5.4 s] click: Plan it
+[ 11.8 s] on screen:
+          Profiler
+          Done
+          You want a chat assistant, for 4 people at once and conversations of about 24,000 words.
+          Why
+          Scout
+          Done
+          21 models can do this here. Qwen3.5 122B-A10B is the largest that runs well.
+          Why
+          Tuner
+          Done
+          MLX is the right program to run it with here.
+          Why
+          Critic
+          Done
+          It will run. Whether its answers are as good as the paid AI you use now is not proven.
+          Not proven
+          Why
+[ 11.8 s] on screen:
+          Your plan
+          Qwen3.5 122B-A10B
+          The largest model that runs well here, using MLX
+          Writes about
+          36 words a second
+          Estimate
+          Uses 75.9 GB of the 96.0 GB models can use here
+          Weights
+          65.5 GB
+          Context memory
+          3.6 GB
+          Overhead
+          6.7 GB
+          Free
+          20.1 GB
+          Not proven
+          Nothing here shows its answers are as good as the paid AI you use now. Only a test on your own requests can.
+          Assumed, because you did not say
+          Conversations of about 24,000 words
+          To change it, say it in the bar above, like “for 20 people”.
+[ 16.3 s] click: Why, on the Critic
+[ 21.5 s] on screen:
+          Looks for what is not proven. It took 0 ms. No language model was asked: this is arithmetic and tables, on this computer.
+          Verdict
+          Verdict
+          READY TO SERVE, NOT TO CUT OVER
+          Sized and configured. UNPROVEN: nothing here says this model is on par with the one you pay for. Only a receipt from onpar prove on your own traffic does. Assumed, not stated: context.
+[ 23.0 s] click: Close
+[ 24.4 s] click: Why, on the Scout
+[ 31.2 s] click: Close

@@ -1,0 +1,144 @@
+# Test it against the paid model
+# recorded 2026-12-25 on Apple M4 Max, 128 GB · onpar 1.8.0 · commit 91e5545 · 41.1 s
+# before recording: served first, in another terminal: onpar run qwen3-30b-a3b --structured-output --port 58654
+# waiting sped up x12: 108.5 s of real time
+
+$ onpar distill --capture ~/.onpar/captures.log --out evalset.json
+  ≂ onpar distill · turn a capture log into an eval set
+
+  197 captures  →  7 task shapes  →  197 eval items
+
+  1 capture(s) were upstream errors (empty reply, no usage) and are not in the eval set — an error is not the
+incumbent's answer
+
+  12 agent sessions · 36 steps (18% of captures) · avg 3.0 steps, longest 3
+  24 steps called a tool
+  ~56% of prompt tokens were a re-sent prefix — a prefix cache would skip at least that (estimate from reporte
+d prompt sizes, lower bound)
+  plan for it: onpar build --prefix-sharing 0.56 --tool-calling --structured-output (turns on prefix reuse — v
+LLM --enable-prefix-caching, SGLang's radix cache — and sizes KV for it; --tool-calling emits the engine's too
+l-call parser for the model, so calls come back as calls rather than text; --structured-output asks the engine
+ to enforce response_format, and the plan lists it under NOT EXPRESSED where the engine cannot; onpar advise -
+-seen-prefix-sharing 0.56 checks a running plan against it)
+
+  free text · <=1k context #1               40 sampled   20.3% of traffic
+  free text · <=1k context #2               40 sampled   20.3% of traffic
+  free text · <=1k context #3               40 sampled   20.3% of traffic
+  structured JSON · <=1k context            40 sampled   20.3% of traffic
+  tool-calling (2 tools) · empty response · <=1k context  24 sampled   12.2% of traffic
+  tools offered, unused · free text · <=1k context  12 sampled    6.1% of traffic
+  free text · <=1k context #4                1 sampled    0.5% of traffic
+
+  wrote evalset.json
+  ╭────────────────────────────────────────────────────────────────────────────────────────────╮
+  │ next: onpar prove evalset.json --candidate-endpoint <url> --candidate <model>              │
+  │       (the endpoint is required — without it every candidate answer in this file is blank) │
+  ╰────────────────────────────────────────────────────────────────────────────────────────────╯
+
+$ clear
+
+
+$ onpar prove evalset.json --candidate-endpoint http://127.0.0.1:58654/v1 --candidate qwen3-30b-a3b --candidat
+e-model Qwen/Qwen3-30B-A3B-GGUF:Q8_0 --incumbent gpt-4o-mini --collect-workers 4 --out receipt.json
+  ≂ onpar prove · run the eval suite and print the verdict
+  ████████████████████ candidate: 197/197 replies
+
+  COLLECTED
+  candidate 197/197 replies · http://127.0.0.1:58654/v1 · served: Qwen/Qwen3-30B-A3B-GGUF:Q8_0 · 108.70s · 5,1
+22 completion tokens
+
+                                                        share         qwen3-30b-a3b  gpt-4o-mini (incumbent)
+────────────────────────────────────────────────────────────────────────────────────────────────────────────
+tools offered, unused · free text · <=1k context         (6%)         100% [76–100]                     100%
+free text · <=1k context #1                             (20%)           92% [80–97]                     100%
+tool-calling (2 tools) · empty response · <=1k context  (12%)         100% [76–100]                     100%
+free text · <=1k context #2                             (20%)           86% [72–94]                     100%
+free text · <=1k context #3                             (20%)         100% [88–100]                     100%
+free text · <=1k context #4                              (1%)       100% [21–100] ⚠                     100%
+structured JSON · <=1k context                          (20%)         100% [91–100]                     100%
+weighted                                                       96% [90–97] weighted
+
+weighted verdict 96% [90–97] — Jeffreys posterior simulation, 2000 draws, seed 20260728
+  per-cluster cells above are Wilson score intervals, 95%; the weighted figure is a sum of proportions, which
+Wilson does not cover
+multiplicity: 7 clusters scored against the same 90% bar; the intervals above are UNADJUSTED. Under Bonferroni
+ (α=0.05/7, z=2.69), 0 of the 1 that clear it would still clear it.
+to settle the open clusters:
+  · tools offered, unused · free text · <=1k context: needs 35 graded items to clear the 90% bar at its observ
+ed 100% (has 12, 23 to go)
+  · free text · <=1k context #1: needs 525 graded items to clear the 90% bar at its observed 92% (has 40, 485
+to go)
+  · tool-calling (2 tools) · empty response · <=1k context: needs 35 graded items to clear the 90% bar at its
+observed 100% (has 12, 23 to go)
+  · free text · <=1k context #2: 86% [72–94] — the observed rate is at or below the 90% bar; more items will n
+ot clear it
+  · free text · <=1k context #3: needs 35 graded items to clear the 90% bar at its observed 100% (has 29, 6 to
+ go)
+  · free text · <=1k context #4: needs 35 graded items to clear the 90% bar at its observed 100% (has 1, 34 to
+ go)
+
+judge: not used — verdicts are from deterministic graders only
+
+AGENTIC — did the candidate make the same moves?
+  decision agreement 100% [90–100] over 36 tool-context steps · κ=1.00 (almost perfect), chance-corrected
+  per tool, how often the candidate also called it:
+    lookup_order                   100% [76–100] of 12
+    refund                         100% [76–100] of 12
+⚠ underpowered clusters (too few samples to conclude): free text · <=1k context #4
+⚠ 26 duplicate prompt(s) collapsed — tool-calling (2 tools) · empty response · <=1k context (12), free text ·
+<=1k context #2 (3), free text · <=1k context #3 (11). A prompt repeated within a cluster is one observation a
+sked twice, and every interval here assumes independent ones, so the copies are merged rather than counted. An
+ item passes only if every copy of it passed.
+
+Move 20% of traffic to qwen3-30b-a3b.
+  Not yet proven: tools offered, unused · free text · <=1k context, free text · <=1k context #1, tool-calling
+(2 tools) · empty response · <=1k context, free text · <=1k context #2, free text · <=1k context #3, free text
+ · <=1k context #4
+    → tools offered, unused · free text · <=1k context: needs 35 graded items to clear the 90% bar at its obse
+rved 100% (has 12, 23 to go)
+    → free text · <=1k context #1: needs 525 graded items to clear the 90% bar at its observed 92% (has 40, 48
+5 to go)
+    → tool-calling (2 tools) · empty response · <=1k context: needs 35 graded items to clear the 90% bar at it
+s observed 100% (has 12, 23 to go)
+    → free text · <=1k context #2: 86% [72–94] — the observed rate is at or below the 90% bar; more items will
+ not clear it
+    → free text · <=1k context #3: needs 35 graded items to clear the 90% bar at its observed 100% (has 29, 6
+to go)
+    → free text · <=1k context #4: needs 35 graded items to clear the 90% bar at its observed 100% (has 1, 34
+to go)
+  Saving: unknown — no cost rate configured; pass --incumbent-cost and --candidate-cost
+
+  receipt written to receipt.json
+
+$ clear
+
+
+$ onpar receipt receipt.json
+  ≂ onpar receipt · render or verify a migration receipt
+
+Migration receipt · gpt-4o-mini → qwen3-30b-a3b
+issued 2026-12-25 · eval set da030c9c5fb9 · digest 1dc8962fc578
+
+NOT PROVEN either way — not enough evidence:
+  · tools offered, unused · free text · <=1k context 100% [76%–100%] over 12 items — needs 35 to clear the bar
+ at this rate
+  · free text · <=1k context #1  92% [80%–97%] over 40 items — needs 525 to clear the bar at this rate
+  · tool-calling (2 tools) · empty response · <=1k context 100% [76%–100%] over 12 items (12 duplicate prompt(
+s) merged) — needs 35 to clear the bar at this rate
+  · free text · <=1k context #2  86% [72%–94%] over 37 items (3 duplicate prompt(s) merged)
+  · free text · <=1k context #3  100% [88%–100%] over 29 items (11 duplicate prompt(s) merged) — needs 35 to c
+lear the bar at this rate
+  · free text · <=1k context #4  100% [21%–100%] over 1 items — needs 35 to clear the bar at this rate
+
+Proven at or above the 90% bar:
+  · structured JSON · <=1k context 100% [91%–100%] over 40 items
+
+Movable: 20% of captured traffic
+Saving: unknown — no cost rate configured; pass --incumbent-cost and --candidate-cost
+Coverage: incomplete — 6 cluster(s) unresolved
+Judge: none used — every claim is from deterministic graders
+Agentic: same move on 90%–100% of 36 tool-context steps · κ=1.00 · 0 answered where a tool was called, 0 calle
+d a tool where an answer was
+Drawn from 197 captured requests
+
+$

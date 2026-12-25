@@ -1,0 +1,194 @@
+{
+  "demos": [
+    {
+      "name": "start",
+      "title": "Ask for something, get a plan",
+      "about": "Type onpar and pick a goal. Four agents plan it for this computer and say what is not proven. Nothing is downloaded or started.",
+      "date": "2026-12-25",
+      "hardware": "Apple M4 Max, 128 GB",
+      "onpar": "1.8.0",
+      "commit": "91e5545",
+      "model": "none was run",
+      "seconds": 24.2,
+      "commands": [
+        "onpar"
+      ],
+      "before_recording": [],
+      "sped_up": [],
+      "facts": {},
+      "bytes": {
+        "mp4": 798907,
+        "webm": 1053177,
+        "gif": 384098,
+        "jpg": 199675
+      }
+    },
+    {
+      "name": "app-agents",
+      "title": "The same thing with buttons",
+      "about": "Type a goal in the app. Each agent shows its result, and Why opens the values behind it.",
+      "date": "2026-12-25",
+      "hardware": "Apple M4 Max, 128 GB",
+      "onpar": "1.8.0",
+      "commit": "91e5545",
+      "model": "none was run",
+      "seconds": 32.9,
+      "commands": [
+        "onpar ui"
+      ],
+      "before_recording": [],
+      "sped_up": [],
+      "facts": {},
+      "bytes": {
+        "mp4": 1614592,
+        "webm": 1357883,
+        "gif": 1364766,
+        "jpg": 158345
+      }
+    },
+    {
+      "name": "app-run-measure",
+      "title": "Start a model, then time it",
+      "about": "The app starts a model that is already on this computer, times five replies and sets the result beside its own estimate. When the replies disagree too much, or the Mac is busy, onpar refuses to call its own number a measurement. That happens here.",
+      "date": "2026-12-25",
+      "hardware": "Apple M4 Max, 128 GB",
+      "onpar": "1.8.0",
+      "commit": "91e5545",
+      "model": "Llama 3.1 8B, 4-bit, on MLX",
+      "seconds": 37.7,
+      "commands": [
+        "onpar ui"
+      ],
+      "before_recording": [
+        "the picture is held still while the app times the model, so that filming does not disturb it"
+      ],
+      "sped_up": [
+        {
+          "from_s": 13.1,
+          "to_s": 16.6,
+          "times": 6,
+          "real_seconds": 21.1
+        },
+        {
+          "from_s": 24.1,
+          "to_s": 27.6,
+          "times": 6,
+          "real_seconds": 21.0
+        }
+      ],
+      "facts": {
+        "load_per_core_before": 0.63,
+        "timings": [
+          {
+            "predicted_tok_s": 86.5938827519004,
+            "seen_tok_s": 55.13952669299977,
+            "usable": false,
+            "samples": 5,
+            "first_token_ms": 96
+          },
+          {
+            "predicted_tok_s": 86.5938827519004,
+            "seen_tok_s": 55.55475560110208,
+            "usable": false,
+            "samples": 5,
+            "first_token_ms": 96
+          }
+        ]
+      },
+      "bytes": {
+        "mp4": 1624208,
+        "webm": 1276986,
+        "gif": 1259045,
+        "jpg": 125588
+      }
+    },
+    {
+      "name": "app-use",
+      "title": "Send it a prompt",
+      "about": "The model answers on the test bench as you watch. Each reply shows how long the first word took and how fast the rest came.",
+      "date": "2026-12-25",
+      "hardware": "Apple M4 Max, 128 GB",
+      "onpar": "1.8.0",
+      "commit": "91e5545",
+      "model": "Llama 3.1 8B, 4-bit, on MLX",
+      "seconds": 25.2,
+      "commands": [
+        "onpar ui"
+      ],
+      "before_recording": [
+        "Llama 3.1 8B was started in the app before the recording began"
+      ],
+      "sped_up": [],
+      "facts": {},
+      "bytes": {
+        "mp4": 832240,
+        "webm": 850163,
+        "gif": 704818,
+        "jpg": 156054
+      }
+    },
+    {
+      "name": "fit-explain",
+      "title": "See the arithmetic",
+      "about": "onpar lists what fits this computer, then opens one model and shows every sum behind its memory and speed estimate.",
+      "date": "2026-12-25",
+      "hardware": "Apple M4 Max, 128 GB",
+      "onpar": "1.8.0",
+      "commit": "91e5545",
+      "model": "none was run",
+      "seconds": 25.1,
+      "commands": [
+        "onpar fit --context 32k --concurrency 8 --quiet",
+        "onpar fit --explain qwen3-30b-a3b --context 32k --concurrency 8"
+      ],
+      "before_recording": [],
+      "sped_up": [],
+      "facts": {},
+      "bytes": {
+        "mp4": 835468,
+        "webm": 1031964,
+        "gif": 250122,
+        "jpg": 188260
+      }
+    },
+    {
+      "name": "prove",
+      "title": "Test it against the paid model",
+      "about": "197 test requests, answered earlier by gpt-4o-mini, are asked again of an open model running here. A script wrote 196 of them. The receipt says which kinds of work are proven and which are not.",
+      "date": "2026-12-25",
+      "hardware": "Apple M4 Max, 128 GB",
+      "onpar": "1.8.0",
+      "commit": "91e5545",
+      "model": "Qwen3 30B-A3B, 8-bit, on llama.cpp, against recorded gpt-4o-mini replies",
+      "seconds": 41.1,
+      "commands": [
+        "onpar distill --capture ~/.onpar/captures.log --out evalset.json",
+        "onpar prove evalset.json --candidate-endpoint http://127.0.0.1:58654/v1 --candidate qwen3-30b-a3b --candidate-model Qwen/Qwen3-30B-A3B-GGUF:Q8_0 --incumbent gpt-4o-mini --collect-workers 4 --out receipt.json",
+        "onpar receipt receipt.json"
+      ],
+      "before_recording": [
+        "served first, in another terminal: onpar run qwen3-30b-a3b --structured-output --port 58654"
+      ],
+      "sped_up": [
+        {
+          "from_s": 14.7,
+          "to_s": 23.7,
+          "times": 12,
+          "real_seconds": 108.5
+        }
+      ],
+      "facts": {
+        "requests_replayed": 197,
+        "requests_scripted": 196,
+        "proven_tasks": 1,
+        "unproven_tasks": 6
+      },
+      "bytes": {
+        "mp4": 1227039,
+        "webm": 1793408,
+        "gif": 516615,
+        "jpg": 260056
+      }
+    }
+  ]
+}
