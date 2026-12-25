@@ -37,9 +37,13 @@ PYTHONPATH=src python3 -m onpar.fit                # module self-check
 ## Load-bearing invariants (the "what NOT to do")
 > Violating these silently causes incidents. To change one, write an ADR first.
 
-1. **Never build an inference engine, production load balancer, chat UI, RAG
+1. **Never build an inference engine, production load balancer, chat product, RAG
    framework, or hosted inference.** Those have incumbents and none is the gap.
    Everything else in our path we own outright ([ADR-0008](docs/adr/0008-build-from-scratch.md)).
+   The desktop app has a test bench: send a prompt to the model this machine
+   serves, see the reply with measured time to first token and tokens/s. History
+   stays in memory and is gone on close. No personas, no conversation sync, no
+   plugins, no RAG, no hosted inference ([ADR-0032](docs/adr/0032-the-desktop-app-is-a-control-room-not-a-chat-product.md)).
 2. **No engine-specific type escapes the `Runtime` trait** (`onpar-core/src/runtime/`).
    The moment one does, portability is gone and dev-on-Metal stops working, because
    vLLM/SGLang/llm-d are CUDA-only. ([ADR-0002](docs/adr/0002-runtime-abstraction.md))

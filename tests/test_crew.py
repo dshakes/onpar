@@ -92,9 +92,6 @@ def test_the_workbench_route_runs_without_a_brain_and_writes_nothing(_home):
         ui.ROUTES["/api/crew"]({})
 
 
-def test_workbench_handlers_receive_the_element_they_render_into():
-    """`explain X` and `where X` threw "Cannot set properties of undefined" in
-    the browser: the route table dropped the second argument."""
-    page = (Path(ui.__file__).parent / "workbench.html").read_text()
-    assert "fn: (m) =>" not in page
-    assert "crewTurn(m[1], turn)" in page
+def test_the_page_can_still_show_a_crew_run():
+    page = (Path(ui.__file__).parent / "workbench.js").read_text()
+    assert "return crewTurn(crew[1]);" in page and "'/api/crew'" in page

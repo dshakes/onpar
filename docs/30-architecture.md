@@ -289,7 +289,7 @@ What it does not do: it has no TLS and no SSO, and it binds 127.0.0.1 by default
 |---|---|---|
 | **CLI** (`onpar`) | primary; scriptable, CI-native, non-interactive flags on everything | P0 |
 | **TUI** | planned for live loop status and cutover gates. Not built | P1 |
-| **Local web pages** | the gateway serves a traffic console; `onpar ui` is a read-only workbench for fit, plan and crew. Neither shows the equivalence matrix yet | P0 for stage ④ — the matrix needs pixels |
+| **Local web pages** | the gateway serves a traffic console; `onpar ui` is the local app: it starts, measures and stops one model, tries a prompt on it, and reads receipts and migration state ([ADR-0032](adr/0032-the-desktop-app-is-a-control-room-not-a-chat-product.md)). It moves no traffic. Neither shows the equivalence matrix yet | P0 for stage ④ — the matrix needs pixels |
 | **Crew** (`onpar crew`) | a goal in a sentence | — |
 | **Job API** (`onpar api`) | host platforms; see above | — |
 | **Python SDK** (`onpar.sdk`) | in-process callers | — |

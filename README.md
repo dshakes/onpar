@@ -175,7 +175,7 @@ Also in 1.6.0:
 | `onpar measure --load 1,4,16 --endpoint URL` | latency percentiles and goodput under concurrent load, or a refusal to call it a measurement. |
 | `onpar prove --require-non-inferior` | a shape must also hold up against the incumbent's own re-run (needs `--incumbent-endpoint`). It can only hold traffic back ([ADR-0028](docs/adr/0028-non-inferiority-can-hold-an-advance-and-nothing-else.md)). Also on `migrate`. |
 | `onpar prove --stop-early` | stops asking about a shape once it is shown off par, never to call one on par ([ADR-0029](docs/adr/0029-stop-asking-early-only-to-say-no.md)). Neither gate has met a live incumbent. |
-| `onpar ui` | the local workbench. Type `crew: <goal>`. |
+| `onpar ui` | the local app: explore, download, deploy, optimize, use, prove and cost, each showing the command it runs. Loopback only, with a new token each launch ([ADR-0032](docs/adr/0032-the-desktop-app-is-a-control-room-not-a-chat-product.md)). |
 | `onpar api` | crew runs over HTTP for a host platform: tokens with a tenant and a role, an event stream, an audit log, no open mode ([ADR-0026](docs/adr/0026-an-authenticated-job-api-with-no-open-mode.md)). No TLS or SSO: those sit in front. |
 | [GPU sharing](docs/guide/learn/55-gpu-sharing.md) | the operator sizes MIG, time-slicing and HAMi nodes and refuses MPS, DRA and KAI or Run:ai fractions, with the reason. |
 | [Speculative decoding](docs/guide/learn/35-speculative-decoding.md) | per-engine flags, DFlash included. One trained drafter is registered, for `llama-3.1-8b`. |
@@ -206,7 +206,7 @@ uvx --from onpar==1.6.0 onpar fit   # exactly this build
 
 ## What it is not
 
-**Not a load balancer.** Not an inference engine, a chat UI, a RAG framework or hosted inference. The gateway is in your request path only while you are migrating, and not after ([ADR-0015](docs/adr/0015-in-the-path-only-while-migrating.md)). Unredacted prompt text never touches disk. Captured traffic is data, never instructions. Nothing moves traffic except the cutover you run, and nothing authorises it except shadow mode.
+**Not a load balancer.** Not an inference engine, a chat product, a RAG framework or hosted inference. The gateway is in your request path only while you are migrating, and not after ([ADR-0015](docs/adr/0015-in-the-path-only-while-migrating.md)). Unredacted prompt text never touches disk. Captured traffic is data, never instructions. Nothing moves traffic except the cutover you run, and nothing authorises it except shadow mode.
 
 ## Status: beta, and what is not verified
 
@@ -258,7 +258,7 @@ The guide follows the loop: [start here](docs/guide/start/10-install.md), [the s
 | [80 — Plan](docs/80-implementation-plan.md) | M0–M10, acceptance criteria, risk gates. |
 | [90 — CI gating](docs/90-ci-gating.md) | Gate a deploy on a proof that still holds. |
 | [95 — GA readiness](docs/95-ga-readiness.md) | What blocks GA, ranked, assessed by running the published packages. |
-| [ADRs](docs/adr/) | 31 decisions, including the two later reversed. |
+| [ADRs](docs/adr/) | 32 decisions, including the two later reversed. |
 
 Where onpar sits against Kitaru, Langfuse, Braintrust, promptfoo and LiteLLM, dated 31 Oct 2026, is in the [landscape review](docs/10-landscape.md). Conventions and invariants are in [`CLAUDE.md`](CLAUDE.md). Licence: Apache-2.0, see [LICENSE](LICENSE).
 

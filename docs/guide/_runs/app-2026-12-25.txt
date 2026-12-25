@@ -1,0 +1,210 @@
+# onpar ui --app, driven with curl on 2026-12-25. Token redacted. Host: Apple M4 Max
+$ onpar ui --app
+{"url": "http://127.0.0.1:60613/#token=<redacted>", "port": 60613}
+
+$ curl /api/status   (no token)
+{"error": "this needs the key onpar printed when it started; open that address again"} [401]
+
+$ curl /api/home
+M4 Max with 128 GB of memory, 546 GB/s memory. Models can use about 96 GB of it.
+next: Start Qwen3 30B-A3B (MoE) | onpar run qwen3-30b-a3b --context 32768 --concurrency 4 --quant q8
+on disk: qwen3-30b-a3b q8 mlx-community/Qwen3-30B-A3B-8bit 32440736599
+on disk: llama-3.1-8b q4 mlx-community/Llama-3.1-8B-Instruct-4bit 4517489037
+
+$ curl /api/fit?context=8k&concurrency=4
+qwen3.5-122b-a10b q4 73.61 GB ~ 52.2 tok/s est
+mistral-small-4-119b q4 69.62 GB ~ 95.4 tok/s est
+gpt-oss-120b q4 68.8 GB ~ 110.4 tok/s est
+llama-3.3-70b q8 82.51 GB ~ 5.4 tok/s est
+qwen4-35b-a3b q8 59.5 GB ~ 73.2 tok/s est
+qwen3.6-35b-a3b q8 38.58 GB ~ 78.9 tok/s est
+qwen3-32b q8 42.49 GB ~ 11.2 tok/s est
+gemma-4-31b q8 40.17 GB ~ 11.8 tok/s est
+glm-4.7-flash q8 34.35 GB ~ 70.7 tok/s est
+qwen3-30b-a3b q8 35.18 GB ~ 95.8 tok/s est
+qwen3.8-27b q8 32.05 GB ~ 13.8 tok/s est
+gemma-3-27b q8 44.56 GB ~ 12.5 tok/s est
+gemma-4-26b-a4b q8 29.25 GB ~ 80.5 tok/s est
+devstral-small-2-24b fp8 30.64 GB ~ 15.5 tok/s est
+mistral-small-24b q8 30.24 GB ~ 15.8 tok/s est
+gpt-oss-20b q4 14.13 GB ~ 152.7 tok/s est
+phi-4-14b q8 22.54 GB ~ 24.0 tok/s est
+qwen3.5-9b q8 12.4 GB ~ 39.4 tok/s est
+granite-4.2-8b q8 15.34 GB ~ 38.8 tok/s est
+llama-3.1-8b q8 13.58 GB ~ 43.2 tok/s est
+qwen3.5-4b q8 7.38 GB ~ 78.9 tok/s est
+7 do not fit
+
+$ curl /api/goal?say=run+the+best+coding+model+that+fits
+Qwen3.5 122B-A10B (MoE) is the largest catalogue model that runs well here for chat at 32,768 tokens and 4 at once. Size is a stand-in for ability: onpar has no ranking by skill, so try it on your own prompts.
+ - Check the download | onpar run qwen3.5-122b-a10b --context 32768 --concurrency 4 --quant q4 --dry-run
+ - Start it | onpar run qwen3.5-122b-a10b --context 32768 --concurrency 4 --quant q4
+ - Measure it | onpar measure
+ - Ask it something | 
+ - Or start Qwen3 30B-A3B (MoE) now | onpar run qwen3-30b-a3b --context 32768 --concurrency 4 --quant q8
+
+$ curl -X POST /api/plan -d '{"model":"llama-3.1-8b","quant":"q4","context":"8k","concurrency":4}'
+{
+ "repo": "mlx-community/Llama-3.1-8B-Instruct-4bit",
+ "folder": "~/.cache/huggingface/hub/models--mlx-community--Llama-3.1-8B-Instruct-4bit",
+ "total_bytes": 4517489037,
+ "to_fetch_bytes": 0,
+ "free_bytes": 687799189504,
+ "before_bytes": 0,
+ "partial_bytes": 0,
+ "fits_disk": true
+}
+onpar run llama-3.1-8b --context 8192 --concurrency 4 --quant q4 --port 60619
+mlx_lm.server --model mlx-community/Llama-3.1-8B-Instruct-4bit --decode-concurrency 32 --prompt-concurrency 32 --prefill-step-size 2048 --host 127.0.0.1 --port 60619
+
+$ curl -X POST /api/deploy -d '{"model":"llama-3.1-8b","quant":"q4","context":"8k","concurrency":4}'
+starting loading
+
+$ curl /api/status
+ready http://127.0.0.1:60623/v1 ready in 1.7815548749999834 s pid 91699
+
+2026-12-25 01:52:17,508 - INFO - - user: 0 sequences, 0.00 GB
+2026-12-25 01:52:17,508 - INFO - - system: 0 sequences, 0.00 GB
+127.0.0.1 - - [25/Dec/2026 01:52:17] "POST /v1/chat/completions HTTP/1.1" 200 -
+2026-12-25 01:52:17,610 - INFO - Prompt processing progress: 35/36
+2026-12-25 01:52:17,625 - INFO - Prompt processing progress: 36/36
+
+$ curl -X POST /api/measure -d '{}'
+measuring True
+
+$ curl /api/status
+
+
+  mlx-community/Llama-3.1-8B-Instruct-4bit via http://127.0.0.1:60623
+
+    sample 1     74.79 tok/s decode   ttft     76 ms   127 tokens
+    sample 2     48.32 tok/s decode   ttft     70 ms   127 tokens
+    sample 3     71.93 tok/s decode   ttft     39 ms   127 tokens
+    sample 4     60.71 tok/s decode   ttft     38 ms   127 tokens
+    sample 5     65.80 tok/s decode   ttft     40 ms   127 tokens
+
+    median     65.80 tok/s   spread 40.2%
+    roofline   86.59 tok/s   estimate
+    measured is 76% of the estimate
+
+    roofline basis: --quant q4; at the 175-token context the samples ran at (prompt + output) — pass --context to compare against a ceiling instead
+
+    before: load 20.46 over 16 cores (1.28/core) · busiest: <process names removed>
+    after:  load 24.44 over 16 cores (1.53/core) · busiest: <process names removed>
+
+  NOT A MEASUREMENT:
+    · the samples disagree by 40% (48.3–74.8 tok/s), over the 20% limit — that is not one measurement of one thing
+    · the machine was busy before: load 20.46 over 16 cores (1.28/core) · busiest: <process names removed>, over 0.80/core — quit the processes named above, or measure on a machine doing nothing else. Note the load average is a one-minute mean, so it lags: a quiet `uptime` a moment before this ran is not evidence the machine stayed quiet during it
+    · the machine was busy after: load 24.44 over 16 cores (1.53/core) · busiest: <process names removed>, over 0.80/core — quit the processes named above, or measure on a machine doing nothing else. Note the load average is a one-minute mean, so it lags: a quiet `uptime` a moment before this ran is not evidence the machine stayed quiet during it
+
+  The roofline estimate stands. A number taken under these
+  conditions would carry more authority than the estimate and
+  less truth, and it would outlive the conditions that produced
+  it — written into a receipt and trusted next quarter.
+
+
+$ curl /api/suggestions
+- high Measure prefix sharing before accepting this plan. | try: None
+- medium Try a higher-precision quantisation, or more context. | try: {'quant': 'q8'}
+- low State a TTFT or ITL budget. | try: None
+onpar advise --model llama-3.1-8b --context 8192 --concurrency 4 --quant q4 --engine mlx
+
+$ curl -X POST /api/chat   (one prompt)
+{"text": "A"}
+{"text": " KV"}
+{"text": " ("}
+{"text": "Key"}
+{"text": "-"}
+{"text": "Value"}
+{"text": ")"}
+{"text": " cache"}
+{"text": " is"}
+{"text": " a"}
+{"text": " data"}
+{"text": " storage"}
+{"text": " system"}
+{"text": " that"}
+{"text": " stores"}
+{"text": " data"}
+{"text": " in"}
+{"text": " a"}
+{"text": " simple"}
+{"text": " key"}
+{"text": "-value"}
+{"text": " pair"}
+{"text": " format"}
+{"text": ","}
+{"text": " allowing"}
+{"text": " for"}
+{"text": " fast"}
+{"text": " and"}
+{"text": " efficient"}
+{"text": " retrieval"}
+{"text": " of"}
+{"text": " data"}
+{"text": " based"}
+{"text": " on"}
+{"text": " a"}
+{"text": " unique"}
+{"text": " key"}
+{"text": "."}
+{"done": true, "ttft_ms": 89, "tokens": 39, "tokens_per_sec": 85.8}
+
+$ curl /api/proof
+receipts: 0 migration: shadow
+
+$ curl /api/cost?model=llama-3.1-8b&context=8k&concurrency=4&mtok=100&closed=3
+100M tokens x $3 = $300.00/month
+- RunPod (Pods) · A40 48 GB 321.2 $0.44/hour x 730 hours x 1 machine(s) = $321/month, left on all month. 100M tokens at ~98 tok/s keeps it busy 282.1 hours; billed only for those it is $1.24 per million.
+- RunPod (Pods) · RTX 5090 32 GB 722.7 $0.99/hour x 730 hours x 1 machine(s) = $723/month, left on all month. 100M tokens at ~254 tok/s keeps it busy 109.6 hours; billed only for those it is $1.08 per million.
+Estimates. Speeds are memory-bandwidth ceilings, not measurements, and count output tokens only, with every request slot full. Staff time is not included, and cheaper is not the same as good enough: only a receipt says that.
+
+$ curl /api/posture
+{
+ "bound_to": "127.0.0.1:60613",
+ "token_required": true,
+ "accepted_hosts": [
+  "127.0.0.1:60613",
+  "localhost:60613"
+ ],
+ "turned_away": 1,
+ "telemetry": "none",
+ "outbound": [
+  {
+   "at": "01:52:15",
+   "host": "huggingface.co",
+   "why": "mlx may check mlx-community/Llama-3.1-8B-Instruct-4bit for updates; onpar cannot see its requests",
+   "by": "mlx (engine process)"
+  }
+ ],
+ "limits": [
+  "The model's own address has no key. While it runs, any program on this computer can use it, and so may a web page that finds its port.",
+  "The list shows requests onpar made and downloads it asked an engine for. It cannot see what an engine process sends by itself."
+ ]
+}
+
+$ curl -X POST /api/stop -d '{}'
+stopped
+engine 91699 is gone
+
+$ curl -X POST /api/deploy -d '{"model":"llama-3.1-8b","quant":"q4","context":"8k","concurrency":4}'
+starting
+ready 95107
+# the shell goes away: stdin closes while an engine is running
+exit code 0
+engine 95107 is gone
+stderr:
+
+# the same server driven through its own page in headless Chrome: a real download, then try, undo, keep
+no key -> true
+unconfirmed start: this downloads 4.6 GB first; confirm it in Download
+0s {"state":"stopped","progress":null}
+4s {"state":"starting","phase":"downloading","progress":{"repo":"bartowski/Meta-Llama-3.1-8B-Instruct-GGUF:Q4_K_M","folder":"~/.cache/huggingface/hub/models--bartowski--Meta-Llama-3.1-8B-Instruct-GGUF","total_bytes":4920739232,"to_fetch_bytes":4920739232,"free_bytes":687980969984,"before_bytes":0,"partial_bytes":0,"fits
+112s {"state":"starting","phase":"loading","progress":{"repo":"bartowski/Meta-Llama-3.1-8B-Instruct-GGUF:Q4_K_M","folder":"~/.cache/huggingface/hub/models--bartowski--Meta-Llama-3.1-8B-Instruct-GGUF","total_bytes":4920739232,"to_fetch_bytes":4920739232,"free_bytes":687980969984,"before_bytes":0,"partial_bytes":0,"fits_dis
+116s {"state":"ready","phase":"ready","progress":{"repo":"bartowski/Meta-Llama-3.1-8B-Instruct-GGUF:Q4_K_M","folder":"~/.cache/huggingface/hub/models--bartowski--Meta-Llama-3.1-8B-Instruct-GGUF","total_bytes":4920739232,"to_fetch_bytes":4920739232,"free_bytes":687980969984,"before_bytes":0,"partial_bytes":0,"fits_disk":tr
+final 116s {"state":"ready","phase":"ready","progress":{"repo":"bartowski/Meta-Llama-3.1-8B-Instruct-GGUF:Q4_K_M","folder":"~/.cache/huggingface/hub/models--bartowski--Meta-Llama-3.1-8B-Instruct-GGUF","total_bytes":4920739232,"to_fetch_bytes":4920739232,"free_bytes":687980969984,"before_bytes":0,"partial_bytes":0,"fits_disk":true}} 
+trial {"state":"done","change":{"context":65536},"err":"","cmd":"onpar run llama-3.1-8b --context 65536 --concurrency 1 --quant q4 --engine llama.cpp","pid":78340,"keys":["caveats","endpoint","load_after","load_before","measured","median_tokens_per_sec","model","ratio_to_roofline","refused","roofline_basis","roofline_tokens_per_sec","samples","spread","text","ttft_ms","choice"]} pid before 69634
+trial panel: Tried context 65536 | 	Before	After | Speed, median of 5	75.5 tok/s | not usable | 	74.0 tok/s | not usable |  | First token	19 ms	18 ms |  | Speed only. Whether answers got better or worse is a question for Prove. |  | In a terminal | onpar run llama-3.1-8b --context 65536 --concurrency 1 --quant q4 --engine llama.cpp | Copy
+after undo: ready onpar run llama-3.1-8b --context 131072 --concurrency 1 --quant q4 --engine llama.cpp --port 60445 trial=null
+after keep: ready onpar run llama-3.1-8b --context 65536 --concurrency 1 --quant q4 --engine llama.cpp --port 60499 trial=null
+server exit 0

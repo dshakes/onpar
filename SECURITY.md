@@ -27,7 +27,8 @@ no promised response time.
 | Trace import redacts with the same rules, and refuses without them | [`src/onpar/distill/importers.py`](src/onpar/distill/importers.py) | `distill --unredacted` turns it off |
 | No telemetry. Event logging is off by default and writes to stderr or a local file | [`src/onpar/events.py`](src/onpar/events.py) | Commands that need the network use it: `observe` forwards to your provider, `run` and `catalog update` query huggingface.co, and endpoint flags send data to the server you name |
 | The gateway binds loopback only, and its control endpoints need an admin token | [`onpar-gateway/src/main.rs`](onpar-gateway/src/main.rs), [`control.rs`](onpar-gateway/src/control.rs) | Other local processes can reach the port |
-| `onpar ui` and `onpar run` bind loopback by default | [`src/onpar/ui.py`](src/onpar/ui.py), [`src/onpar/cli.py`](src/onpar/cli.py) | `--host` widens it, and `onpar ui` has no login. A generated compose file publishes its port with no host address ([`src/onpar/box.py`](src/onpar/box.py)), so restrict it yourself |
+| `onpar ui` binds loopback only. Every API request needs a random token made at launch, and a wrong `Host` or a foreign `Origin` is refused | [`src/onpar/ui.py`](src/onpar/ui.py), [ADR-0032](docs/adr/0032-the-desktop-app-is-a-control-room-not-a-chat-product.md) | The token is for one person on one machine, not a login. The model server it starts has no key: any local process, and a web page that finds its port, can use it |
+| `onpar run` binds loopback by default | [`src/onpar/cli.py`](src/onpar/cli.py) | `--host` widens it. A generated compose file publishes its port with no host address ([`src/onpar/box.py`](src/onpar/box.py)), so restrict it yourself |
 | `onpar api` does not start without a token file. A token has one tenant and one role, and each request is logged | [`src/onpar/api.py`](src/onpar/api.py), [ADR-0026](docs/adr/0026-an-authenticated-job-api-with-no-open-mode.md) | It speaks plain HTTP, so terminate TLS in front. Tenants share one process and one OS user. The log is not signed or tamper-evident |
 | Captured text is handled as data in judge and MCP prompts | [`src/onpar/prove/judge.py`](src/onpar/prove/judge.py), [`src/onpar/mcp.py`](src/onpar/mcp.py) | Markers reduce prompt injection. They do not rule it out |
 | MCP agents can read files only inside the eval and capture roots | [`src/onpar/mcp.py`](src/onpar/mcp.py) | The CLI is not confined |
@@ -37,7 +38,8 @@ no promised response time.
 
 - No user accounts and no SSO. `onpar api` has service tokens with two roles,
   `viewer` and `operator`. Your platform authenticates people and holds a token
-  per tenant. No other surface has a login.
+  per tenant. `onpar ui` has one random token per launch, and no other surface
+  has a login.
 - No audit log outside `onpar api`, and no signed one anywhere. Whoever can write
   the API's log can change it without a trace.
 - No tenant isolation outside `onpar api` beyond a separate `ONPAR_HOME` per

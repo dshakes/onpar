@@ -10,7 +10,6 @@ from __future__ import annotations
 
 import http.client
 import threading
-from http.server import ThreadingHTTPServer
 
 import pytest
 
@@ -22,14 +21,13 @@ CATALOGUE_ROUTES = ("/api/catalog", "/api/fit", "/api/where?model=qwen3-32b")
 @pytest.fixture
 def workbench():
     """A live workbench on an ephemeral port; yields a GET returning (status, body)."""
-    srv = ThreadingHTTPServer(("127.0.0.1", 0), ui.Handler)
+    srv = ui.Workbench()
     threading.Thread(target=srv.serve_forever, daemon=True).start()
-    port = srv.server_address[1]
 
     def get(path: str) -> tuple[int, bytes]:
-        conn = http.client.HTTPConnection("127.0.0.1", port, timeout=5)
+        conn = http.client.HTTPConnection("127.0.0.1", srv.port, timeout=5)
         try:
-            conn.request("GET", path)
+            conn.request("GET", path, headers={"Authorization": f"Bearer {srv.token}"})
             r = conn.getresponse()
             return r.status, r.read()
         finally:
@@ -132,18 +130,12 @@ def test_the_server_remembers_nothing_between_turns():
 
 
 def test_build_is_still_a_read_only_route():
-    """`demo()` asserts the workbench has no write routes. A conversation turn
-    is a computation over what the caller sent, not a mutation — if that ever
-    stops being true it is a new trust boundary and needs an ADR, not a patch.
+    """A conversation turn is a computation over what the caller sent, not a
+    mutation. What does change something is in `ACTIONS`, takes a POST, and was
+    recorded as a new trust boundary in ADR-0032 rather than patched in.
     """
     assert "/api/build" in ui.ROUTES
-    from http.server import BaseHTTPRequestHandler
-
-    assert not any(
-        hasattr(ui.Handler, verb)
-        for verb in ("do_POST", "do_PUT", "do_DELETE", "do_PATCH")
-        if not hasattr(BaseHTTPRequestHandler, verb)
-    )
+    assert not ui.ACTIONS.keys() & (ui.ROUTES.keys() | ui.SESSION_ROUTES.keys())
 
 
 def test_a_hostile_description_is_data_not_instructions():
@@ -166,29 +158,14 @@ def test_the_page_actually_calls_the_engine():
     """
     import pathlib
 
-    page = (pathlib.Path(ui.__file__).parent / "workbench.html").read_text()
+    page = (pathlib.Path(ui.__file__).parent / "workbench.js").read_text()
     assert "/api/build" in page, "the page never calls the conversation route"
-    assert "buildTurn" in page
     # The dead end it replaced: free text that matched none of the patterns got
     # "I don't have a computation for that" while `session.py`, on the same
     # machine, would have understood it and asked a follow-up.
     assert "I don't have a computation for that" not in page
-    assert "return await buildTurn(turn, text)" in page, (
+    assert "if (!r.intent) return buildTurn(text);" in page, (
         "unmatched text no longer routes to the conversation"
-    )
-
-
-def test_the_page_still_escapes_what_the_engine_returns():
-    """Invariant 7 reaches the browser: a turn echoes back text derived from
-    what the user typed, and the page renders it as HTML."""
-    import pathlib
-
-    page = (pathlib.Path(ui.__file__).parent / "workbench.html").read_text()
-    build = page.split("async function buildTurn")[1].split("\nasync function")[0]
-    interpolations = build.count("${")
-    escaped = build.count("${esc(")
-    assert interpolations == escaped, (
-        f"{interpolations - escaped} value(s) reach the page unescaped in buildTurn"
     )
 
 

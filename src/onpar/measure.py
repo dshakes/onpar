@@ -58,10 +58,14 @@ import time
 import urllib.request
 from collections.abc import Callable, Sequence
 from concurrent.futures import ThreadPoolExecutor
-from dataclasses import asdict, dataclass, field
-from typing import Any
+from dataclasses import asdict, dataclass, field, replace
+from typing import TYPE_CHECKING, Any
 
 from .term import printable
+
+if TYPE_CHECKING:
+    from .catalog import ModelSpec
+    from .hardware import Hardware
 
 
 def _decline(rates: list[float], *, floor: float = -0.7) -> tuple[float, float, float] | None:
@@ -407,12 +411,16 @@ def _decode_once(
     api_key: str = "",
     gaps: list[float] | None = None,
     strict: bool = False,
+    messages: list[dict[str, str]] | None = None,
+    on_text: Callable[[str], None] | None = None,
 ) -> Sample:
     """One streamed completion, timed from first token to last.
 
     `gaps` collects the seconds between successive content frames. `strict`
     fails a stream that carries an error frame or stops without saying it
     finished, which under load is a failed request rather than a short one.
+    `messages` sends a conversation instead of `prompt`, and `on_text` gets each
+    piece of the reply as it arrives.
     """
     from .prove.collect import OPENER, chat_url
 
@@ -431,7 +439,7 @@ def _decode_once(
             # Greedy: sampling adds variance that is not the machine's, and this
             # is measuring the machine.
             "temperature": 0,
-            "messages": [{"role": "user", "content": prompt}],
+            "messages": messages or [{"role": "user", "content": prompt}],
         }
     ).encode()
     headers = {"content-type": "application/json"}
@@ -487,6 +495,8 @@ def _decode_once(
                 # them would inflate the rate by a couple of free "tokens".
                 continue
             now = time.perf_counter()
+            if on_text is not None:
+                on_text(str(delta["content"]))
             content_frames += 1
             if first is None:
                 first = now
@@ -703,6 +713,91 @@ def measure(
         refused=tuple(refused),
         caveats=tuple(caveats),
     )
+
+
+def against_roofline(
+    result: Measurement,
+    spec: ModelSpec,
+    quant: str,
+    hw: Hardware,
+    *,
+    basis: str,
+    context: int | None = None,
+    concurrency: int = 1,
+) -> Measurement:
+    """`result` with the planner's estimate for the same model beside it.
+
+    Args:
+        result: from [`measure`].
+        spec: the catalogue entry the endpoint serves.
+        quant: the precision it serves it at.
+        hw: the machine it runs on.
+        basis: how `quant` is known. Printed with the estimate.
+        context: compare at this ceiling instead of the context the samples reached.
+        concurrency: for whether the configuration fits, not for the rate.
+
+    Raises:
+        ValueError: no `context` given and the endpoint reported no prompt length.
+    """
+    from . import fit
+
+    if context is None and result.context_tokens is None:
+        raise ValueError("the endpoint reported no usage frame to size the context from")
+    # The roofline is computed AFTER measuring, at the context the samples
+    # actually reached. It used to be computed first, at a 32k default, and
+    # the two numbers then described different workloads: a 300-token
+    # decode reads ~3 GB less KV per token than a 32k one, and a 30B MoE
+    # came out "144% of the estimate" — above its memory bus, which is the
+    # impossibility a mismatched precision also produces. The ceiling is
+    # still available by asking for it; it is no longer the silent default.
+    #
+    # An explicit `--context` is a ceiling the caller chose, not a fact
+    # about the samples, so it does not need `result.context_tokens` — an
+    # endpoint that omits usage frames can still be compared against a
+    # ceiling the caller stated by hand.
+    measured_ctx = result.context_tokens
+    ctx = context or measured_ctx
+    fit_result = fit.solve(spec, quant, hw, ctx, concurrency)
+    if context and measured_ctx is not None:
+        basis += f"; at --context {ctx:,}, not the {measured_ctx:,} tokens the samples ran at"
+    elif context:
+        basis += (
+            f"; at --context {ctx:,} — the endpoint reported no usage frame to size "
+            "the samples' own context from"
+        )
+    else:
+        basis += (
+            f"; at the {ctx:,}-token context the samples ran at (prompt + output) — "
+            "pass --context to compare against a ceiling instead"
+        )
+    if not fit_result.feasible:
+        # Disclosed rather than refused, the same choice `fit.Fit` makes for
+        # `beyond_published_context`: the number is still the correct
+        # bandwidth arithmetic, it just does not describe a config this
+        # machine could actually hold.
+        basis += (
+            "; does not fit this machine at this context/concurrency — "
+            "roofline assumes the same bandwidth on hardware that could"
+        )
+    # The like-for-like comparison: single-stream decode against a
+    # single-stream roofline. `aggregate_tokens_per_sec` is the batch
+    # figure and would flatter the measurement at concurrency > 1.
+    tps = fit_result.tokens_per_sec
+    if tps and result.median and result.usable:
+        # What the measurement says BANDWIDTH_EFFICIENCY is on this stack.
+        # One number from one machine is a calibration reading, not a new
+        # constant; it is printed so the gap between the knob and reality
+        # is visible rather than folded into "the estimate is conservative".
+        # Gated on `usable`: a refused run (high variance, contention) is
+        # explicitly NOT A MEASUREMENT, and attributing calibration
+        # authority to it would be exactly the sticky-wrong-number failure
+        # this module exists to prevent.
+        implied = result.median / tps * fit.BANDWIDTH_EFFICIENCY
+        basis += (
+            f"; measured implies {implied:.0%} of theoretical bandwidth, "
+            f"against the {fit.BANDWIDTH_EFFICIENCY:.0%} the planner assumes"
+        )
+    return replace(result, roofline_tokens_per_sec=tps, roofline_basis=basis)
 
 
 def _min_samples(q: int) -> int:

@@ -81,6 +81,7 @@ __all__ = [
     "plan",
     "resolve_weights",
     "serve",
+    "wait_ready",
 ]
 
 GB = 1024**3
@@ -998,6 +999,7 @@ def serve(
     timeout: float = 1800.0,
     poll: float = 1.0,
     echo: Callable[[str], None] = print,
+    piped: bool = False,
 ) -> Endpoint:
     """Start the engine and, by default, wait until it answers.
 
@@ -1014,6 +1016,9 @@ def serve(
             connection is not a hang.
         poll: seconds between health checks.
         echo: where progress goes.
+        piped: send the engine's output to `Endpoint.process.stdout` instead of
+            this terminal, and give it no stdin. The caller must read that pipe,
+            or the engine blocks once it fills.
 
     Returns:
         An [`Endpoint`]. Call `wait()` to block until it exits, `stop()` to end it.
@@ -1030,6 +1035,15 @@ def serve(
         proc = subprocess.Popen(  # noqa: S603 — argv is generated, not user text
             launch_plan.argv,
             env={**os.environ, **dict(launch_plan.env)},
+            **(
+                {
+                    "stdin": subprocess.DEVNULL,
+                    "stdout": subprocess.PIPE,
+                    "stderr": subprocess.STDOUT,
+                }
+                if piped
+                else {}
+            ),
         )
     except FileNotFoundError as e:
         raise FileNotFoundError(
@@ -1037,10 +1051,24 @@ def serve(
             f"{INSTALL_HINT.get(launch_plan.engine, 'install the engine first')}"
         ) from e
 
-    started = time.monotonic()
-    if not wait:
-        return Endpoint(launch_plan.base, launch_plan.repo, proc.pid, 0.0, proc)
+    ep = Endpoint(launch_plan.base, launch_plan.repo, proc.pid, 0.0, proc)
+    return wait_ready(ep, launch_plan, timeout=timeout, poll=poll) if wait else ep
 
+
+def wait_ready(
+    ep: Endpoint, launch_plan: LaunchPlan, *, timeout: float = 1800.0, poll: float = 1.0
+) -> Endpoint:
+    """Block until a started engine completes a token. The second half of [`serve`].
+
+    Separate so a caller that needs the process first, to be able to stop it while
+    it loads, can have it from `serve(wait=False)` and then wait the same way.
+
+    Raises:
+        ChildProcessError: the engine exited before becoming healthy.
+        TimeoutError: it never answered within `timeout`. It has been stopped.
+    """
+    proc = ep.process
+    started = time.monotonic()
     deadline = started + timeout
     while time.monotonic() < deadline:
         if (code := proc.poll()) is not None:
@@ -1063,16 +1091,9 @@ def serve(
         if remaining <= 0:
             break
         if _healthy(launch_plan.base, launch_plan.repo, timeout=min(10.0, remaining)):
-            return Endpoint(
-                launch_plan.base,
-                launch_plan.repo,
-                proc.pid,
-                time.monotonic() - started,
-                proc,
-            )
+            return replace(ep, ready_seconds=time.monotonic() - started)
         time.sleep(poll)
 
-    ep = Endpoint(launch_plan.base, launch_plan.repo, proc.pid, timeout, proc)
     # The claim below used to be unconditional, and `stop()` only ever signalled
     # the immediate child — so for a multi-process engine it asserted a GPU had
     # been released while workers still held it. Now it is reported, not assumed.
