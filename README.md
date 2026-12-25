@@ -172,7 +172,7 @@ None of the products in our [dated review](docs/10-landscape.md) (23 December 20
 - **The optional stricter checks** in `prove` have never met a live paid model, and `onpar api` has never run behind a real proxy.
 - **The Intel macOS wheel** has never run on an Intel Mac.
 
-- **The app** has run on Apple silicon Macs only. Windows, Linux, a screen reader and a notarised build are untested.
+- **The app** has run on one Apple silicon Mac only. Windows, Linux, a screen reader and a notarised build are untested.
 
 **Coming from 1.6.0:** 1.6.0 planned NVIDIA, AMD and TPU weights at 8 or 4 bits for models published at 16, so size those again before you rely on them. [What is new in 1.7.0](docs/50-roadmap.md#what-is-new-in-170).
 

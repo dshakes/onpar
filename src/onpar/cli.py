@@ -2600,7 +2600,7 @@ def cmd_receipt(args: argparse.Namespace) -> int:
 
 
 def cmd_desktop(args: argparse.Namespace) -> int:
-    """Install a double-clickable launcher for the workbench."""
+    """Install the app: a native window on macOS, a launcher elsewhere."""
     from . import desktop
 
     lz = desktop.install(port=args.port)
@@ -3770,7 +3770,9 @@ def build_parser() -> argparse.ArgumentParser:
     br.add_argument("--title", default="Migration briefing", help="heading for the page")
     br.set_defaults(fn=cmd_brief)
 
-    d = sub.add_parser("desktop", help="install a double-clickable launcher")
+    d = sub.add_parser(
+        "desktop", help="install the app (a native window on macOS, a launcher elsewhere)"
+    )
     d.add_argument(
         "--port",
         type=int,
