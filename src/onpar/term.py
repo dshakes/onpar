@@ -31,7 +31,8 @@ from typing import TextIO
 #: The brand's hues, by meaning: green is the open model and what is proven, violet
 #: the closed model, amber an estimate or a caution, red a refusal. Mid-tones, not the
 #: brand's own bright green: a terminal does not say what its background is, and that
-#: green on white cannot be read. Each is at least 3:1 on both black and white; a test holds them to it.
+#: green on white cannot be read. Each is at least 3:1 on both black and white; a test
+#: holds them to it.
 #: Truecolor: every terminal onpar's users run (iTerm2, Terminal.app, kitty, WezTerm,
 #: VS Code, Windows Terminal) has it.
 #: ponytail: no 256-colour fallback; add one if a user reports a terminal without
