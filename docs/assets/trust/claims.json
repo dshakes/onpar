@@ -332,11 +332,12 @@
       "status": "stubs",
       "evidence": [
         "tests/test_providers.py",
-        "docs/guide/reference/50-providers.md"
+        "docs/guide/reference/50-providers.md",
+        "docs/guide/_runs/providers-live.txt"
       ],
       "date": "",
       "hardware": "none",
-      "limit": "No request has been sent to any paid API. Each of these was tested against a local server that replays its documented reply: openai, openai-responses, anthropic, gemini, vertex, bedrock, azure, mistral, cohere, xai, deepseek, groq, together, fireworks, openrouter, compatible."
+      "limit": "Four have answered one real short prompt, plain and streamed: openai, openai-responses, anthropic, gemini. The rest have never been sent a request. All sixteen are tested against a local server that replays the documented reply: openai, openai-responses, anthropic, gemini, vertex, bedrock, azure, mistral, cohere, xai, deepseek, groq, together, fireworks, openrouter, compatible."
     },
     {
       "claim": "onpar adds itself to twelve coding agents",
@@ -347,11 +348,12 @@
       "evidence": [
         "tests/test_clients.py",
         "docs/guide/_runs/mcp-install.txt",
-        "docs/guide/_runs/mcp-inspector.txt"
+        "docs/guide/_runs/mcp-inspector.txt",
+        "docs/guide/_runs/agents-live.txt"
       ],
       "date": "",
       "hardware": "none",
-      "limit": "The files were written in temporary folders, in the shape each project documents. The server was driven by the MCP Inspector and a script, not from inside those agents."
+      "limit": "The files were written in temporary folders, in the shape each project documents. Two agents have called a tool on the installed server from the inside: Claude Code and Gemini CLI. The other ten have not."
     },
     {
       "claim": "It works on a real company's requests",

@@ -59,11 +59,11 @@ You need Python 3.11 or newer. Sizing is one package with no dependencies. Captu
 ```bash
 pip install onpar onpar-gateway onpar-core     # adds observe, distill and prove
 brew install dshakes/tap/onpar                 # macOS
-npx onpar-cli@1.9.0 fit                        # through npm
-uvx --from onpar==1.9.0 onpar fit              # one exact build
+npx onpar-cli@1.9.1 fit                        # through npm
+uvx --from onpar==1.9.1 onpar fit              # one exact build
 ```
 
-Unpinned commands fetch the newest release — currently **1.9.0**. `npx onpar-cli@1.9.0` runs `onpar` 1.9.0 and nothing else. Receipts written through 0.1.4 carry the wrong version. Fixed in 0.1.5, so a receipt now names the build that produced it.
+Unpinned commands fetch the newest release — currently **1.9.1**. `npx onpar-cli@1.9.1` runs `onpar` 1.9.1 and nothing else. Receipts written through 0.1.4 carry the wrong version. Fixed in 0.1.5, so a receipt now names the build that produced it.
 
 | Then run | You get |
 |---|---|

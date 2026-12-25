@@ -10,6 +10,14 @@ Sequenced so each phase ships something **independently useful** — no phase is
 > production traffic. [GA readiness](95-ga-readiness.md) is the status page. onpar is
 > a beta.
 
+## What is new in 1.9.1
+
+- **Four providers have now answered for real.** OpenAI (Chat and Responses), Anthropic and Gemini each returned one short prompt, plain and streamed ([recording](guide/_runs/providers-live.txt)). Limit: the other twelve rows are still tested on stubs only.
+- **Two coding agents have driven the server from the inside:** Claude Code and Gemini CLI each called a tool on the installed `onpar-mcp` ([recording](guide/_runs/agents-live.txt)). Limit: the other ten clients have not.
+- **Stopping a model stops all of it.** The engine runs in its own process group and stop signals the group, so a worker forked mid-stop no longer survives. Limit: a harness that kills onpar outright now leaves the engine running.
+- **MCP tools refuse a file that is not an onpar artifact** without quoting any of it, and the installer refuses a config link that points outside your home folder.
+- **A security review that runs out of budget says so** in a comment, and its ceiling is higher.
+
 ## What is new in 1.9.0
 
 - **Any coding agent can drive onpar.** The MCP server grows from 11 to 21 tools (plan with the four agents, weights lookup, status, measure, cost), with prompts and resources. Starting or stopping a local model over MCP is off unless the server is started with `--allow-local-actions` ([ADR-0034](adr/0034-an-agent-may-start-a-local-model-if-the-operator-says-so.md)). Cutover and cluster apply have no tool. Recording: [mcp-session.txt](guide/_runs/mcp-session.txt).

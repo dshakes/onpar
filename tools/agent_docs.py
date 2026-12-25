@@ -175,10 +175,12 @@ Every model API onpar can use as the model you pay for now: as the baseline in
 `onpar prove`, as the judge, and in `onpar cost`. `onpar providers` prints the same
 table, and `--json` gives it to a program.
 
-**Every row is tested on stubs only.** Automated tests send each provider's request
+**Most rows are tested on stubs only.** Automated tests send each provider's request
 to a server on this machine that replays the reply shown in that provider's
-documentation. No request has been sent to any paid API. Before you rely on one,
-send it one short prompt with your own key:
+documentation. Four rows have also answered one real short prompt, plain and
+streamed: `openai`, `openai-responses`, `anthropic` and `gemini`
+([recording](../_runs/providers-live.txt)). Before you rely on one, send it one
+short prompt with your own key:
 
 ```bash
 onpar providers check NAME --model MODEL

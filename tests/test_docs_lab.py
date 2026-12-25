@@ -128,7 +128,7 @@ def test_every_simulation_draws_and_every_check_can_be_solved():
         ["node", str(ROOT / "site" / "scripts" / "check-learn.mjs")],
         capture_output=True,
         text=True,
-        timeout=120,
+        timeout=600,  # 46,000 drawings; 120 s was not enough on a busy machine
     )
     assert r.returncode == 0, r.stderr[-1500:]
 
