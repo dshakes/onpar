@@ -10,7 +10,7 @@ onpar crew "a support chat assistant for 40 people"
 
 <img src="docs/assets/crew-live.svg" alt="Four agents work through one goal in turn: Profiler, Scout, Tuner, Critic. Each shows the result onpar printed for an Apple M4 Max." width="100%">
 
-[**Try it in your browser**](https://dshakes.github.io/onpar/) · [Learn how it works](https://dshakes.github.io/onpar/learn/) · [Docs](https://dshakes.github.io/onpar/docs/) · [![status](https://img.shields.io/badge/status-beta-C8F53C?style=flat-square)](#what-is-not-proven) [![tests](https://img.shields.io/badge/tests-3530-3B6E00?style=flat-square)](#details)
+[**Try it in your browser**](https://dshakes.github.io/onpar/) · [Learn how it works](https://dshakes.github.io/onpar/learn/) · [Docs](https://dshakes.github.io/onpar/docs/) · [![status](https://img.shields.io/badge/status-beta-C8F53C?style=flat-square)](#what-is-not-proven) [![tests](https://img.shields.io/badge/tests-3587-3B6E00?style=flat-square)](#details)
 
 ## It runs on real hardware
 
@@ -163,10 +163,10 @@ The open model then gets a copy of each request, and after that 5%, 25%, 50% and
 ```bash
 cargo test --all                                   # 348 Rust
 cargo clippy --all-targets -- -D warnings
-uv run --with pytest --with pyyaml --python 3.13 pytest -q   # 3182 Python
+uv run --with pytest --with pyyaml --python 3.13 pytest -q   # 3239 Python
 ```
 
-**3530 tests.** 3182 Python, 348 Rust. Read [`CLAUDE.md`](CLAUDE.md) before you contribute. Report a vulnerability privately, as [SECURITY.md](SECURITY.md) describes.
+**3587 tests.** 3239 Python, 348 Rust. Read [`CLAUDE.md`](CLAUDE.md) before you contribute. Report a vulnerability privately, as [SECURITY.md](SECURITY.md) describes.
 
 </details>
 

@@ -2074,46 +2074,42 @@ def agentic_replay() -> None:
 
 
 def conversation() -> None:
-    """A bare `onpar`, replayed — one question at a time.
+    """A bare `onpar`, replayed: one question, then four agents.
 
+    The lines are the recorded session in `docs/guide/_runs/start-interactive.txt`.
     Animated as a terminal replay rather than shipped as a GIF: an SVG stays
     crisp at any size, weighs a fraction as much, reads correctly in both light
-    and dark, and can be stopped by `prefers-reduced-motion`. A GIF is a binary
-    blob with a baked-in background that no reader can turn off.
+    and dark, and can be stopped by `prefers-reduced-motion`.
     """
     W, H = 860, 396
     p = head(
         W,
         H,
-        "It asks, one question at a time",
-        "`onpar` with no arguments. Each question is asked only when the answer "
-        "would change the plan; the evidence and the assumptions are always shown.",
+        "It asks what you want, then four agents plan it",
+        "`onpar` with no arguments. Nothing starts or downloads until you choose it.",
     )
     p.append(
         f'<rect x="40" y="80" width="{W - 80}" height="{H - 132}" rx="9" fill="var(--panel)"/>'
     )
     lines = [
-        ("> a support chatbot for 20 agents", "var(--s0)", 0),
-        ("Qwen3 30B-A3B at q8 — 44.2 GB of 96.0 GB. Engine: mlx.", "", 1),
-        ("understood:  concurrency = 4  (from \u201c20 agents\u201d)", "", 2),
-        ("assuming:    context = 32,768", "", 3),
-        ("? How long are the prompts \u2014 thousands of tokens, or tens of thousands?", "", 4),
-        ("> mostly short", "var(--s0)", 5),
-        ("Nothing you did not ask about would change this.", "", 6),
-        ("MODEL / MACHINE / ENGINE / RUN \u2014 the command, handed over", "", 7),
+        ("$ onpar", "var(--s0)", 0),
+        ("This computer: M4 Max, 128 GB of memory. AI models can use about 96 GB.", "", 1),
+        ("What do you want to build?   \u203a 1  A chat assistant", "var(--s0)", 2),
+        ("\u2713 Profiler  a chat assistant, for 4 people at once", "", 3),
+        ("\u2713 Scout     21 models can do this here. Qwen3.5 122B-A10B is the largest.", "", 4),
+        ("\u2713 Tuner     MLX is the right program to run it with here.", "", 5),
+        ("\u26a0 Critic    It will run. As good as the paid AI? Not proven.", "", 6),
+        ("What next?  1 Start it   2 Start a smaller one   3 Open the app", "", 7),
     ]
     for text, colour, i in lines:
         y = 112 + i * 34
-        # One `style` attribute, not two. Emitting `fill` and `animation-delay`
-        # separately produced duplicate attributes and an SVG no parser accepts —
-        # which renders as nothing at all in a browser, silently.
+        # One `style` attribute, not two: duplicate attributes make an SVG no
+        # parser accepts, which renders as nothing at all in a browser.
         style = f"animation-delay:{i * 0.75:.2f}s;fill:{colour or 'var(--ink)'}"
-        # `pop` fades each line in and holds it, so the whole exchange reads as a
-        # replay rather than a wall of text arriving at once.
         p.append(f'<text x="66" y="{y}" class="mono pop" style="{style}">{text}</text>')
     p.append(
-        f'<text x="40" y="{H - 22}" class="note">In a script or a CI step it stays a usage '
-        f"error rather than waiting on input.</text>"
+        f'<text x="40" y="{H - 22}" class="note">In a script or a CI step it never prompts: '
+        f"it prints the machine and the next commands.</text>"
     )
     save("conversation.svg", p)
 

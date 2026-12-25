@@ -821,7 +821,9 @@ Qwen3 30B-A3B (MoE) @ q8, 32,768 ctx, concurrency 8
 <p>Everything below is registered today — <code>onpar --help</code> is the authority, and this
   list is checked against it by a test.</p>
 <pre><span class="c">## start here</span>
-<span class="u">onpar</span>              no verb: describe what you are building, answer one question at a time
+<span class="u">onpar start</span>        what a bare onpar runs: say what you want to build, four agents plan it
+  --plain, --technical   everyday words (default), or tokens, settings and arithmetic
+  --json                 the machine, the choices and the next commands as one object
 <span class="u">onpar doctor</span>       is this machine ready for the whole loop? gateway, extension, engine
 <span class="u">onpar learn</span>        inference in five tracks, every figure from this machine
   basics … hosting       the five tracks; add a number for one lesson

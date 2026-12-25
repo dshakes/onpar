@@ -1,5 +1,5 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 860 396" width="860" height="396" role="img" aria-labelledby="t d" font-family="Geist,ui-sans-serif,-apple-system,'Segoe UI',Inter,system-ui,sans-serif">
-<title id='t'>It asks, one question at a time</title><desc id='d'>`onpar` with no arguments. Each question is asked only when the answer would change the plan; the evidence and the assumptions are always shown.</desc>
+<title id='t'>It asks what you want, then four agents plan it</title><desc id='d'>`onpar` with no arguments. Nothing starts or downloads until you choose it.</desc>
 <style>
 :root{--s0:#C8F53C;--s1:#9D8CFF;--s2:#FFB547;--s3:#FF6B5E;--bg:#0B0C0E;--panel:#131518;--ink:#F2F3EE;--ink2:#A0A69B;--muted:#A0A69B;--grid:#3B4047;--on:#0B0C0E;}
 @media (prefers-color-scheme:light){:root:not([data-theme=dark]){--s0:#3B6E00;--s1:#5B45E0;--s2:#9A5B00;--s3:#C4321F;--bg:#F7F7F2;--panel:#FFFFFF;--ink:#0E100C;--ink2:#565B50;--muted:#565B50;--grid:#C3C5B9;--on:#F7F7F2;}}
@@ -7,15 +7,15 @@
 .t{fill:var(--ink);font-size:15px;font-weight:650}.sub{fill:var(--ink2);font-size:11.5px}.lb{fill:var(--ink2);font-size:11px}.ax{fill:var(--muted);font-size:10.5px}.m{font-family:'Geist Mono',ui-monospace,'SF Mono',Menlo,monospace;font-size:10.5px;fill:var(--ink2)}.g{stroke:var(--grid);stroke-width:1}.note{fill:var(--muted);font-size:10.5px;font-style:italic}@keyframes clkpulse{0%,100%{opacity:.45}50%{opacity:1}}@keyframes clkflow{to{stroke-dashoffset:-28}}@keyframes clkpop{0%{opacity:0}3%{opacity:1}92%{opacity:1}100%{opacity:0}}.pulse{animation:clkpulse 2.4s ease-in-out infinite}.flow{animation:clkflow 1.1s linear infinite}.pop{animation:clkpop 6s linear infinite both}@keyframes clkstream{from{transform:translateX(0)}to{transform:translateX(46px)}}@keyframes clklight{0%,12%{opacity:.10}26%,68%{opacity:1}84%,100%{opacity:.10}}.stream{transform-box:fill-box;animation:clkstream 1.15s linear infinite}.light{animation:clklight 3.45s ease-in-out infinite}@media (prefers-reduced-motion:reduce){.pulse,.flow,.pop,.stream,.light{animation:none;opacity:1;transform:none}}
 </style>
 <rect width="860" height="396" fill="var(--bg)"/>
-<text x="28" y="30" class="t">It asks, one question at a time</text>
+<text x="28" y="30" class="t">It asks what you want, then four agents plan it</text>
 <rect x="40" y="80" width="780" height="264" rx="9" fill="var(--panel)"/>
-<text x="66" y="112" class="mono pop" style="animation-delay:0.00s;fill:var(--s0)">> a support chatbot for 20 agents</text>
-<text x="66" y="146" class="mono pop" style="animation-delay:0.75s;fill:var(--ink)">Qwen3 30B-A3B at q8 — 44.2 GB of 96.0 GB. Engine: mlx.</text>
-<text x="66" y="180" class="mono pop" style="animation-delay:1.50s;fill:var(--ink)">understood:  concurrency = 4  (from “20 agents”)</text>
-<text x="66" y="214" class="mono pop" style="animation-delay:2.25s;fill:var(--ink)">assuming:    context = 32,768</text>
-<text x="66" y="248" class="mono pop" style="animation-delay:3.00s;fill:var(--ink)">? How long are the prompts — thousands of tokens, or tens of thousands?</text>
-<text x="66" y="282" class="mono pop" style="animation-delay:3.75s;fill:var(--s0)">> mostly short</text>
-<text x="66" y="316" class="mono pop" style="animation-delay:4.50s;fill:var(--ink)">Nothing you did not ask about would change this.</text>
-<text x="66" y="350" class="mono pop" style="animation-delay:5.25s;fill:var(--ink)">MODEL / MACHINE / ENGINE / RUN — the command, handed over</text>
-<text x="40" y="374" class="note">In a script or a CI step it stays a usage error rather than waiting on input.</text>
+<text x="66" y="112" class="mono pop" style="animation-delay:0.00s;fill:var(--s0)">$ onpar</text>
+<text x="66" y="146" class="mono pop" style="animation-delay:0.75s;fill:var(--ink)">This computer: M4 Max, 128 GB of memory. AI models can use about 96 GB.</text>
+<text x="66" y="180" class="mono pop" style="animation-delay:1.50s;fill:var(--s0)">What do you want to build?   › 1  A chat assistant</text>
+<text x="66" y="214" class="mono pop" style="animation-delay:2.25s;fill:var(--ink)">✓ Profiler  a chat assistant, for 4 people at once</text>
+<text x="66" y="248" class="mono pop" style="animation-delay:3.00s;fill:var(--ink)">✓ Scout     21 models can do this here. Qwen3.5 122B-A10B is the largest.</text>
+<text x="66" y="282" class="mono pop" style="animation-delay:3.75s;fill:var(--ink)">✓ Tuner     MLX is the right program to run it with here.</text>
+<text x="66" y="316" class="mono pop" style="animation-delay:4.50s;fill:var(--ink)">⚠ Critic    It will run. As good as the paid AI? Not proven.</text>
+<text x="66" y="350" class="mono pop" style="animation-delay:5.25s;fill:var(--ink)">What next?  1 Start it   2 Start a smaller one   3 Open the app</text>
+<text x="40" y="374" class="note">In a script or a CI step it never prompts: it prints the machine and the next commands.</text>
 </svg>

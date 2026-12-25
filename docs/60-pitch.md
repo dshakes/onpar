@@ -130,7 +130,7 @@ Pricing anchors to spend migrated, not seats. The north-star metric is dollars o
 
 ## Status
 
-**Beta, built in the open.** Version 1.7.0. 3584 tests (3236 Python, 348 Rust). 32 ADRs. All three distributions are on PyPI. See [GA readiness](95-ga-readiness.md) for the ranked blockers.
+**Beta, built in the open.** Version 1.7.0. 3587 tests (3239 Python, 348 Rust). 32 ADRs. All three distributions are on PyPI. See [GA readiness](95-ga-readiness.md) for the ranked blockers.
 
 onpar has served models on an NVIDIA L40S, an L4 and four L4s in a real Kubernetes cluster, on one day ([runs](guide/_runs/aws-second-run-2026-12-25/)). It has not run on AMD, Intel or TPU hardware, or routed with llm-d.
 
