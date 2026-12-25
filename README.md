@@ -10,7 +10,15 @@ onpar crew "a support chat assistant for 40 people"
 
 <img src="docs/assets/crew-live.svg" alt="Four agents work through one goal in turn: Profiler, Scout, Tuner, Critic. Each shows the result onpar printed for an Apple M4 Max." width="100%">
 
-[**Try it in your browser**](https://dshakes.github.io/onpar/) · [Learn how it works](https://dshakes.github.io/onpar/learn/) · [Docs](https://dshakes.github.io/onpar/docs/) · [![status](https://img.shields.io/badge/status-beta-C8F53C?style=flat-square)](#what-is-not-proven) [![tests](https://img.shields.io/badge/tests-3587-3B6E00?style=flat-square)](#details)
+[**Try it in your browser**](https://dshakes.github.io/onpar/) · [Learn how it works](https://dshakes.github.io/onpar/learn/) · [Docs](https://dshakes.github.io/onpar/docs/) · [![status](https://img.shields.io/badge/status-beta-C8F53C?style=flat-square)](#what-is-not-proven) [![tests](https://img.shields.io/badge/tests-3596-3B6E00?style=flat-square)](#details)
+
+<table><tr>
+<td width="33%"><a href="https://dshakes.github.io/onpar/demos/#start"><img src="site/assets/demos/start.gif" alt="Typing onpar and choosing a chat assistant. Four agents plan it and say what is not proven."></a><br>Ask, get a plan</td>
+<td width="33%"><a href="https://dshakes.github.io/onpar/demos/#app-use"><img src="site/assets/demos/app-use.gif" alt="A prompt sent in the app. The reply streams in with its timing."></a><br>Send it a prompt</td>
+<td width="33%"><a href="https://dshakes.github.io/onpar/demos/#prove"><img src="site/assets/demos/prove.gif" alt="197 test requests replayed. The receipt shows one task proven and six not."></a><br>Test it against the paid model</td>
+</tr></table>
+
+Recorded on a real machine, not staged. [**Watch all six demos**](https://dshakes.github.io/onpar/demos/) · [Check every claim yourself](docs/trust.md)
 
 ## It runs on real hardware
 
@@ -31,7 +39,7 @@ onpar crew "a support chat assistant for 40 people"
 
 <img src="docs/assets/proof.svg" alt="Seven tasks with 95% intervals against a 90% bar. One clears it." width="100%">
 
-A scripted test of 197 requests, not a customer's traffic. One task may move. The rest stays with the paid model.
+A test of 197 requests (196 from a script, one typed by hand), not a customer's traffic. One task may move. The rest stays with the paid model.
 
 ## What is not proven
 
@@ -163,10 +171,10 @@ The open model then gets a copy of each request, and after that 5%, 25%, 50% and
 ```bash
 cargo test --all                                   # 348 Rust
 cargo clippy --all-targets -- -D warnings
-uv run --with pytest --with pyyaml --python 3.13 pytest -q   # 3239 Python
+uv run --with pytest --with pyyaml --python 3.13 pytest -q   # 3248 Python
 ```
 
-**3587 tests.** 3239 Python, 348 Rust. Read [`CLAUDE.md`](CLAUDE.md) before you contribute. Report a vulnerability privately, as [SECURITY.md](SECURITY.md) describes.
+**3596 tests.** 3248 Python, 348 Rust. Read [`CLAUDE.md`](CLAUDE.md) before you contribute. Report a vulnerability privately, as [SECURITY.md](SECURITY.md) describes.
 
 </details>
 

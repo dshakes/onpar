@@ -8,7 +8,10 @@ solver, the planner, the interval arithmetic and excerpts of the recordings in
     fit-explorer.json   every sizing, as `onpar fit` prints it (the lab reads it)
     data/crew.json      a real `crew.conduct` run for every machine and goal
     data/memory.json    weights, KV cache and overhead for the memory explorer
-    data/proof.json     the per-task intervals of the recorded `onpar prove` run
+    data/proof.json     the per-task intervals of the recorded `onpar prove` run, with
+                        the interval function's answer for n right out of n, and the
+                        gate's own stages
+    data/replay.json    the recorded guided start, line for line
 
 and, between markers in site/index.html, the machine grid. The page only draws
 these. It adds three of the solver's numbers together at most, and this script
@@ -817,10 +820,10 @@ PLAIN = {
     "structured JSON": "Filling in structured data",
     "tool-calling (2 tools) · empty response": "Calling the right tool",
     "tools offered, unused · free text": "Answering without a tool",
-    "free text #1": "Written answers, group 1",
-    "free text #2": "Written answers, group 2",
-    "free text #3": "Written answers, group 3",
-    "free text #4": "Written answers, group 4",
+    "free text #1": "Writing, group 1",
+    "free text #2": "Writing, group 2",
+    "free text #3": "Writing, group 3",
+    "free text #4": "Writing, group 4",
 }
 
 
@@ -863,7 +866,13 @@ def proof() -> dict:
     # Proven means the whole interval clears the bar; the page draws exactly that.
     assert all((t["low"] >= bar) == t["proven"] for t in tasks)
     tasks.sort(key=lambda t: (not t["proven"], -t["low"]))
+    from onpar.prove.gate import LADDER
+    from onpar.prove.stats import wilson
+
     return {
+        # How the range narrows when every answer is right: [answers, low end in %].
+        "perfect": [[n, round(wilson(n, n).low * 100)] for n in (5, 10, 20, 40, 80, 160)],
+        "stages": [s.percent for s in LADDER],
         "bar": bar,
         "incumbent": figures["incumbent"],
         "candidate": figures["candidate"],
@@ -900,7 +909,7 @@ def machine_grid() -> str:
             path, _, what = VERIFIED[p.id]
             big.append(
                 f'<a class="hw-run" href="{run_url(path)}">{use}<b>{name}</b>'
-                f'<span class="ok">Run on it</span><span class="sr">{escape(what)}</span></a>'
+                f'<span class="ok">Ran<span class="sr"> on it: {escape(what)}</span></span></a>'
             )
         else:
             small.append(
@@ -912,12 +921,13 @@ def machine_grid() -> str:
     assert (RUNS / path).read_text().count("Worker_TP") >= 4
     big.append(
         f'<a class="hw-run" href="{run_url(path)}"><svg class="ill" aria-hidden="true">'
-        '<use href="#i-gpus"/></svg><b>4× NVIDIA L4</b><span class="ok">Run on it</span></a>'
+        '<use href="#i-gpus"/></svg><b>4× NVIDIA L4</b>'
+        '<span class="ok">Ran<span class="sr"> on it</span></span></a>'
     )
     return (
         f'<div class="hw-big">{"".join(big)}</div>\n'
         f'<ul class="hw-small" aria-label="{len(small)} more machines sized from the catalogue" '
-        f'data-sum="{len(small)} more machines it can size"'
+        f'data-sum="{len(small)} more it can size"'
         ">"
         f"{''.join(small)}</ul>"
     )
@@ -935,14 +945,95 @@ def engine_row() -> str:
             assert (RUNS / path).exists(), path
             out.append(
                 f'<li><a href="{run_url(path)}"><b>{name}</b><span>{what}</span>'
-                '<span class="ok">Run</span></a></li>'
+                '<span class="ok"><span class="sr">Run</span></span></a></li>'
             )
         else:
             out.append(
-                f'<li><div><b>{name}</b><span>{what}</span><span class="no">Not run yet</span>'
+                f'<li><div><b>{name}</b><span>{what}</span><span class="no">Not run</span>'
                 "</div></li>"
             )
     return f'<ul class="engines">{"".join(out)}</ul>'
+
+
+def bento(mem: dict, pro: dict) -> str:
+    """The "what you get" tiles. Each one is finished here with real figures and carries
+    the rest of its series in `data-steps`, so the page animates without a request."""
+    from html import escape
+
+    mid, model = "rtx-5090", "gpt-oss-20b"
+    m = next(x for x in mem["machines"] if x["id"] == mid)
+    mod = next(x for x in mem["models"] if x["id"] == model)
+    ci = MEM_CONTEXTS.index(32_768)
+    steps = []
+    for ni, conc in enumerate(MEM_CONCURRENCY):
+        g = m["engine"]
+        e = g[ci * len(MEM_CONCURRENCY) + ni] if len(g) > 1 else g[0]
+        w, over = mod["parts"][e]["q4"]
+        steps.append([conc, *(round(x, 1) for x in (w, mod["kv"][ci][ni], over))])
+    fits = [s for s in steps if sum(s[1:]) <= m["usable"]]
+    assert fits and len(fits) < len(steps), "the tile should show a fit and a refusal"
+    conc, w, k, over = fits[-1]
+    top = max(sum(s[1:]) for s in steps)
+
+    def js(x: object) -> str:
+        return escape(json.dumps(x, separators=(",", ":")))
+
+    def pct(x: float) -> str:
+        return f"{100 * x / top:.1f}%"
+
+    n, low = next(p for p in pro["perfect"] if p[1] >= pro["bar"])
+    stages = pro["stages"]
+    dial = "".join(
+        f'<path class="d{" on" if i <= 2 else ""}" pathLength="100" d="M14 70A56 56 0 0 1 126 70" '
+        f'stroke-dasharray="{max(b - a, 5) - 1.5:g} 200" stroke-dashoffset="{-a:g}"/>'
+        for i, (a, b) in enumerate(zip([0, *stages[1:-1]], stages[1:], strict=True))
+    )
+    orbs = "".join(
+        f'<svg class="ill" aria-hidden="true"><use href="#i-{r}"/></svg>'
+        for r in ("profiler", "scout", "tuner", "critic")
+    )
+    tiles = (
+        ("wide", "#memory", "Know it fits first",
+         f'<div class="b-mem" data-steps="{js(steps)}" data-usable="{m["usable"]:g}" '
+         f'data-top="{top:g}"><div class="b-bar"><i class="w" style="width:{pct(w)}"></i>'
+         f'<i class="k" style="width:{pct(k)}"></i><i class="o" style="width:{pct(over)}"></i>'
+         f'<s style="left:{pct(m["usable"])}"></s></div><p><b>{conc} at once</b> '
+         f'<span>{w + k + over:.1f} of {m["usable"]:g} GB</span></p></div>'
+         f'<small>{escape(mod["name"].split(" (")[0])} on {escape(m["name"])}</small>'),
+        ("wide", "#proof", "Proof that tightens",
+         f'<div class="b-proof" data-steps="{js(pro["perfect"])}" data-bar="{pro["bar"]}">'
+         f'<div class="b-line"><i style="left:{low}%"></i><s style="left:{pro["bar"]}%"></s></div>'
+         f'<p><b>{n} of {n} right</b> <span>at least {low}%</span></p></div>'
+         f'<small>95% interval, {pro["bar"]}% bar</small>'),
+        ("", "learn/#agents", "Four agents, one plan",
+         f'<div class="b-crew">{orbs}<em></em></div>'),
+        ("", "#stop-move", "Move gradually",
+         f'<div class="b-dial" data-steps="{js(stages)}"><svg viewBox="0 0 140 84" '
+         f'aria-hidden="true">{dial}<path class="n" d="M70 70V26"/><circle cx="70" cy="70" '
+         f'r="6"/></svg><b>{stages[2]}%</b></div>'),
+        ("", "#install", "Stays on your machine",
+         '<div class="b-home"><svg class="ill" aria-hidden="true"><use href="#i-laptop"/></svg>'
+         "<em></em><em></em><em></em></div>"),
+    )  # fmt: skip
+    return (
+        '<ul class="bento">'
+        + "".join(
+            f'<li class="{cls}"><a class="tile glow" href="{href}"><h3>{title}</h3>{body}</a></li>'
+            for cls, href, title, body in tiles
+        )
+        + "</ul>"
+    )
+
+
+def replay() -> dict:
+    """The recorded guided start. The page types it out; it does not write any of it."""
+    path = "start-interactive.txt"
+    *lines, foot = (RUNS / path).read_text().rstrip().split("\n")
+    m = re.fullmatch(r"# recorded (\S+) on (.+) · (onpar \S+)", foot)
+    assert m and lines[0] == "$ onpar" and not any("/Users/" in x for x in lines)
+    while not lines[-1].strip():
+        lines.pop()
+    return {"lines": lines, "date": m[1], "on": m[2], "version": m[3], "source": run_url(path)}
 
 
 def write_page_data() -> None:
@@ -951,11 +1042,13 @@ def write_page_data() -> None:
     from illustrations import PAGE, inject
 
     DATA.mkdir(parents=True, exist_ok=True)
-    for name, payload in (("crew", crew()), ("memory", memory()), ("proof", proof())):
+    made = {"crew": crew(), "memory": memory(), "proof": proof(), "replay": replay()}
+    for name, payload in made.items():
         text = json.dumps(payload, separators=(",", ":"), ensure_ascii=False)
         (DATA / f"{name}.json").write_text(text)
         print(f"  data/{name}.json  {len(text) / 1024:.0f} KB")
     if "<!-- gen:machines -->" in PAGE.read_text():
+        inject(PAGE, "bento", bento(made["memory"], made["proof"]))
         inject(PAGE, "machines", machine_grid())
         inject(PAGE, "engines", engine_row())
 

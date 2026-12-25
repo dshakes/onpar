@@ -20,6 +20,7 @@
   --accent-text:#C8F53C;
   --accent-wash:#1C2210;
   --violet:#9D8CFF;
+  --mark-open:#C8F53C;
   --amber:#FFB547;
   --red:#FF6B5E;
   --font-sans:Geist,ui-sans-serif,-apple-system,'Segoe UI',system-ui,sans-serif;
@@ -82,6 +83,7 @@
   --accent-text:#3B6E00;
   --accent-wash:#EEF8D0;
   --violet:#5B45E0;
+  --mark-open:#5C9A00;
   --amber:#9A5B00;
   --red:#C4321F;
 }
@@ -100,6 +102,7 @@
     --accent-text:#3B6E00;
     --accent-wash:#EEF8D0;
     --violet:#5B45E0;
+    --mark-open:#5C9A00;
     --amber:#9A5B00;
     --red:#C4321F;
   }

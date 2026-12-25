@@ -231,7 +231,9 @@ def test_a_colour_means_one_thing():
 
 
 def test_the_mark_moves_only_while_something_works():
-    assert CSS.count("drift 1.4s") == 1 and "[data-busy] .logo .wave{" in CSS
+    mark = CSS.split("/* gen:mark */")[1].split("/* /gen:mark */")[0]
+    rules = re.findall(r"([^{}\n]+)\{animation:", mark)
+    assert rules and all(s.startswith("[data-busy] .logo ") for r in rules for s in r.split(","))
     assert "dataset.busy = ''" in JS and "delete document.documentElement.dataset.busy" in JS
 
 

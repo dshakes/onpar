@@ -1,0 +1,45 @@
+$ python3 tools/egress_check.py --with llama-3.1-8b
+
+  onpar 1.8.0, Darwin, cut off with sandbox-exec
+
+  ok    a plain connection to 1.1.1.1 is refused
+          asked for: nothing
+  ok    onpar version   (exit 0)
+          asked for: nothing
+  ok    onpar   (exit 0)
+          asked for: nothing
+  ok    onpar fit --context 32k --concurrency 8   (exit 0)
+          asked for: nothing
+  ok    onpar fit --explain qwen3-30b-a3b --context 32k --concurrency 8   (exit 0)
+          asked for: nothing
+  ok    onpar where qwen3-30b-a3b   (exit 0)
+          asked for: nothing
+  ok    onpar models   (exit 0)
+          asked for: nothing
+  ok    onpar doctor   (exit 0)
+          asked for: nothing
+  ok    onpar learn basics 1 --no-quiz   (exit 0)
+          asked for: nothing
+  ok    onpar crew "a support chat assistant for 40 people"   (exit 0)
+          asked for: nothing
+  ok    onpar build "support assistant for 20 agents" --context 32k --concurrency 8   (exit 0)
+          asked for: nothing
+  ok    onpar cache   (exit 0)
+          asked for: nothing
+  ok    onpar ui: open Home, plan a goal, read Explore and Prove
+          asked for: nothing
+  ok    onpar ui: start llama-3.1-8b on mlx, from the copy on disk   (ready)
+          asked for: nothing
+  ok    onpar ui: start llama-3.1-8b on mlx, with HF_HUB_OFFLINE=1   (ready)
+          asked for: nothing
+  ok    onpar ui: send it one prompt   (11 words back)
+          asked for: nothing
+
+  and one that is supposed to ask, to show that asking is noticed:
+
+  ok    onpar catalog-add Qwen/Qwen3-4B --params-b 4 --license Apache-2.0 --network   (exit 1)
+          asked for: proxy huggingface.co:443
+
+  passed
+
+# recorded 2026-12-25 on M4 Max · 128 GB · onpar 1.8.0, from the source at 8ac50c8 plus the offline fix
