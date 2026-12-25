@@ -17,7 +17,7 @@ You should not have to believe any of this. Every claim below says how it was ch
 ## Every claim, and how it was checked
 
 <!-- gen:ledger -->
-### Measured: 9
+### Measured: 10
 
 It was run on a real computer. The evidence is the recording, unless the limit says otherwise.
 
@@ -32,6 +32,7 @@ It was run on a real computer. The evidence is the recording, unless the limit s
 | One of seven tasks passed, so 20% of the requests may move | [prove.txt](guide/_runs/prove.txt), [receipt.txt](guide/_runs/receipt.txt), [figures.json](guide/_runs/figures.json) | 2026-12-25, Apple M4 Max, 128 GB | The requests come from a script, not from customers. The one pass would not survive a correction for testing seven tasks. |
 | The gateway adds 0.07 ms at the 95th percentile | [latency.rs](../onpar-gateway/tests/latency.rs), [20-prd.md](20-prd.md) | one computer, over loopback | A lower bound: there was no real network. The figure is written in the requirements page. No saved recording holds it, but the test measures it again. |
 | Sizing and planning send nothing out, in the terminal or the app | [demo-egress.txt](guide/_runs/demo-egress.txt), [egress_check.py](../tools/egress_check.py) | 2026-12-25, Apple M4 Max, 128 GB | Eleven commands and the app, on macOS. Starting a model already on disk was checked for MLX, llama.cpp and Ollama, not for vLLM or SGLang. The Linux method has not been run. |
+| An agent can start and stop a model here, only if you allow it | [mcp-start.txt](guide/_runs/mcp-start.txt), [test_mcp_protocol.py](../tests/test_mcp_protocol.py) | 2026-12-25, Apple M4 Max, 128 GB | One model already on disk, on MLX, called by a script. The speed it read was refused, because the computer was busy. |
 
 ### Computed estimate: 4
 
@@ -44,7 +45,7 @@ Arithmetic. It has not been checked by running it.
 | Will it fit, for 48 machines | [fit-explorer.json](../site/assets/fit-explorer.json), [site_data.py](../tools/site_data.py) | arithmetic only | Three NVIDIA setups and one Mac have been run. The rest are sums. |
 | A saving of $2,506 to $2,530 a month | [cost.py](../src/onpar/prove/cost.py), [test_cost.py](../tests/test_cost.py) | arithmetic only | An example with made-up costs. Nobody has saved this. |
 
-### Tested on stubs only: 7
+### Tested on stubs only: 9
 
 An automated test checks it, against test servers or made-up input.
 
@@ -57,6 +58,8 @@ An automated test checks it, against test servers or made-up input.
 | No agent tool can move traffic | [test_agent_surfaces.py](../tests/test_agent_surfaces.py), [test_mcp_resources.py](../tests/test_mcp_resources.py) | in the test suite | An agent that can type in your terminal can run the same commands you can. |
 | The command onpar writes keeps working without onpar | [vllm.rs](../onpar-core/src/runtime/vllm.rs), [06-cmd.txt](guide/_runs/aws-l40s-2026-12-25/06-cmd.txt) | in the test suite | vLLM and SGLang started from the printed command. No recording removes onpar first. |
 | Looking at the results many times does not raise the error rate | [test_migrate.py](../tests/test_migrate.py), [ADR-0021](adr/0021-an-advance-pays-for-every-look.md) | in the test suite | A simulation of thirty looks. |
+| The model you pay for now can come from sixteen kinds of API | [test_providers.py](../tests/test_providers.py), [50-providers.md](guide/reference/50-providers.md) | in the test suite | No request has been sent to any paid API. Each of these was tested against a local server that replays its documented reply: openai, openai-responses, anthropic, gemini, vertex, bedrock, azure, mistral, cohere, xai, deepseek, groq, together, fireworks, openrouter, compatible. |
+| onpar adds itself to twelve coding agents | [test_clients.py](../tests/test_clients.py), [mcp-install.txt](guide/_runs/mcp-install.txt), [mcp-inspector.txt](guide/_runs/mcp-inspector.txt) | in the test suite | The files were written in temporary folders, in the shape each project documents. The server was driven by the MCP Inspector and a script, not from inside those agents. |
 
 ### Not verified: 6
 
@@ -174,7 +177,7 @@ Most of this will matter to you more than anything above.
 ## How it is built and checked
 
 <!-- gen:tests -->
-- **Tests.** 3,639 automated tests: 3,291 in Python and 348 in Rust. They run on every pull request. Most use made-up input. They show that the code does what its author meant, not that it suits you.
+- **Tests.** 3,820 automated tests: 3,472 in Python and 348 in Rust. They run on every pull request. Most use made-up input. They show that the code does what its author meant, not that it suits you.
 <!-- /gen:tests -->
 
 - **Review.** AI agents review each pull request. A blocking finding fails a required check. A person merges. The agents are not independent auditors, and they have missed defects.

@@ -9,10 +9,11 @@ read a file of replies somebody else had already gathered. This module is the
 one, explicit step between them.
 
 **Egress is the whole risk here, so it is the whole design.** One destination,
-named by the caller. No credential is ever read from the environment — if the
-endpoint needs auth, the caller passes the header value in, because a tool that
-goes looking for anything shaped like a token will eventually find one and send
-it to a host the user did not intend.
+named by the caller. This module never reads a credential from the environment —
+if the endpoint needs auth, the caller passes the header value in, or a
+:class:`~onpar.providers.Connection` to a provider the user named (ADR-0033),
+because a tool that goes looking for anything shaped like a token will
+eventually find one and send it to a host the user did not intend.
 
 ## Failure is data
 
@@ -82,6 +83,7 @@ from pathlib import Path
 from typing import Any
 
 from ..events import event
+from ..providers import Connection, Unsendable, stream_events
 from ..term import printable
 from .graders import EvalItem
 from .judge import Comparison, JudgeFn, Reply, unmarked
@@ -89,6 +91,7 @@ from .judge import Comparison, JudgeFn, Reply, unmarked
 __all__ = [
     "Collected",
     "Collection",
+    "check",
     "collect",
     "demo",
     "endpoint_ask",
@@ -195,6 +198,8 @@ class Collection:
     #: Items replayed without their captured conversation — user text alone,
     #: no system prompt, no tools. Zero is the faithful case.
     unfaithful: int = 0
+    #: What a named provider's request could not carry, in its own words.
+    notes: tuple[str, ...] = ()
 
     @property
     def asked(self) -> int:
@@ -261,6 +266,7 @@ class Collection:
                 f"as bare user text — without the system prompt or tools the incumbent saw. "
                 f"Re-run `onpar distill` to record them."
             )
+        out += [f"    note: {note}" for note in self.notes]
         if n := self.inline_think:
             out.append(
                 f"    {n} replies carried an inline <think> block; the answer after it was "
@@ -358,8 +364,37 @@ class _NoRedirect(urllib.request.HTTPRedirectHandler):
 OPENER = urllib.request.build_opener(_NoRedirect)
 
 
-def _once(url: str, payload: bytes, headers: dict[str, str], timeout: float) -> dict[str, Any]:
-    """One POST. Raises :class:`_Retry` for 429/5xx, :class:`_Failed` otherwise."""
+def _via(conn: Connection, payload: bytes, timeout: float) -> dict[str, Any]:
+    """One POST to a named provider, translated both ways, its key kept out of everything.
+
+    Built per attempt: an AWS signature carries the time it was made. A model that
+    refuses the temperature is asked once more without one, and the report says so.
+    """
+    body = json.loads(payload)
+    try:
+        while True:
+            url, raw, headers = conn.request(body)
+            try:
+                return conn.reply(_once(url, raw, _headers(headers), timeout, conn.scrub))
+            except _Failed as e:
+                if not (str(e).startswith("HTTP 400") and conn.refuses_temperature(str(e))):
+                    raise
+    except Unsendable as e:
+        raise _Failed(conn.scrub(str(e))) from None
+
+
+def _once(
+    url: str,
+    payload: bytes,
+    headers: dict[str, str],
+    timeout: float,
+    scrub: Callable[[str], str] = str,
+) -> dict[str, Any]:
+    """One POST. Raises :class:`_Retry` for 429/5xx, :class:`_Failed` otherwise.
+
+    `scrub` runs over everything the server said, before any of it is kept: a
+    reply or an error page can quote the credential it was sent.
+    """
     req = urllib.request.Request(url, data=payload, headers=headers, method="POST")  # noqa: S310
     try:
         with OPENER.open(req, timeout=timeout) as resp:
@@ -367,10 +402,11 @@ def _once(url: str, payload: bytes, headers: dict[str, str], timeout: float) -> 
     except urllib.error.HTTPError as e:
         if 300 <= e.code < 400:
             raise _Failed(
-                f"HTTP {e.code} redirect to {e.headers.get('Location')} refused — "
+                f"HTTP {e.code} redirect to {scrub(str(e.headers.get('Location')))} refused — "
                 f"point the endpoint at the final URL"
             ) from e
-        detail = (e.read() or b"")[:DETAIL_CHARS].decode("utf-8", "replace").strip()
+        # Scrubbed before it is cut: half a key past the cut would not match.
+        detail = scrub((e.read() or b"").decode("utf-8", "replace"))[:DETAIL_CHARS].strip()
         text = f"HTTP {e.code}" + (f" — {detail}" if detail else "")
         # 4xx other than 429 is our request being wrong; sending it again is spend
         # with no chance of a different answer.
@@ -387,9 +423,10 @@ def _once(url: str, payload: bytes, headers: dict[str, str], timeout: float) -> 
         raise _Failed(f"{UNREACHABLE} {url} — {e}") from e
 
     try:
-        body = json.loads(raw.decode("utf-8", "replace"))
+        said = scrub(raw.decode("utf-8", "replace"))
+        body = json.loads(said)
     except json.JSONDecodeError as e:
-        raise _Failed(f"reply is not JSON: {raw[:DETAIL_CHARS]!r}") from e
+        raise _Failed(f"reply is not JSON: {said.encode()[:DETAIL_CHARS]!r}") from e
     if not isinstance(body, dict):
         raise _Failed(f"reply is not a JSON object: {type(body).__name__}")
     return body
@@ -501,6 +538,7 @@ def _ask(
     retries: int,
     backoff: float,
     sleep: Callable[[float], None],
+    via: Connection | None = None,
 ) -> Collected:
     """One request, retried where retrying can help. Never raises.
 
@@ -513,7 +551,7 @@ def _ask(
     last = ""
     for attempt in range(retries + 1):
         try:
-            body = _once(url, payload, headers, timeout)
+            body = _via(via, payload, timeout) if via else _once(url, payload, headers, timeout)
             text, calls = _reply(body)
             text, inline = _strip_inline_think(text)
             # An inline block that never closed is the inline form of a reasoning-
@@ -723,7 +761,7 @@ def request_body(
 def collect(
     items: list[EvalItem],
     *,
-    base: str,
+    base: str = "",
     model: str,
     side: str = "candidate",
     headers: dict[str, str] | None = None,
@@ -736,6 +774,7 @@ def collect(
     sleep: Callable[[float], None] = time.sleep,
     resume: Path | None = None,
     on_progress: Callable[[Progress], None] | None = None,
+    via: Connection | None = None,
 ) -> Collection:
     """Send every item's prompt to one OpenAI-compatible endpoint and collect the replies.
 
@@ -763,6 +802,8 @@ def collect(
             (NFR-2), and the file holds the same prompts and replies the eval
             set on disk already holds, so it inherits its redaction and no new
             class of data reaches the disk.
+        via: a named provider to ask instead. `base` and `headers` are then its
+            own, and requests and replies are translated to and from its shape.
 
     Returns:
         A :class:`Collection`. Items that failed are in `failures`, not in
@@ -781,7 +822,11 @@ def collect(
         raise ValueError(f"workers must be at least 1, got {workers}")
     if retries < 0:
         raise ValueError(f"retries cannot be negative, got {retries}")
-    url = chat_url(base)
+    if via:
+        base = via.base
+    url = "" if via else chat_url(base)
+    # Two providers can share an address (OpenAI's two APIs do) and are two questions.
+    asked_of = f"{via.row['id']} {base}" if via else base
 
     def payload_of(item: EvalItem) -> bytes:
         return json.dumps(
@@ -803,7 +848,7 @@ def collect(
 
     # What was already paid for. Keyed by the whole question, so a rerun against
     # a different model or endpoint reuses nothing.
-    keys = [_cache_key(base=base, model=model, side=side, item=i) for i in items]
+    keys = [_cache_key(base=asked_of, model=model, side=side, item=i) for i in items]
     cached = _load_resume(resume) if resume else {}
     todo = [(n, item) for n, item in enumerate(items) if keys[n] not in cached]
 
@@ -834,6 +879,7 @@ def collect(
                 total=len(items),
                 done=done,
                 ledger=ledger,
+                via=via,
             )
     finally:
         if ledger is not None:
@@ -849,6 +895,7 @@ def collect(
         items=tuple(_filled(i, c, side) for i, c in zip(items, replies, strict=True) if c.ok),
         seconds=time.monotonic() - started,
         unfaithful=unfaithful,
+        notes=tuple(sorted(via.notes)) if via else (),
     )
 
 
@@ -893,6 +940,7 @@ def _run(
     total: int,
     done: int,
     ledger: Any,
+    via: Connection | None = None,
 ) -> None:
     """Ask for everything not already in hand, filling `ordered` in place."""
     failed = 0
@@ -916,6 +964,7 @@ def _run(
             retries=retries,
             backoff=backoff,
             sleep=sleep,
+            via=via,
         )
         with gate:
             if reply.ok:
@@ -1051,13 +1100,14 @@ def _winner(text: str) -> str:
 
 def endpoint_ask(
     *,
-    base: str,
+    base: str = "",
     model: str,
     headers: dict[str, str] | None = None,
     timeout: float = DEFAULT_TIMEOUT,
     retries: int = DEFAULT_RETRIES,
     backoff: float = DEFAULT_BACKOFF,
     sleep: Callable[[float], None] = time.sleep,
+    via: Connection | None = None,
 ) -> Callable[[list[dict[str, Any]], list[dict[str, Any]]], tuple[str, tuple[dict[str, Any], ...]]]:
     """A :data:`~.replay.Ask` over the same wire as :func:`collect`.
 
@@ -1067,7 +1117,7 @@ def endpoint_ask(
     file every byte leaves from. A failed round trip is an empty answer with no
     calls, which the replay reads as a divergence rather than raising mid-session.
     """
-    url = chat_url(base)
+    url = "" if via else chat_url(base)
     request_headers = _headers(headers)
 
     def ask(
@@ -1090,6 +1140,7 @@ def endpoint_ask(
             retries=retries,
             backoff=backoff,
             sleep=sleep,
+            via=via,
         )
         return (got.text, got.tool_calls) if got.ok else ("", ())
 
@@ -1098,13 +1149,14 @@ def endpoint_ask(
 
 def endpoint_judge(
     *,
-    base: str,
+    base: str = "",
     model: str,
     headers: dict[str, str] | None = None,
     timeout: float = DEFAULT_TIMEOUT,
     retries: int = DEFAULT_RETRIES,
     backoff: float = DEFAULT_BACKOFF,
     sleep: Callable[[float], None] = time.sleep,
+    via: Connection | None = None,
 ) -> JudgeFn:
     """A :data:`~.judge.JudgeFn` backed by one OpenAI-compatible endpoint.
 
@@ -1118,6 +1170,7 @@ def endpoint_judge(
             touched unauditable.
         headers: auth, if the endpoint needs it. Passed in, never read from the
             environment.
+        via: a named provider to ask instead of `base`.
 
     Returns:
         A callable :func:`~onpar.prove.run` can be handed directly. It never
@@ -1129,7 +1182,7 @@ def endpoint_judge(
     """
     if not model.strip():
         raise ValueError("a judge model identifier is required for disclosure")
-    url = chat_url(base)
+    url = "" if via else chat_url(base)
     request_headers = _headers(headers)
 
     def payload_of(prompt: str) -> bytes:
@@ -1152,12 +1205,91 @@ def endpoint_judge(
             retries=retries,
             backoff=backoff,
             sleep=sleep,
+            via=via,
         )
         if not got.ok:
             return Reply("", f"judge endpoint: {got.reason}")
         return Reply(_winner(got.text), got.text.strip()[:DETAIL_CHARS])
 
     return ask
+
+
+#: What `onpar providers check` sends. Short, and nothing of anybody's.
+CHECK_PROMPT = "Reply with one word: ready"
+
+#: Statuses that mean this request will never work as asked: the key, the model or the
+#: address is wrong. Everything else is the world's doing and may pass on a retry.
+_WRONG = frozenset({400, 401, 403, 404, 405, 413, 415, 422})
+
+
+def exit_code_for(reason: str) -> int:
+    """A failed request as onpar's exit code: 2, fix the command; 1, retry or report."""
+    words = reason.split()
+    status = words[1] if words[:1] == ["HTTP"] and len(words) > 1 else ""
+    return 2 if status.isdigit() and int(status) in _WRONG else 1
+
+
+def check(
+    conn: Connection, *, stream: bool = False, timeout: float = DEFAULT_TIMEOUT
+) -> dict[str, Any]:
+    """Send one short made-up prompt to a named provider and say what came back.
+
+    Never raises for what the provider did: `ok` is False and `reason` says why.
+    """
+    body = {"model": conn.model, "messages": [{"role": "user", "content": CHECK_PROMPT}]}
+    started = time.monotonic()
+    out: dict[str, Any] = {"provider": conn.row["id"], "model": conn.model, "stream": stream}
+    if not stream:
+        got = _ask(
+            "check",
+            json.dumps(body).encode(),
+            url="",
+            headers={},
+            timeout=timeout,
+            retries=0,
+            backoff=0,
+            sleep=time.sleep,
+            via=conn,
+        )
+        return out | {
+            "ok": got.ok,
+            "reason": got.reason,
+            "text": got.text,
+            "served_model": got.served_model,
+            "prompt_tokens": got.prompt_tokens,
+            "completion_tokens": got.completion_tokens,
+            "seconds": got.seconds,
+        }
+    text, usage, first, reason = "", {}, None, ""
+    try:
+        url, payload, headers = conn.request(body, stream=True)
+        req = urllib.request.Request(url, data=payload, headers=_headers(headers), method="POST")  # noqa: S310
+        with OPENER.open(req, timeout=timeout) as resp:
+            for kind, value in stream_events(conn, resp):
+                if kind == "usage":
+                    usage = value
+                    continue
+                first = first or time.monotonic() - started
+                text += value
+        if not text:
+            reason = "the stream held no answer"
+    except urllib.error.HTTPError as e:
+        detail = conn.scrub((e.read() or b"").decode("utf-8", "replace"))[:DETAIL_CHARS]
+        reason = f"HTTP {e.code} — {detail.strip()}"
+    except Unsendable as e:
+        reason = str(e)
+    except OSError as e:  # URLError and TimeoutError are both one
+        reason = f"{UNREACHABLE} {conn.base} — {getattr(e, 'reason', e)}"
+    return out | {
+        "ok": not reason,
+        "reason": conn.scrub(reason),
+        "text": conn.scrub(text),
+        "served_model": "",
+        "prompt_tokens": _int_or_none(usage, "prompt_tokens"),
+        "completion_tokens": _int_or_none(usage, "completion_tokens"),
+        "seconds": time.monotonic() - started,
+        "first_token_seconds": first,
+    }
 
 
 def demo() -> None:

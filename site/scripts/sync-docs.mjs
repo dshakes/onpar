@@ -276,6 +276,55 @@ writeFileSync(
 	].join('\n'),
 );
 
+// llms.txt (https://llmstxt.org) lists the pages for a coding agent; llms-full.txt is
+// their text in one file. Both are written from the pages above, so neither can drift.
+const ORIGIN = 'https://dshakes.github.io';
+const absolute = (t) => t.replace(/(\]\(|(?:src|href)=")(\/onpar\/)/g, `$1${ORIGIN}$2`);
+const llmsLine = (f) => {
+	const about = descOf(f);
+	return `- [${titleOf(f)}](${ORIGIN}${urlOf(f)})${about ? `: ${about}` : ''}`;
+};
+const llmsHead = [
+	'# onpar',
+	'',
+	'> Works out which open-weight LLM runs on your hardware, proves on your own traffic whether it can replace a closed model API, and migrates with a gate and a rollback. A command line, an MCP server, a desktop app and a Python library. Nothing is sent anywhere unless a command says so.',
+	'',
+	'Exit code 1 means the answer is no or something outside failed; 2 means the command was wrong. Speeds are estimates unless `onpar measure` printed them, and `?` means unknown. No tool moves production traffic: a person does.',
+];
+const llmsPages = GUIDE_LABELS.flatMap(([sec, label]) => {
+	const files = guideIn(sec);
+	return files.length ? [{ label, files }] : [];
+});
+mkdirSync(join(SITE, 'public'), { recursive: true });
+writeFileSync(
+	join(SITE, 'public/llms.txt'),
+	[
+		...llmsHead,
+		...llmsPages.flatMap(({ label, files }) => ['', `## ${label}`, '', ...files.map(llmsLine)]),
+		'',
+		'## Optional',
+		'',
+		`- [Every page above in one file](${ORIGIN}${BASE}/llms-full.txt)`,
+		`- [Skills and rule files for coding agents](${GITHUB}/tree/main/integrations)`,
+		`- [All ${adrs.length} architecture decisions](${ORIGIN}${urlOf(adrs[0])})`,
+		...docs.map(llmsLine),
+		'',
+	].join('\n'),
+);
+writeFileSync(
+	join(SITE, 'public/llms-full.txt'),
+	[
+		...llmsHead,
+		...llmsPages.flatMap(({ files }) =>
+			files.map((f) => {
+				const page = convert(f).replace(/^---\n[\s\S]*?\n---\n/, '').replace(/^<!--.*-->$/gm, '');
+				return `\n# ${titleOf(f)}\n\nSource: ${ORIGIN}${urlOf(f)}\n\n${absolute(page).trim()}`;
+			}),
+		),
+		'',
+	].join('\n'),
+);
+
 if (errors.length) {
 	console.error(`sync-docs: ${errors.length} unmappable link(s):\n  ${errors.join('\n  ')}`);
 	process.exit(1);

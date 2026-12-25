@@ -101,6 +101,7 @@ change; removing or renaming one is.
 
 - Tools that start servers or run benchmarks under crew control.
 - An MCP or A2A surface for the crew. The MCP registry stays at eleven
-  read-only tools until this is designed.
+  read-only tools until this is designed. *(Designed in
+  [ADR-0034](0034-an-agent-may-start-a-local-model-if-the-operator-says-so.md).)*
 - Tenant identity, approver identity and an audit log for a hosted control
   plane.

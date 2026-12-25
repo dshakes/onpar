@@ -1,0 +1,51 @@
+$ onpar scan tests/fixtures/scan/py-service
+
+  5 files read, none sent anywhere
+
+  anthropic  (1 call, 1 client, 1 model, 1 dependency)
+    app/llm.py:21  call: messages
+    app/llm.py:4  client: Anthropic SDK
+    app/llm.py:22  model: claude-sonnet-5-6
+    requirements.txt:2  dependency: anthropic
+
+  bedrock  (1 call, 1 client, 1 model)
+    app/llm.py:30  call: converse
+    app/llm.py:9  client: AWS SDK, Bedrock runtime
+    app/llm.py:31  model: anthropic.claude-sonnet-5-6
+
+  groq  (1 call, 1 client, 1 address)
+    app/groq_client.py:4  call: chat.completions
+    app/groq_client.py:1  client: OpenAI SDK
+    app/groq_client.py:3  address: api.groq.com
+
+  openai  (1 call, 1 client, 1 address, 2 model, 1 dependency)
+    app/llm.py:13  call: chat.completions
+    app/llm.py:5  client: OpenAI SDK
+    config.yaml:2  address: api.openai.com
+    config.yaml:1  model: gpt-6.2-sol
+    app/llm.py:14  model: gpt-6.2-sol
+    requirements.txt:1  dependency: openai
+
+  These calls use streaming, tools. The eval set has to cover them.
+
+  Anthropic SDK
+    vLLM, llama.cpp and Ollama also answer Anthropic's /v1/messages: set
+    base_url (or ANTHROPIC_BASE_URL) to the local address without /v1. mlx-lm
+    does not; there the call has to move to the OpenAI SDK.
+
+  AWS SDK, Bedrock runtime
+    No local engine onpar starts answers this API. Move the call to the OpenAI
+    SDK: converse messages become chat messages, and inferenceConfig becomes
+    arguments.
+
+  OpenAI SDK
+    Set base_url (baseURL in JavaScript) to the local address ending in /v1,
+    and change the model name. OPENAI_BASE_URL does the first without a code
+    change.
+
+  Found by pattern, line by line. A call through your own wrapper, or a model
+  name kept outside the code, is not found. No line of code is included, and
+  nothing was sent anywhere.
+
+  Prove a model on your own traffic before changing any of them: onpar observe
+

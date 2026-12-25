@@ -1,0 +1,54 @@
+$ onpar mcp
+
+  client          found  its file
+  claude-code     -      ~/.claude.json
+  claude-desktop  -      ~/Library/Application Support/Claude/claude_desktop_config.json
+  cursor          yes    ~/.cursor/mcp.json
+  vscode          -      ./.vscode/mcp.json
+  copilot         -      ~/.copilot/mcp-config.json
+  codex           -      ~/.codex/config.toml
+  gemini          -      ~/.gemini/settings.json
+  windsurf        -      ~/.config/devin/mcp_config.json
+  zed             -      ~/.config/zed/settings.json
+  cline           -      ~/.cline/data/settings/cline_mcp_settings.json
+  continue        -      ./.continue/mcpServers/onpar.json
+  opencode        -      ~/.config/opencode/opencode.json
+  aider: Aider documents no MCP support. It reads instructions instead: aider
+  --read skills/onpar/SKILL.md
+  antigravity: Antigravity's stdio entry is not in the documentation onpar
+  checked, so there is nothing confirmed to write.
+
+  See the change:  onpar mcp install --client NAME --print
+  Make it:         onpar mcp install --client NAME
+
+$ onpar mcp install --client cursor --print
+
+  Cursor  (--client cursor)
+    ~/.cursor/mcp.json  (new file)
+      +{
+      +  "mcpServers": {
+      +    "onpar": {
+      +      "type": "stdio",
+      +      "command": "uvx",
+      +      "args": [
+      +        "--from",
+      +        "onpar",
+      +        "onpar-mcp"
+      +      ]
+      +    }
+      +  }
+      +}
+
+  Nothing was written. To add it: onpar mcp install --client NAME
+
+$ onpar mcp install --client codex --print
+
+  Codex  (--client codex)
+    ~/.codex/config.toml  (new file)
+      +[mcp_servers.onpar]
+      +command = "uvx"
+      +args = ["--from", "onpar", "onpar-mcp"]
+    its own command: codex mcp add onpar -- uvx --from onpar onpar-mcp
+
+  Nothing was written. To add it: onpar mcp install --client NAME
+

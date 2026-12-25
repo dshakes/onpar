@@ -15,7 +15,7 @@ expected. Do not attach real captured traffic, keys or tokens.
 
 ## Which versions get fixes?
 
-Only the latest release, currently 1.8.1. There are no maintenance branches and
+Only the latest release, currently 1.9.0. There are no maintenance branches and
 no promised response time.
 
 ## What does the code enforce?

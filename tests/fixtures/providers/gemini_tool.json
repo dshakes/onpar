@@ -1,0 +1,47 @@
+{
+  "source": "https://aistudio.google.com/api-reference/generate-content/generate-content.md",
+  "read": "2026-12-25",
+  "note": "Copied from the page. The completion total is 5 + 64 thinking, which makes the page's own total of 211.",
+  "reply": {
+    "candidates": [
+      {
+        "content": {
+          "parts": [
+            {
+              "functionCall": {
+                "name": "enable_lights",
+                "args": {}
+              }
+            }
+          ],
+          "role": "model"
+        },
+        "finishReason": "STOP",
+        "index": 0
+      }
+    ],
+    "modelVersion": "gemini-3.8-flash",
+    "responseId": "MCP5aKr0Hcuhz7IPnrO_0QU",
+    "usageMetadata": {
+      "candidatesTokenCount": 5,
+      "promptTokenCount": 142,
+      "promptTokensDetails": [
+        {
+          "modality": "TEXT",
+          "tokenCount": 142
+        }
+      ],
+      "thoughtsTokenCount": 64,
+      "totalTokenCount": 211
+    }
+  },
+  "expect": {
+    "dialect": "gemini",
+    "text": "",
+    "tools": [
+      "enable_lights"
+    ],
+    "prompt": 142,
+    "completion": 69
+  }
+}

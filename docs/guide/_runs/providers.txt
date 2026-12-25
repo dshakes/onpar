@@ -1,0 +1,28 @@
+$ onpar providers
+
+  name             chat  stream  tools  vision  usage  prices   key
+  openai           yes   yes     yes    yes     yes    4/4      OPENAI_API_KEY
+  openai-responses yes   yes     yes    yes     yes    4/4      OPENAI_API_KEY
+  anthropic        yes   yes     yes    yes     yes    4/4      ANTHROPIC_API_KEY
+  gemini           yes   yes     yes    yes     yes    4/4      GEMINI_API_KEY
+  vertex           yes   yes     yes    yes     yes    3/3      ONPAR_VERTEX_TOKEN
+  bedrock          yes   yes     yes    yes     yes    3/3      AWS_BEARER_TOKEN_BEDROCK
+  azure            yes   yes     yes    yes     yes    4/4      AZURE_OPENAI_API_KEY
+  mistral          yes   yes     yes    yes     ?      3/3      MISTRAL_API_KEY
+  cohere           yes   yes     yes    yes     yes    0/1      CO_API_KEY
+  xai              yes   yes     yes    yes     yes    2/2      XAI_API_KEY
+  deepseek         yes   yes     yes    ?       yes    2/2      DEEPSEEK_API_KEY
+  groq             yes   yes     yes    yes     ?      3/3      GROQ_API_KEY
+  together         yes   yes     yes    yes     ?      3/3      TOGETHER_API_KEY
+  fireworks        yes   yes     yes    yes     yes    3/3      FIREWORKS_API_KEY
+  openrouter       yes   yes     yes    yes     yes    5/5      OPENROUTER_API_KEY
+  compatible       yes   yes     ?      ?       ?      0/0      ONPAR_API_KEY
+
+  Every row is tested on stubs only: against local stand-in servers that replay
+  each provider's documented shapes, never against the paid API.
+  usage: whether token counts come at the end of a stream. ? is not confirmed.
+  prices: confirmed on the provider's page, of those listed.
+
+  Try yours with one short prompt (this one does call it, and may cost a fraction
+  of a cent): onpar providers check NAME --model MODEL
+

@@ -1,0 +1,35 @@
+> onpar_weights llama-3.1-8b
+  on disk: True, repo mlx-community/Llama-3.1-8B-Instruct-4bit
+> onpar_start_model confirm="yes"
+  error: ValueError: nothing was started. This would run Llama 3.1 8B at q4 from mlx-community/Llama-3.1-8B-Instruct-4bit on mlx, using 22.0 GB of memory. Show the person that, and if they agree call again with confirm set to exactly 'llama-3.1-8b q4 download 0.0 GB'
+> onpar_start_model confirm="llama-3.1-8b q4 download 0.0 GB"
+  state starting
+> onpar_local_status
+  state ready
+> onpar_measure
+
+  mlx-community/Llama-3.1-8B-Instruct-4bit via http://127.0.0.1:PORT/v1
+
+    sample 1     54.49 tok/s decode   ttft     74 ms   127 tokens
+    sample 2     52.28 tok/s decode   ttft     65 ms   127 tokens
+    sample 3     54.22 tok/s decode   ttft     43 ms   127 tokens
+
+    median     54.22 tok/s   spread 4.1%
+
+    before: load 32.49 over 16 cores (2.03/core) · busiest: (names left out)
+    after:  load 33.41 over 16 cores (2.09/core) · busiest: (names left out)
+
+  NOT A MEASUREMENT:
+    · the machine was busy before: load 32.49 over 16 cores (2.03/core) · busiest: (names left out), over 0.80/core — quit the processes named above, or measure on a machine doing nothing else. Note the load average is a one-minute mean, so it lags: a quiet `uptime` a moment before this ran is not evidence the machine stayed quiet during it
+    · the machine was busy after: load 33.41 over 16 cores (2.09/core) · busiest: (names left out), over 0.80/core — quit the processes named above, or measure on a machine doing nothing else. Note the load average is a one-minute mean, so it lags: a quiet `uptime` a moment before this ran is not evidence the machine stayed quiet during it
+
+  The roofline estimate stands. A number taken under these
+  conditions would carry more authority than the estimate and
+  less truth, and it would outlive the conditions that produced
+  it — written into a receipt and trusted next quarter.
+
+> onpar_stop_model with the wrong handle
+  error: ValueError: nothing was stopped. What is running is m…
+> onpar_stop_model
+  state stopped
+client hangs up; server exits 0
