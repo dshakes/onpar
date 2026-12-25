@@ -16,6 +16,7 @@ Sequenced so each phase ships something **independently useful** — no phase is
 - **Two coding agents have driven the server from the inside:** Claude Code and Gemini CLI each called a tool on the installed `onpar-mcp` ([recording](guide/_runs/agents-live.txt)). Limit: the other ten clients have not.
 - **Stopping a model stops all of it.** The engine runs in its own process group and stop signals the group, so a worker forked mid-stop no longer survives. Limit: a harness that kills onpar outright now leaves the engine running.
 - **MCP tools refuse a file that is not an onpar artifact** without quoting any of it, and the installer refuses a config link that points outside your home folder.
+- **A new mark, `strata`:** a brain cut into level sheets of silicon, half violet and half green ([brand](brand/README.md)). The Plain/Technical switch is gone from the landing page; in the app it is a "Show the working" button beside the plan, and in the course it sits above the text it changes.
 - **A security review that runs out of budget says so** in a comment, and its ceiling is higher.
 
 ## What is new in 1.9.0
@@ -38,7 +39,7 @@ Sequenced so each phase ships something **independently useful** — no phase is
 ## What is new in 1.8.0
 
 - **`onpar` with no arguments is a guided start.** It names the machine, asks what you want to build, runs the four agents (Profiler, Scout, Tuner, Critic) and offers the next step. Nothing starts or downloads until you choose it. Recording: [start-interactive.txt](guide/_runs/start-interactive.txt). Limit: run on one Apple silicon Mac. In a script it never prompts and exits 0, where it used to exit 2.
-- **The app shows the agents working.** Home opens on "What do you want to build?" and shows each agent's result with its reasons. A Plain / Technical switch changes the wording. Screenshots: [docs/assets/app](assets/app/). Limit: not checked in the native window, Safari or a screen reader.
+- **The app shows the agents working.** Home opens on "What do you want to build?" and shows each agent's result with its reasons. A Show the working button adds each agent's figures. Screenshots: [docs/assets/app](assets/app/). Limit: not checked in the native window, Safari or a screen reader.
 - **A course you operate.** Sixteen lessons at `/learn/`, each an interactive simulation computed by the solver or labelled as an illustration. Limit: figures with no onpar recording were removed; onpar has never run on a TPU, and training and LoRA advice is a Python API with no command.
 - **New look.** Logo, colours and type across the site, the app and the diagrams ([brand guide](brand/README.md)).
 - **Fixed:** the crew's printed run command dropped the use case, so a plan made for one engine could start another.

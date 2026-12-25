@@ -129,9 +129,11 @@ The page is plain HTML, CSS and one script, under the same policy as before.
   Origin, JSON, size limit. It plans; it starts nothing. The page plays the lines
   slower than they arrived and says so, with the true time. Free text no longer opens
   the one-question conversation in the page; `/api/build` stays for programs.
-- **Plain or technical** is one switch, kept in `~/.onpar/app/settings.json` by
-  `POST /api/wording`. It is the one preference on disk. In plain words the command
-  behind a button is folded, one press away; in technical ones it is open.
+- **Show the working** is a button beside the plan (amended 2026-12-25). It adds each
+  agent's own figures and the arithmetic under the plain words. It replaces a Plain /
+  Technical switch in the corner of every screen, which changed no words at all on six of
+  the eight. The choice is kept in `~/.onpar/app/settings.json` by `POST /api/wording`,
+  and is the one preference on disk. The command behind a button is folded, one press away.
 - **A colour has one meaning**: green is open, fits or measured; violet is the closed,
   paid model; amber is an estimate or not proven; red is refused. The computer's
   own light or dark setting applies until the switch in the corner is pressed.

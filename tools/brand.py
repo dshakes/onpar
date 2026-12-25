@@ -9,7 +9,7 @@ the palette (here) and run it again. Why it looks like this: docs/brand/README.m
     python3 tools/brand.py --raster                 # also the GIFs and og.png (Chrome, ffmpeg)
     python3 tools/brand.py --concept cortex --raster  # switch the logo, everywhere
     python3 tools/brand.py --palette kiln --raster    # switch every colour, everywhere
-    python3 tools/brand.py --sheet                  # docs/brand/concepts.png and concepts3.png
+    python3 tools/brand.py --sheet                  # the contact sheet of every round
 
 Writes the same files to site/assets/brand/ (what the site serves) and
 docs/assets/brand/ (what the README links), plus site/public/favicon.svg for
@@ -37,11 +37,12 @@ import tempfile
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
 import marks
 import marks3
+import marks4
 from marks import LOOP, Concept
 from palettes import PALETTES
 
 ROOT = pathlib.Path(__file__).resolve().parents[1]
-CONCEPTS = marks.CONCEPTS | marks3.CONCEPTS
+CONCEPTS = marks.CONCEPTS | marks3.CONCEPTS | marks4.CONCEPTS
 OUTS = (ROOT / "site" / "assets" / "brand", ROOT / "docs" / "assets" / "brand")
 FAVICON = ROOT / "site" / "public" / "favicon.svg"
 CHOICE = ROOT / "docs" / "brand" / "concept.txt"
@@ -127,9 +128,17 @@ WAYS = {
 }
 
 
-def mark_body(way: str, animated: bool = False, c: Concept | None = None) -> str:
-    text = (c or chosen()).art(*WAYS[way])
-    return text if animated else re.sub(r' class="[a-z]{2}-[^"]*"', "", text)
+def mark_body(
+    way: str, animated: bool = False, c: Concept | None = None, plain: bool = False
+) -> str:
+    """The mark's drawing. `plain` asks for the one with fewer parts, for 30 to 64 px."""
+    c = c or chosen()
+    text = (c.plain if plain and c.plain else c.art)(*WAYS[way])
+    if animated:
+        return text
+    # What a still mark never shows is only weight.
+    text = re.sub(r'<path[^>]* opacity="0"/>', "", text)
+    return re.sub(r' class="[a-z]{2}-[^"]*"', "", text)
 
 
 def small_mark(x: float, y: float, size: float, way: str = "dark") -> str:
@@ -140,10 +149,30 @@ def small_mark(x: float, y: float, size: float, way: str = "dark") -> str:
     )
 
 
-def word(color: str, x: float = WORD_X, base: float = WORD_BASE, scale: float = WORD_SCALE) -> str:
+#: The o cut down the middle, for a mark that is two equal halves. Its outline has points at
+#: the top and bottom of both curves, so each half is those same curves, closed.
+O_LEFT = (
+    "M264 12 Q185 12 126 -22 Q66 -57 34 -120 Q1 -182 1 -267 Q1 -352 34 -414 Q66 -477 126 -512 "
+    "Q185 -546 264 -546 V-442 Q202 -442 168 -396 Q134 -350 134 -267 Q134 -184 168 -138 Q202 -92 "
+    "264 -92 Z "
+)
+O_RIGHT = (
+    "M320 -546 Q399 -546 458 -512 Q517 -477 550 -414 Q582 -352 582 -267 Q582 -182 550 -120 Q517 "
+    "-57 458 -22 Q399 12 320 12 V-92 Q381 -92 415 -138 Q449 -184 449 -267 Q449 -350 415 -396 "
+    "Q381 -442 320 -442 Z "
+)
+
+
+def word(
+    color: str, x: float = WORD_X, base: float = WORD_BASE, scale: float = WORD_SCALE,
+    c: Concept | None = None,
+) -> str:  # fmt: skip
+    d = WORD_D
+    if (c or chosen()).cleft:
+        d = O_LEFT + O_RIGHT + WORD_D[WORD_D.index("M645") :]
     return (
         f'<path transform="translate({x:.3f} {base:.3f}) scale({scale:.5f})" '
-        f'd="{WORD_D}" fill="{color}"/>'
+        f'd="{d}" fill="{color}"/>'
     )
 
 
@@ -164,8 +193,10 @@ def mark_svg(way: str, size: int = 64, animated: bool = False, c: Concept | None
     return svg(size, size, css + mark_body(way, animated, c), vb="0 0 32 32")
 
 
-def lockup_body(way: str, animated: bool = False, c: Concept | None = None) -> str:
-    return mark_body(way, animated, c) + word(WAYS[way][2])
+def lockup_body(
+    way: str, animated: bool = False, c: Concept | None = None, plain: bool = False
+) -> str:
+    return mark_body(way, animated, c, plain) + word(WAYS[way][2], c=c)
 
 
 def lockup_h_svg(way: str, animated: bool = False, c: Concept | None = None) -> str:
@@ -173,9 +204,9 @@ def lockup_h_svg(way: str, animated: bool = False, c: Concept | None = None) -> 
     c = c or chosen()
     w = round(LOCKUP_W)
     if animated:
-        body = motion(c.css) + lockup_body(way, animated, c)
+        body = motion(c.css) + lockup_body(way, animated, c, plain=True)
     else:
-        body = c.small(*WAYS[way]) + word(WAYS[way][2])
+        body = c.small(*WAYS[way]) + word(WAYS[way][2], c=c)
     return svg(w * 3, 96, body, vb=f"0 0 {w} 32")
 
 
@@ -455,21 +486,26 @@ def shoot(page: str, out: pathlib.Path, w: int, h: int) -> None:
     with tempfile.TemporaryDirectory() as tmp:
         src = pathlib.Path(tmp) / "page.html"
         src.write_text(f"<!doctype html><meta charset=utf-8>{page}")
+        out.unlink(missing_ok=True)
         subprocess.run(
             [CHROME, "--headless=new", "--disable-gpu", "--hide-scrollbars",
              f"--user-data-dir={tmp}/profile", f"--window-size={w},{h}",
              f"--screenshot={out}", src.as_uri()],
-            check=True, capture_output=True, timeout=180,
+            capture_output=True, timeout=300,
         )  # fmt: skip
+        # Chrome can write the picture and still exit with an error, so look for the picture.
+        assert out.exists(), f"Chrome did not write {out.name}"
 
 
 def stills(cells: str, count: int) -> str:
     """Script that stops the clock of the i-th `cells` element at the i-th of `count`
-    moments through the loop. Works per group of `count`, so a page can hold many strips."""
+    moments through the loop. Works per group of `count`, so a page can hold many strips.
+    The styles are then written down and the animations dropped: Chrome gives each animated
+    part a layer, and with ninety frames on a page it ran out and left parts undrawn."""
     return (
         f"<script>document.querySelectorAll('{cells}').forEach((d,i)=>d.getAnimations("
         f"{{subtree:true}}).forEach(a=>{{a.pause();"
-        f"a.currentTime=(i%{count})*{LOOP * 1000 / count:g}"
+        f"a.currentTime=(i%{count})*{LOOP * 1000 / count:g};a.commitStyles();a.cancel()"
         "}))</script>"
     )
 
@@ -496,7 +532,7 @@ def gif(name: str, body: str, css: str, vb: tuple[float, float], w: int, h: int,
             subprocess.run(
                 ["ffmpeg", "-y", "-loglevel", "error", "-i", str(png), "-vf",
                  f"untile={cols}x{rows},setpts=N/({fps}*TB),split[a][b];"
-                 "[a]palettegen=max_colors=48[p];[b][p]paletteuse=dither=none",
+                 "[a]palettegen=max_colors=128[p];[b][p]paletteuse=dither=none",
                  "-r", str(fps), "-loop", "0", str(out / name)],
                 check=True,
             )  # fmt: skip
@@ -518,17 +554,60 @@ def raster() -> None:
 
 
 def sheet() -> None:
-    """Both rounds of concepts, at every size, dark, light, in one colour and with the word.
-    Round three also gets six moments of its animation."""
-    for name, concepts in (("concepts", marks.CONCEPTS), ("concepts3", marks3.CONCEPTS)):
+    """Every round of concepts, at every size, dark, light, in one colour and with the word.
+    Later rounds also get six moments of the animation, and the last its best three in place."""
+    for name, concepts in (
+        ("concepts", marks.CONCEPTS),
+        ("concepts3", marks3.CONCEPTS),
+        ("concepts4", marks4.CONCEPTS),
+    ):
         contact_sheet(name, concepts)
+
+
+def own_ids(text: str, tag: str) -> str:
+    """The same drawing with ids of its own, for a page that holds it in more than one colour."""
+    return re.sub(r'( id="|url\(#)', rf"\g<1>{tag}", text)
+
+
+def in_place(c: Concept, tmp: pathlib.Path) -> str:
+    """The concept on the real landing page and in the real app's rail, as two pictures."""
+    art = SHEET / "concepts4"
+    nav = tmp / f"{c.name}-nav.svg"
+    nav.write_text(lockup_h_svg("dark", c=c))
+    page = (ROOT / "site" / "index.html").read_text()
+    page = re.sub(r"<!DOCTYPE html>|<script.*?</script>", "", page, flags=re.S)
+    page = re.sub(r"<picture>[^\n]*mark-animated-on-light[^\n]*</picture>", "", page)
+    page = page.replace('<source media="(prefers-reduced-motion:reduce)"', "<source media=not-all")
+    page = page.replace("assets/brand/mark-animated.svg", (art / f"{c.name}.svg").as_uri())
+    page = page.replace("assets/brand/lockup-horizontal-on-dark.svg", nav.as_uri())
+    page = page.replace('<html lang="en"', '<html lang="en" data-theme="dark"')
+    page = page.replace("<head>", f'<head><base href="{(ROOT / "site").as_uri()}/">')
+    shoot(page, tmp / f"{c.name}-site.png", 1440, 900)
+    app = (APP / "workbench.html").read_text()
+    app = re.sub(r"<!doctype html>|<link[^>]*>|<script.*?</script>", "", app, flags=re.S)
+    app = re.sub(r"(<!-- gen:mark-nav -->).*?(<!-- /gen:mark-nav -->)",
+                 lambda m: m[1] + '<svg class="logo" viewBox="0 0 32 32">'
+                 + mark_body("dark", c=c, plain=True) + "</svg>" + m[2],
+                 app, flags=re.S)  # fmt: skip
+    app = app.replace('<div id="frame" hidden>', '<div id="frame">')
+    app = app.replace('aria-labelledby="t-home" hidden', 'aria-labelledby="t-home"')
+    css = (APP / "workbench.css").read_text() + ":root{color-scheme:dark}"
+    shoot(f"<style>{css}</style>{app}", tmp / f"{c.name}-app.png", 1440, 900)
+    return "".join(
+        f'<img src="{(tmp / f"{c.name}-{where}.png").as_uri()}" width="980">'
+        for where in ("site", "app")
+    )
 
 
 def contact_sheet(name: str, concepts: dict[str, Concept]) -> None:
     art = SHEET / name
     art.mkdir(exist_ok=True)
-    film = name == "concepts3"
+    film, last = name != "concepts", name == "concepts4"
     rows = "".join(f"<style>{c.css}</style>" for c in concepts.values() if film)
+
+    def pic(size: int, body: str, way: str) -> str:
+        return svg(size, size, own_ids(body, way), vb="0 0 32 32")
+
     for c in concepts.values():
         for file, text in (
             (f"{c.name}.svg", mark_svg("dark", 256, c=c)),
@@ -539,31 +618,38 @@ def contact_sheet(name: str, concepts: dict[str, Concept]) -> None:
             (art / file).write_text(text)
         rows += f"<section><h2>{c.title}<i>{c.name}</i></h2>"
         for ways, bg in ((("dark", "white"), DARK["bg"]), (("light", "black"), LIGHT["bg"])):
-            big = svg(512, 512, mark_body(ways[0], c=c), vb="0 0 32 32")
+            big = pic(512, mark_body(ways[0], c=c), ways[0])
             rows += f'<div style="background:{bg}">{big}<p>'
             for way in ways:
-                rows += "<span>" + svg(128, 128, mark_body(way, c=c), vb="0 0 32 32")
-                rows += svg(64, 64, mark_body(way, c=c), vb="0 0 32 32")
-                rows += svg(32, 32, c.small(*WAYS[way]), vb="0 0 32 32")
-                rows += svg(16, 16, (c.tiny or c.small)(*WAYS[way]), vb="0 0 32 32")
+                rows += "<span>" + pic(128, mark_body(way, c=c), way)
+                rows += pic(64, mark_body(way, c=c, plain=True), way)
+                rows += pic(32, c.small(*WAYS[way]), way)
+                rows += pic(16, (c.tiny or c.small)(*WAYS[way]), way)
                 rows += "</span>" + lockup_h_svg(way, c=c)
             rows += "</p></div>"
         if film:
-            still = svg(150, 150, mark_body("dark", True, c), vb="0 0 32 32")
+            still = pic(150, mark_body("dark", True, c), "dark")
             rows += f'<div class="film" style="background:{DARK["bg"]}">'
             rows += f"<b>{still}</b>" * 6 + "</div>"
         rows += "</section>"
-    page = (
-        f"<style>body{{margin:0;background:{DARK['line']};color:{DARK['ink']};"
-        "font:500 30px Geist,-apple-system,sans-serif}"
-        "section{display:grid;grid-template-columns:1fr 1fr;padding:22px 30px 10px;gap:0}"
-        "h2{grid-column:1/-1;font-size:34px;margin:0 0 14px}i{font:400 24px ui-monospace,monospace;"
-        "opacity:.6;margin-left:18px}div{display:flex;gap:44px;padding:34px;align-items:center}"
-        "p{margin:0;display:grid;gap:22px}span{display:flex;align-items:end;gap:20px}"
-        ".film{grid-column:1/-1;justify-content:space-between;padding:24px 60px;margin-top:4px}"
-        "</style>" + rows + stills(".film b", 6)
-    )
-    shoot(page, SHEET / f"{name}.png", 2060, (880 if film else 690) * len(concepts))
+    with tempfile.TemporaryDirectory() as tmp:
+        best = list(concepts.values())[:3] if last else []
+        for c in best:
+            rows += f"<section><h2>{c.title}, in place<i>{c.name}</i></h2>"
+            rows += f"{in_place(c, pathlib.Path(tmp))}</section>"
+        page = (
+            f"<style>body{{margin:0;background:{DARK['line']};color:{DARK['ink']};"
+            "font:500 30px Geist,-apple-system,sans-serif}img{display:block}"
+            "section{display:grid;grid-template-columns:1fr 1fr;padding:22px 30px 10px;gap:0}"
+            "h2{grid-column:1/-1;font-size:34px;margin:0 0 14px}"
+            "i{font:400 24px ui-monospace,monospace;opacity:.6;margin-left:18px}"
+            "div{display:flex;gap:44px;padding:34px;align-items:center}"
+            "p{margin:0;display:grid;gap:22px}span{display:flex;align-items:end;gap:20px}"
+            ".film{grid-column:1/-1;justify-content:space-between;padding:24px 60px;margin-top:4px}"
+            "</style>" + rows + stills(".film b", 6)
+        )
+        tall = (880 if film else 690) * len(concepts) + 710 * len(best)
+        shoot(page, SHEET / f"{name}.png", 2060, tall)
     print(f"brand: {len(concepts)} concepts -> docs/brand/{name}.png, docs/brand/{name}/")
 
 
@@ -580,7 +666,7 @@ def app_mark() -> None:
     c = chosen()
     body = (
         '<svg class="logo" viewBox="0 0 32 32" aria-hidden="true">'
-        f"{c.art('var(--violet-mark)', 'var(--mark-open)', 'var(--ink)')}</svg>"
+        f"{(c.plain or c.art)('var(--violet-mark)', 'var(--mark-open)', 'var(--ink)')}</svg>"
     )
     for slot in ("locked", "nav"):
         tag = f"gen:mark-{slot} -->"

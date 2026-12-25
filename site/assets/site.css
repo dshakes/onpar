@@ -25,7 +25,6 @@ section{padding-block:clamp(56px,8vw,112px)}
 .ill{display:block;width:48px;height:48px;overflow:visible}
 .small{font-size:var(--fs-sm);color:var(--ink2)}
 .ok-t{color:var(--accent-text);font-weight:600}.v-t{color:var(--violet);font-weight:600}
-[data-mode=plain] .t,[data-mode=tech] .p{display:none!important}
 [hidden]{display:none!important}
 /* Off screen, nothing moves. site.js sets this per section. */
 .asleep *,.asleep *::before,.asleep *::after,.calm *,.calm *::before,.calm *::after{animation-play-state:paused!important}
@@ -48,7 +47,7 @@ section{padding-block:clamp(56px,8vw,112px)}
 
 /* Without scripts: the pictures stand in, and controls that would do nothing are gone. */
 noscript img{max-width:100%;height:auto}
-html:not(.js) :is(.dials,.mode,.theme,.move svg){display:none}
+html:not(.js) :is(.dials,.theme,.move svg){display:none}
 html:not(.js) .mem{display:block}
 html:not(.js) :is(.rail,.stage,#replay pre,.path){display:none}
 html:not(.js) .sim{padding:0;overflow:hidden}
@@ -64,9 +63,6 @@ noscript p{margin-top:12px;font-size:var(--fs-sm)}
 .nav nav{display:flex;gap:24px;font-size:15px}
 .nav nav a{text-decoration:none;color:var(--ink2);transition:color var(--dur-fast)}
 .nav nav a:hover{color:var(--ink)}
-.mode{display:flex;background:var(--raised);border-radius:99px;padding:3px;font-size:14px;font-weight:500}
-.mode button{padding:6px 14px;border-radius:99px;color:var(--ink2);transition:background var(--dur-fast),color var(--dur-fast)}
-.mode button[aria-pressed=true]{background:var(--ink);color:var(--bg)}
 .find{display:flex;align-items:center;gap:9px;height:36px;padding:0 12px;border-radius:99px;color:var(--ink2);background:var(--raised)}
 .find:hover{color:var(--ink)}.find kbd{font:500 12.5px var(--font-mono)}
 .theme{width:36px;height:36px;display:grid;place-items:center;border-radius:99px;color:var(--ink2)}
@@ -424,7 +420,6 @@ dialog .x{right:16px;top:16px}dialog .prev{left:16px;top:42%}dialog .next{right:
 .engines a{border-color:var(--accent-text)!important}
 .engines b{font:500 16px var(--font-mono);letter-spacing:-.02em}
 .engines span:not(.ok):not(.no){color:var(--ink2);font-size:14px;flex:1}
-[data-mode=plain] .engines span:not(.ok):not(.no){display:none}
 
 /* --- limits --- */
 .ledger{display:grid;grid-template-columns:1fr 1fr;gap:clamp(24px,5vw,80px)}
@@ -437,6 +432,12 @@ dialog .x{right:16px;top:16px}dialog .prev{left:16px;top:42%}dialog .next{right:
 .ledger+p{margin-top:22px}
 
 /* --- install and footer --- */
+/* The exact version of what is said above it, one press away. */
+.how{margin-top:14px}
+.how>summary{width:fit-content;padding:4px 0;cursor:pointer;font-size:15px;color:var(--ink2);text-decoration:underline;text-underline-offset:4px;text-decoration-color:var(--line-strong)}
+.how>summary:hover{color:var(--ink)}
+.how[open]>summary{margin-bottom:16px}
+.panel .how{margin-top:0}.panel .how p{font-size:16px}
 .installs{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:22px 18px}
 .installs p{font-size:15px;color:var(--ink2);margin-bottom:8px}
 footer{padding-block:44px 64px;font-size:15px;color:var(--ink2)}
@@ -445,7 +446,7 @@ footer p a{margin-right:18px}
 .stats{display:flex;flex-wrap:wrap;gap:16px 56px;margin-bottom:26px}
 .stats .n{font-size:26px;font-weight:600;letter-spacing:-.03em;color:var(--ink)}
 
-/* --- changing the theme or the wording --- */
+/* --- changing the theme --- */
 ::view-transition-old(root),::view-transition-new(root){animation-duration:.28s}
 [data-vt=theme]::view-transition-old(root){animation:none}
 [data-vt=theme]::view-transition-new(root){animation:open .6s cubic-bezier(.3,0,.2,1);mix-blend-mode:normal}
@@ -477,7 +478,6 @@ footer p a{margin-right:18px}
   .nav .wrap{height:60px;gap:10px}
   .js .nav nav{display:none}
   .home img{height:28px}
-  .mode{font-size:13px}.mode button{padding:6px 11px}
   .pitch .mark{width:64px;height:64px;margin-bottom:20px}
   .rig{height:236px;margin-bottom:-40px}.rig #node{width:132%;top:-8px}.rig figcaption{font-size:13px}
   .term{margin-inline:-8px}.term pre{font-size:11.5px;padding:14px;height:430px}
@@ -512,12 +512,12 @@ footer p a{margin-right:18px}
 }
 /* A finger needs 44 px. A window this narrow is a phone, whatever it reports. */
 @media (pointer:coarse),(max-width:820px){
-  .mode button,.filters button,.cmd .copy,.seg button,.top-row select,.dials select,.top-row button,.end .acts button,.others button,.more,#calm{min-height:44px}
+  .filters button,.cmd .copy,.seg button,.top-row select,.dials select,.top-row button,.end .acts button,.others button,.more,#calm{min-height:44px}
   .home{display:flex;align-items:center;min-height:44px}
-  .mode button,.cmd .copy{min-width:44px}
+  .cmd .copy{min-width:44px}
   .find,.theme,.deck .play{width:44px;height:44px;justify-content:center}
   .cmd{padding-block:6px}
-  .mode{padding:0}
+  .how>summary{padding-block:10px}
   input[type=range]{height:44px}
   input[type=range]::-webkit-slider-thumb{margin-top:-10px}
   .nav nav a,.pitch .small a,footer p a,.deck a,.move .small a,.rig figcaption a{display:inline-flex;align-items:center;min-height:44px}
@@ -526,7 +526,7 @@ footer p a{margin-right:18px}
 }
 /* High contrast drops every background and shadow: what they said needs an edge. */
 @media (forced-colors:active){
-  .mode button,.filters button,.seg button,.cmd .copy,.more,.find,.theme,.deck .play,dialog>button{border:1px solid ButtonBorder}
+  .filters button,.seg button,.cmd .copy,.more,.find,.theme,.deck .play,dialog>button{border:1px solid ButtonBorder}
   [aria-pressed=true],#palette [aria-selected=true],.node[aria-expanded=true] .ill{outline:3px solid Highlight;outline-offset:-3px}
   .rail li.on .orb,.rail li.done .orb,.rail li.stop .orb,.tile,.proofcard,.hw-run{border:1px solid CanvasText}
   .b-bar,.b-bar i,.b-bar s,.b-line i,.b-line s,.bar,.chart svg,.term,input[type=range]{forced-color-adjust:none}

@@ -11,7 +11,8 @@ with the name. The strip under each is six moments of its animation. The files a
 [`concepts3/`](concepts3/): `NAME.svg`, `NAME-on-light.svg` and `NAME-animated.svg`. The
 drawings are code, in `tools/marks3.py`. Nothing was traced or taken from an icon set.
 
-`pal` is applied now. To apply another, from this round or [round two](concepts.md):
+`pal` was applied until [round four](concepts4.md), which has the current logo. These eight still
+work. To apply one:
 
 ```bash
 python3 tools/brand.py --concept cortex --raster
