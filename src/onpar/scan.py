@@ -389,7 +389,7 @@ def scan(path: str | Path) -> dict[str, Any]:
             manifest = name in MANIFESTS
             if name in LOCKS or p.is_symlink():
                 continue
-            if _SECRET.search(name) and p.suffix not in CODE:
+            if _SECRET.search(name):
                 secret += 1
                 continue
             if not manifest and p.suffix not in CODE | CONFIG:

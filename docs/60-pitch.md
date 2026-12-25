@@ -30,7 +30,7 @@ That test is a script imitating such a company. It is not a customer.
 | An app and four planning agents | [Recordings](https://dshakes.github.io/onpar/demos/) on one Mac |
 | Capture, gradual cutover and automatic way back | [Tests against stub servers](../onpar-gateway/tests/auto_rollback.rs) only |
 
-Version 1.8.0. 3819 tests (3471 Python, 348 Rust). 32 decision records. Open source, Apache-2.0. [Every claim and how it was checked](trust.md).
+Version 1.8.0. 3820 tests (3472 Python, 348 Rust). 32 decision records. Open source, Apache-2.0. [Every claim and how it was checked](trust.md).
 
 ## What is not
 

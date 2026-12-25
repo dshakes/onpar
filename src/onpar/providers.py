@@ -376,6 +376,13 @@ def connect(name: str, model: str, endpoint: str = "") -> Connection:
         )
     if secrets and parts.scheme == "http" and not _loopback(parts.hostname):
         raise ValueError(f"refusing to send a key over plain http to {parts.hostname}")
+    home = urllib.parse.urlsplit(row.get("base") or "").hostname
+    if secrets and home and parts.hostname != home and not _loopback(parts.hostname):
+        # A gateway is a fair reason to do this; a pasted command is not. Say where the key goes.
+        print(
+            f"note: sending the {row['name']} key to {parts.hostname}, not {home}",
+            file=sys.stderr,
+        )
     return Connection(row, base, model, secrets, region)
 
 

@@ -581,3 +581,13 @@ def test_cost_shows_a_question_mark_for_an_unconfirmed_price(capsys):
     assert cli.main([*argv, "cohere", "--provider-model", "command-a-plus-05-2026"]) == 0
     out = capsys.readouterr().out
     assert "?  Cohere" in out and "$0" not in out.split("this machine")[0]
+
+
+def test_a_key_sent_to_another_host_is_announced(monkeypatch, capsys):
+    from onpar import providers
+
+    monkeypatch.setenv("OPENAI_API_KEY", "sk-test-not-a-real-key")
+    providers.connect("openai", "m", "https://gateway.example.test/v1")
+    assert "gateway.example.test, not api.openai.com" in capsys.readouterr().err
+    providers.connect("openai", "m", "")
+    assert capsys.readouterr().err == ""
