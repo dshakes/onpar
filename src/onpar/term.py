@@ -30,8 +30,8 @@ from typing import TextIO
 
 #: The brand's hues, by meaning: green is the open model and what is proven, violet
 #: the closed model, amber an estimate or a caution, red a refusal. Mid-tones, not the
-#: brand's own lime: a terminal does not say what its background is, and lime on white
-#: cannot be read. Each is at least 3:1 on both black and white; a test holds them to it.
+#: brand's own bright green: a terminal does not say what its background is, and that
+#: green on white cannot be read. Each is at least 3:1 on both black and white; a test holds them to it.
 #: Truecolor: every terminal onpar's users run (iTerm2, Terminal.app, kitty, WezTerm,
 #: VS Code, Windows Terminal) has it.
 #: ponytail: no 256-colour fallback; add one if a user reports a terminal without
@@ -49,9 +49,9 @@ PALETTE: dict[str, str] = {
 }
 
 MARKS = {"✓": "proof", "✗": "alarm", "⚠": "estimate", "·": "muted"}
-#: The logo has no one-character stand-in. This is the comparison it stands for instead: a
-#: closed half and an open half, one outline.
-BRAND = "◐"
+#: The logo as one character: level sheets, three of them, as the favicon draws it. It is
+#: also the sign for "equivalent", which is what the product sets out to prove.
+BRAND = "≡"
 
 ANSI = re.compile(r"\x1b\[[0-9;]*[mK]")
 _RESET = "\x1b[0m"
