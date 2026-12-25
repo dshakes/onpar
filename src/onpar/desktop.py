@@ -119,14 +119,16 @@ def desktop_entry(exec_path: Path) -> str:
     )
 
 
-def _macos(root: Path, python: str, port: int) -> Launcher:
+def _macos(root: Path, python: str, port: int, native: bool = False) -> Launcher:
     """A .app bundle — three files and a directory layout, no toolchain."""
     app = root / f"{APP_NAME}.app"
     macos = app / "Contents" / "MacOS"
     macos.mkdir(parents=True, exist_ok=True)
 
     exe = macos / APP_NAME
-    if not _native_window(app, exe, python):
+    # `native` is off by default so the self-check and the layout tests do not
+    # run a compiler; `install()` turns it on.
+    if not (native and _native_window(app, exe, python)):
         exe.write_text(launch_script(python, port))
         exe.chmod(0o755)
     (app / "Contents" / "Info.plist").write_text(plist(APP_NAME))
@@ -215,7 +217,7 @@ def install(
     """
     python = python or sys.executable
     if sys.platform == "darwin":
-        return _macos(target or Path.home() / "Applications", python, port)
+        return _macos(target or Path.home() / "Applications", python, port, native=True)
     if sys.platform.startswith("linux"):
         return _linux(
             target or Path.home() / ".local" / "share" / "applications", python, port, bin_dir
