@@ -26,8 +26,8 @@ import hmac
 import json
 import os
 import secrets
-import socketserver
 import signal
+import socketserver
 import sys
 import threading
 import webbrowser
