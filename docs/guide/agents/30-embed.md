@@ -231,21 +231,20 @@ ONPAR_HOME=/srv/tenants/acme ONPAR_EVAL_ROOT=/srv/tenants/acme/evals onpar-mcp
 
 Run one server process per tenant, because both roots come from its environment.
 
-The server implements protocol version `2025-06-18` over stdio, as
-newline-delimited JSON-RPC 2.0. It answers with that version whatever the client
-asks for. It has no HTTP transport.
+The server speaks MCP over stdio, as newline-delimited JSON-RPC 2.0. It answers
+the 2026-07-28 revision, where each request names its version, and the four
+before it, which open with `initialize`. It has no HTTP transport.
 
-It serves eleven tools: `onpar_advise`, `onpar_build`, `onpar_catalog`,
-`onpar_distill`, `onpar_explain`, `onpar_fit`, `onpar_guard`, `onpar_learn`,
-`onpar_prove`, `onpar_receipt` and `onpar_where`. None writes a file or moves
-traffic. The tool list carries no MCP read-only annotations, so tell your client
-yourself. The [MCP tools reference](../reference/40-mcp-tools.md) lists every
-input.
+It serves nineteen tools that read or plan. None writes a file or moves traffic,
+and each carries the MCP read-only hint. `--allow-local-actions` adds two that
+start and stop a model on this machine: leave it off for tenants. The
+[MCP tools reference](../reference/40-mcp-tools.md) lists every input.
 
 `onpar_distill` returns redacted prompts into the agent's context. If that
 agent's model is hosted, those prompts leave your machine.
 
-The crew is not an MCP tool. Call the CLI for it.
+`onpar_crew` returns the four agents' plan. It never asks a model for wording: for
+that, call the CLI with `--brain`.
 
 ## From Python, import the SDK
 

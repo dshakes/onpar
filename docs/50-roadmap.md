@@ -10,6 +10,14 @@ Sequenced so each phase ships something **independently useful** — no phase is
 > production traffic. [GA readiness](95-ga-readiness.md) is the status page. onpar is
 > a beta.
 
+## What is new in 1.9.0
+
+- **Any coding agent can drive onpar.** The MCP server grows from 11 to 21 tools (plan with the four agents, weights lookup, status, measure, cost), with prompts and resources. Starting or stopping a local model over MCP is off unless the server is started with `--allow-local-actions` ([ADR-0034](adr/0034-an-agent-may-start-a-local-model-if-the-operator-says-so.md)). Cutover and cluster apply have no tool. Recording: [mcp-session.txt](guide/_runs/mcp-session.txt).
+- **`onpar mcp install`** writes the config for twelve agent clients, showing the change first and keeping a backup. Limit: tested in temporary home folders; no client was driven from the inside.
+- **One skill for every agent**, plus a migrate skill and `onpar scan`, which lists paid-model calls in a codebase by provider, file and line without returning any code.
+- **Any provider as the paid model.** One provider layer covers fifteen providers and any OpenAI-compatible endpoint ([ADR-0033](adr/0033-one-provider-layer-and-a-key-only-when-named.md)); `onpar providers` lists them and `onpar cost` compares against published prices with their source and date. Limit: every provider is tested on stubs only; no paid API was called.
+- **New mark and a calmer palette** ([brand](brand/README.md)).
+
 ## What is new in 1.8.1
 
 - **Models already on disk start without contacting anyone.** MLX and llama.cpp are started offline when a complete copy is cached. Evidence: [demo-egress.txt](guide/_runs/demo-egress.txt), [egress-llamacpp.txt](guide/_runs/egress-llamacpp.txt). Limit: not verified for vLLM and SGLang.
@@ -185,7 +193,7 @@ What you can do now that 1.6.0 could not do, each with its evidence and its limi
 
 ## Parallel: surfaces
 
-`onpar-mcp` (eleven read-only tools), the bare-`onpar` conversation and the docs-site curriculum with its interactive memory lab were built alongside, not after. The CLI is P0 from Phase 0. `onpar crew` and `onpar api` arrived in 1.6.0, and the app in 1.7.0.
+`onpar-mcp` (nineteen tools that read or plan), the bare-`onpar` conversation and the docs-site curriculum with its interactive memory lab were built alongside, not after. The CLI is P0 from Phase 0. `onpar crew` and `onpar api` arrived in 1.6.0, and the app in 1.7.0.
 
 ---
 

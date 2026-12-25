@@ -1219,12 +1219,13 @@ def test_no_published_surface_names_an_engine_onpar_cannot_launch():
         + list((root / "site").rglob("*.svg"))
         + [root / "site" / "index.html", root / "site" / "lab" / "index.html", root / "README.md"]
         # The skills too. The reviewer found `vllm-mlx` alive in
-        # `.claude/skills/onpar/SKILL.md` after this PR had corrected the
+        # `skills/onpar/SKILL.md` after this PR had corrected the
         # diagrams, the docs and the site — the same defect surviving in the one
         # surface the check did not look at, which is how it got everywhere in
         # the first place. An agent reads this file to learn how to drive
         # onpar, so a wrong engine here is acted on rather than merely read.
-        + list((root / ".claude").rglob("*.md"))
+        + list((root / "skills").rglob("*.md"))
+        + list((root / "integrations").rglob("*.md*"))
     )
     offenders = [
         f"{p.relative_to(root)} names {name!r}"
@@ -1554,7 +1555,7 @@ def test_the_skill_covers_every_command_and_tool_it_claims_to():
     It described only `fit` for the whole of the prove/receipt/guard era.
     """
     root = Path(__file__).resolve().parents[1]
-    skill = (root / ".claude" / "skills" / "onpar" / "SKILL.md").read_text()
+    skill = (root / "skills" / "onpar" / "SKILL.md").read_text()
 
     from onpar import mcp
 
@@ -1572,9 +1573,7 @@ def test_the_skill_states_the_two_things_a_model_will_otherwise_get_wrong():
     unless told not to, and will read "move 0%" over perfect scores as a
     malfunction rather than as the answer.
     """
-    skill = (
-        Path(__file__).resolve().parents[1] / ".claude" / "skills" / "onpar" / "SKILL.md"
-    ).read_text()
+    skill = (Path(__file__).resolve().parents[1] / "skills" / "onpar" / "SKILL.md").read_text()
     assert "whole confidence interval" in skill
     assert "not a bug" in skill, "a model must be told that a refusal is an answer"
     assert "not ground truth" in skill
@@ -1607,14 +1606,14 @@ def test_no_document_names_an_mcp_tool_that_does_not_exist():
 
     root = Path(__file__).resolve().parents[1]
     forbidden = ("cutover", "apply", "promote", "advance", "rollout", "deploy", "serve", "route")
-    for rel in ("README.md", "docs/40-ux.md", ".claude/skills/onpar/SKILL.md"):
+    for rel in ("README.md", "docs/40-ux.md", "skills/onpar/SKILL.md"):
         text = (root / rel).read_text()
         named = set(re.findall(r"\bonpar_[a-z_]+\b", text))
         # Names carrying a forbidden verb are being cited as things that must
         # not exist, not advertised. The registry containing one would fail the
         # read-only boundary test instead.
         cited = {n for n in named if any(w in n for w in forbidden)}
-        ghosts = named - cited - set(mcp.TOOLS)
+        ghosts = named - cited - set(mcp.TOOLS) - set(mcp.mcp_tools.ACTIONS)
         assert not ghosts, f"{rel} names tools that do not exist: {sorted(ghosts)}"
 
 

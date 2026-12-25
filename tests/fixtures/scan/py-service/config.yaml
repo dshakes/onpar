@@ -1,0 +1,2 @@
+model: gpt-6.2-sol
+base_url: https://api.openai.com/v1

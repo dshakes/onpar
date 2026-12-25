@@ -1037,10 +1037,14 @@ def _namer_from(args: argparse.Namespace) -> Callable[[str], str]:
     the same traffic is a report nobody trusts — and the structural description
     underneath is stable regardless.
     """
-    from .prove.collect import chat_url
+    from .prove.collect import OPENER, chat_url, endpoint_ask
 
-    url = chat_url(args.name_endpoint)
     model = args.name_model
+    if via := getattr(args, "name_via", None):
+        # No small output cap here: a closed model that thinks would spend it all.
+        converse = endpoint_ask(model=model, timeout=30, retries=1, via=via)
+        return lambda prompt: converse([{"role": "user", "content": prompt}], [])[0]
+    url = chat_url(args.name_endpoint)
 
     def ask(prompt: str) -> str:
         import urllib.request
@@ -1056,7 +1060,8 @@ def _namer_from(args: argparse.Namespace) -> Callable[[str], str]:
             }
         ).encode()
         req = urllib.request.Request(url, data=body, headers={"Content-Type": "application/json"})
-        with urllib.request.urlopen(req, timeout=30) as r:  # noqa: S310 - user-named host
+        # Captured prompts go to the host that was named, and follow no redirect off it.
+        with OPENER.open(req, timeout=30) as r:
             reply = json.loads(r.read())
         return str(reply["choices"][0]["message"].get("content") or "")
 
@@ -1140,6 +1145,7 @@ def cmd_distill(args: argparse.Namespace) -> int:
     # model, which is the one thing in this pipeline that leaves the machine —
     # so it is opt-in per run, never a default, and never inferred from some
     # other endpoint the user configured for a different purpose (NFR-2).
+    _connect_providers(args, ("name", args.name_model))
     namer = _namer_from(args) if getattr(args, "name_endpoint", "") else None
     doc, report = observe.distill(
         rows,
@@ -1213,6 +1219,7 @@ def cmd_migrate(args: argparse.Namespace) -> int:
 
     if not args.candidate:
         raise UsageError("--candidate is required: name the model being evaluated")
+    _connect_sides(args)
     if args.require_non_inferior and not args.incumbent_endpoint:
         raise UsageError(
             "--require-non-inferior needs --incumbent-endpoint: the candidate is "
@@ -1925,6 +1932,52 @@ def _refuse_ungraded(items: list, *, endpoint: str | None, source: str) -> None:
     )
 
 
+def _add_provider_flag(parser: argparse.ArgumentParser, role: str, what: str) -> None:
+    """Declare `--<role>-provider`, which `_connect_providers` turns into a connection."""
+    from .providers import providers
+
+    parser.add_argument(
+        f"--{role}-provider",
+        dest=f"{role}_provider",
+        choices=[r["id"] for r in providers()],
+        metavar="NAME",
+        help=f"ask a named provider for {what}: one of the names in `onpar providers`. Its "
+        f"key is read from the environment or the keychain. --{role}-endpoint then "
+        "overrides the provider's address",
+    )
+
+
+def _connect_providers(args: argparse.Namespace, *roles: tuple[str, str]) -> None:
+    """Turn each `--<role>-provider` into a connection, before anything is sent.
+
+    `roles` pairs a role with the model to ask for. The connection's address also fills
+    `<role>_endpoint`, so every check that asks "is there an endpoint" keeps working.
+
+    Raises:
+        UsageError: a key, a region or an address is missing or must not be used.
+    """
+    from .providers import connect
+
+    for role, model in roles:
+        if not (name := getattr(args, f"{role}_provider", None)):
+            continue
+        try:
+            via = connect(name, model, getattr(args, f"{role}_endpoint", "") or "")
+        except ValueError as e:
+            raise UsageError(f"--{role}-provider {name}: {e}") from None
+        setattr(args, f"{role}_via", via)
+        setattr(args, f"{role}_endpoint", via.base)
+
+
+def _connect_sides(args: argparse.Namespace) -> None:
+    """The two sides `_collect_replies` asks."""
+    for side in ("candidate", "incumbent"):
+        model = getattr(args, f"{side}_model") or getattr(args, side) or ""
+        if getattr(args, f"{side}_provider", None) and model == side:
+            raise UsageError(f"--{side}-provider needs --{side}-model: the id it knows it by")
+        _connect_providers(args, (side, model))
+
+
 def _add_collection_flags(parser: argparse.ArgumentParser) -> None:
     """Declare the flags `_collect_replies` reads.
 
@@ -1935,6 +1988,8 @@ def _add_collection_flags(parser: argparse.ArgumentParser) -> None:
     usage error at the boundary. Two copies would have fixed today and drifted
     by the next flag.
     """
+    _add_provider_flag(parser, "candidate", "the candidate's replies")
+    _add_provider_flag(parser, "incumbent", "the replies of the model being replaced")
     parser.add_argument(
         "--collect-workers",
         dest="collect_workers",
@@ -2001,6 +2056,7 @@ def _collect_replies(
             # baseline's replies and re-collect" a thing a human can do with
             # `rm`, which is the whole interface this feature needs.
             resume=(pathlib.Path(f"{args.resume}.{side}.jsonl") if args.resume else None),
+            via=getattr(args, "candidate_via" if side == "candidate" else "incumbent_via", None),
         )
         # Leave the finished count on its own line, so the report that follows
         # does not land on top of a half-drawn progress line.
@@ -2135,6 +2191,7 @@ def _judge_from(args: argparse.Namespace) -> tuple[JudgeFn | None, str, Agreemen
     from .prove.judge import Agreement
 
     model = (args.judge_model or "").strip()
+    _connect_providers(args, ("judge", model))
     if not args.judge_endpoint:
         if model:
             raise UsageError(
@@ -2158,6 +2215,7 @@ def _judge_from(args: argparse.Namespace) -> tuple[JudgeFn | None, str, Agreemen
         base=args.judge_endpoint,
         model=model,
         timeout=args.collect_timeout,
+        via=getattr(args, "judge_via", None),
     )
     sample = getattr(args, "judge_sample", None)
     labels = getattr(args, "judge_labels", None)
@@ -2218,6 +2276,7 @@ def cmd_prove(args: argparse.Namespace) -> int:
         raise ValueError(f"{args.evalset} contains no eval items; `onpar distill` builds one")
 
     items = [EvalItem.from_row(r, i) for i, r in enumerate(rows)]
+    _connect_sides(args)
 
     # Cheap arguments first, for the same reason as the judge below: an
     # unwritable --out used to cost the whole collection and then lose the
@@ -2383,6 +2442,7 @@ def cmd_prove(args: argparse.Namespace) -> int:
                 base=args.candidate_endpoint,
                 model=args.candidate_model or args.candidate,
                 timeout=args.collect_timeout,
+                via=getattr(args, "candidate_via", None),
             ),
         )
 
@@ -2464,6 +2524,224 @@ def cmd_prove(args: argparse.Namespace) -> int:
 
     # Nonzero when nothing can move, so this is usable as a CI gate.
     return 0 if passes else 1
+
+
+def cmd_scan(args: argparse.Namespace) -> int:
+    """Where a codebase calls a closed model. Reads files; contacts nothing."""
+    from .scan import scan
+
+    try:
+        got = scan(args.path)
+    except ValueError as e:
+        raise UsageError(str(e)) from None
+    if args.json:
+        print(json.dumps(got, indent=2))
+        return 0
+    closed = {p: c for p, c in got["providers"].items() if p != "local"}
+    print(f"\n  {got['files_read']} files read, none sent anywhere")
+    for why, n in got["not_opened"].items():
+        if n:
+            print(f"  {n} not opened: {why}")
+    if not closed:
+        print("\n  No call to a closed model found.")
+    # A name in a config is a hint; a client or a call is the thing to change.
+    order = ("call", "client", "address", "model", "dependency")
+    for provider, counts in sorted(closed.items(), key=lambda kv: -kv[1].get("call", 0)):
+        total = ", ".join(f"{counts[k]} {k}" for k in order if k in counts)
+        print(f"\n  {provider}  ({total})")
+        rows = [f for f in got["findings"] if f["provider"] == provider]
+        rows.sort(key=lambda f: order.index(f["kind"]))
+        shown = rows if args.all else rows[:8]
+        for f in shown:
+            print(term.printable(f"    {f['file']}:{f['line']}  {f['kind']}: {f['match']}"))
+        if len(rows) > len(shown):
+            print(f"    and {len(rows) - len(shown)} more; --all or --json lists them")
+    if got["uses"]:
+        print("\n  These calls use " + ", ".join(got["uses"]) + ". The eval set has to cover them.")
+    for row in got["to_change"]:
+        print(f"\n  {row['sdk']}")
+        print(textwrap.fill(row["change"], 78, initial_indent="    ", subsequent_indent="    "))
+    print("\n" + textwrap.fill(got["limits"], 78, initial_indent="  ", subsequent_indent="  "))
+    if closed:
+        print("\n  Prove a model on your own traffic before changing any of them: onpar observe\n")
+    return 0
+
+
+def cmd_mcp(args: argparse.Namespace) -> int:
+    """Add onpar's MCP server to a coding agent, or take it out."""
+    from . import clients
+
+    if args.action == "list":
+        if args.client or args.allow_local_actions:
+            raise UsageError("--client and --allow-local-actions go with install or uninstall")
+        home, cwd = clients.Path.home(), clients.Path.cwd()
+        found = {c.id for c in clients.detect(home, cwd)}
+        rows = [
+            {
+                "client": c.id,
+                "name": c.title,
+                "found_here": c.id in found,
+                "file": str(c.file(home, cwd)).replace(str(cwd), ".").replace(str(home), "~"),
+                "docs": c.source,
+            }
+            for c in clients.CLIENTS
+        ]
+        if args.json:
+            print(json.dumps({"checked": clients.CHECKED, "clients": rows}, indent=2))
+            return 0
+        print(f"\n  {'client':<16}{'found':<7}its file")
+        for r in rows:
+            print(f"  {r['client']:<16}{'yes' if r['found_here'] else '-':<7}{r['file']}")
+        for name, why in clients.NOT_SUPPORTED.items():
+            print(textwrap.fill(f"{name}: {why}", 78, initial_indent="  ", subsequent_indent="  "))
+        print("\n  See the change:  onpar mcp install --client NAME --print")
+        print("  Make it:         onpar mcp install --client NAME\n")
+        return 0
+    if args.json:
+        raise UsageError("--json goes with `onpar mcp list`")
+    if args.action == "uninstall" and args.allow_local_actions:
+        raise UsageError("--allow-local-actions goes with install")
+    try:
+        if args.client:
+            clients.client(args.client)
+    except ValueError as e:
+        raise UsageError(str(e)) from None
+    return clients.run(
+        args.action,
+        args.client,
+        print_only=args.print_only,
+        local_actions=args.allow_local_actions,
+    )
+
+
+def cmd_providers(args: argparse.Namespace) -> int:
+    """List what onpar can call, or send one short prompt to one of them."""
+    from . import providers as pv
+
+    if args.action == "check":
+        if not args.provider or not args.model:
+            raise UsageError("onpar providers check needs a provider and --model")
+        from .prove.collect import check, exit_code_for
+
+        try:
+            conn = pv.connect(args.provider, args.model, args.endpoint)
+        except ValueError as e:
+            raise UsageError(str(e)) from None
+        got = check(conn, stream=args.stream, timeout=args.timeout)
+        row = pv.price(args.provider, args.model, args.prices)
+        read, wrote = got["prompt_tokens"], got["completion_tokens"]
+        usd = None
+        if row and row["input"] is not None and read is not None and wrote is not None:
+            usd = (read * row["input"] + wrote * row["output"]) / 1e6
+        got["usd"] = usd
+        got["notes"] = sorted(conn.notes)
+        if args.json:
+            print(json.dumps(got, indent=2))
+        else:
+            count = "?" if read is None or wrote is None else f"{read} in, {wrote} out"
+            spent = "?" if usd is None else f"${usd:.6f}"
+            print(f"\n  {conn.name} · {args.model}")
+            print(f"    {'answered' if got['ok'] else 'no answer'} in {got['seconds']:.2f}s")
+            if got["ok"]:
+                print(term.printable(f"    said    {got['text'].strip()[:80]}"))
+                if got.get("first_token_seconds") is not None:
+                    print(f"    first token after {got['first_token_seconds']:.2f}s")
+                print(f"    tokens  {count}")
+                print(f"    cost    {spent}")
+            else:
+                print(term.printable(f"    {got['reason']}"))
+            for note in got["notes"]:
+                print(f"    note: {note}")
+            print()
+        return 0 if got["ok"] else exit_code_for(got["reason"])
+    if args.provider or args.stream or args.model:
+        raise UsageError("a provider, --model and --stream go with `onpar providers check`")
+
+    rows = pv.matrix(args.prices)
+    if args.json:
+        print(json.dumps({"providers": rows, "prices": pv.prices(args.prices)}, indent=2))
+        return 0
+    mark = {True: "yes", False: "no", None: "?"}
+    print(
+        f"\n  {'name':<17}{'chat':<6}{'stream':<8}{'tools':<7}{'vision':<8}{'usage':<7}"
+        f"{'prices':<9}key"
+    )
+    for r in rows:
+        print(
+            f"  {r['id']:<17}{'yes':<6}{'yes':<8}{mark[r['tools']]:<7}{mark[r['vision']]:<8}"
+            f"{mark[r['stream_usage']]:<7}{r['prices_verified']}/{r['prices']:<7}{r['key_env'][0]}"
+        )
+    print(
+        "\n  Every row is tested on stubs only: against local stand-in servers that replay\n"
+        "  each provider's documented shapes, never against the paid API.\n"
+        "  usage: whether token counts come at the end of a stream. ? is not confirmed.\n"
+        "  prices: confirmed on the provider's page, of those listed.\n"
+        "\n  Try yours with one short prompt (this one does call it, and may cost a fraction\n"
+        "  of a cent): onpar providers check NAME --model MODEL\n"
+    )
+    return 0
+
+
+def cmd_cost(args: argparse.Namespace) -> int:
+    """A month at the provider you use, beside the same month on a machine."""
+    from . import providers as pv
+
+    hw = hardware.detect()
+    q = {
+        "model": args.model,
+        "context": args.context,
+        "concurrency": args.concurrency,
+        "quant": args.quant,
+        "mtok_in": args.mtok_in,
+        "mtok_out": args.mtok_out,
+        "paid": args.paid,
+        "months": args.months,
+        "watts": args.watts,
+        "kwh": args.kwh,
+    }
+    got = pv.compare(q, hw, name=args.provider, model=args.provider_model, override=args.prices)
+    if args.json:
+        print(json.dumps(got, indent=2))
+        return 0
+    closed = got["closed"]
+    unknown = term.out.paint(f"{'?':>12}", "estimate")
+
+    def under(text: str) -> None:
+        pad = " " * 16
+        text = term.printable(text)
+        print(
+            textwrap.fill(
+                text, 94, initial_indent=pad, subsequent_indent=pad, break_long_words=False
+            )
+        )
+
+    print(f"\n  A month of {args.mtok_out:g} million output tokens", end="")
+    print(f" and {args.mtok_in:g} million input tokens\n" if args.mtok_in else "\n")
+    if closed["month_usd"] is None:
+        print(f"  {unknown}  {closed['name']} · {term.printable(args.provider_model)}")
+        under(f"{closed['missing']} {closed['fix']}")
+    else:
+        seen = closed["verified"] or ("your figure" if closed["yours"] else "not verified")
+        cell = f"${closed['month_usd']:,.2f}"
+        print(f"  {cell:>12}  {closed['name']} · {term.printable(args.provider_model)}")
+        under(closed["arithmetic"])
+        under(f"price: {closed['source']} ({seen})")
+        for extra in filter(None, (closed["note"], closed.get("long"))):
+            under(extra)
+    for row in [got["owned"], *got["rented"][:3]]:
+        if "missing" in row:
+            print(f"\n  {unknown}  this machine")
+            under(row["missing"])
+            continue
+        cell = f"~${row['month_usd']:,.2f}"
+        print(f"\n  {cell:>12}  {row['where']}")
+        under(row["arithmetic"])
+        if row["note"]:
+            under(row["note"])
+    print()
+    print(textwrap.fill(got["basis"], 78, initial_indent="  ", subsequent_indent="  "))
+    print()
+    return 0
 
 
 def cmd_doctor(args: argparse.Namespace) -> int:
@@ -3238,6 +3516,7 @@ def build_parser() -> argparse.ArgumentParser:
         default="",
         help="model id for --name-endpoint",
     )
+    _add_provider_flag(di, "name", "those names")
     di.add_argument("--capture", help="the log to read (default: ~/.onpar/captures.log)")
     di.add_argument("--key", help="the capture key (default: ~/.onpar/capture.key)")
     di.add_argument(
@@ -3247,8 +3526,10 @@ def build_parser() -> argparse.ArgumentParser:
         metavar="FILE",
         help=(
             "trace export to import as capture rows (repeatable; JSONL or JSON). "
-            "Supported formats: Langfuse generations export, OpenAI-compatible "
-            'request/response pairs ({"request":{...},"response":{...}}). '
+            "Formats: request and reply pairs from any provider in `onpar providers` "
+            '({"request":{...},"response":{...}}), OpenAI and Anthropic batch files, '
+            "Bedrock invocation logs, and exports from OpenTelemetry, LangSmith, "
+            "Langfuse, Helicone and LiteLLM. "
             "May be combined with --capture. "
             "Text is redacted before storage (requires onpar-core; see --unredacted)."
         ),
@@ -3559,6 +3840,71 @@ def build_parser() -> argparse.ArgumentParser:
     ad.add_argument("--json", action="store_true", help="machine-readable output")
     ad.set_defaults(fn=cmd_advise)
 
+    sc = sub.add_parser("scan", help="find where a codebase calls a closed model")
+    sc.add_argument("path", nargs="?", default=".", help="a folder or a file (default: here)")
+    sc.add_argument("--all", action="store_true", help="list every finding, not the first eight")
+    sc.add_argument("--json", action="store_true", help="machine-readable")
+    sc.set_defaults(fn=cmd_scan)
+
+    mc = sub.add_parser("mcp", help="add onpar to your coding agent, or take it out")
+    mc.add_argument(
+        "action",
+        nargs="?",
+        choices=["list", "install", "uninstall"],
+        default="list",
+        help="list the agents onpar knows; add its MCP server to one, or remove it",
+    )
+    mc.add_argument("--client", metavar="NAME", help="the agent; without it nothing is written")
+    mc.add_argument(
+        "--print", action="store_true", dest="print_only", help="show the change, write nothing"
+    )
+    mc.add_argument(
+        "--allow-local-actions",
+        action="store_true",
+        help="let the agent start and stop a model here, each time naming model and size",
+    )
+    mc.add_argument("--json", action="store_true", help="with list: machine-readable")
+    mc.set_defaults(fn=cmd_mcp)
+
+    pr = sub.add_parser("providers", help="the model providers onpar can call, and their prices")
+    pr.add_argument(
+        "action",
+        nargs="?",
+        choices=["list", "check"],
+        default="list",
+        help="check sends one short prompt to one provider; list contacts nobody",
+    )
+    pr.add_argument("provider", nargs="?", help="with check: which one")
+    pr.add_argument("--model", default="", help="with check: the model to ask")
+    pr.add_argument("--endpoint", default="", help="with check: another address for it")
+    pr.add_argument("--stream", action="store_true", help="with check: read the answer as a stream")
+    pr.add_argument("--timeout", type=float, default=60.0, help="with check: seconds to wait")
+    pr.add_argument("--prices", metavar="FILE", help="your own price rows, used before onpar's")
+    pr.add_argument("--json", action="store_true", help="machine-readable")
+    pr.set_defaults(fn=cmd_providers)
+
+    co = sub.add_parser("cost", help="a month at your provider beside a month on a machine")
+    co.add_argument("model", help="the open model you would run")
+    co.add_argument("--provider", required=True, help="who you pay now, from `onpar providers`")
+    co.add_argument(
+        "--provider-model",
+        required=True,
+        dest="provider_model",
+        help="the model you pay for, by the provider's own id",
+    )
+    co.add_argument("--mtok-in", type=float, default=0.0, help="million input tokens a month")
+    co.add_argument("--mtok-out", type=float, required=True, help="million output tokens a month")
+    co.add_argument("--context", type=_size_arg, default=32_768, help="context per request")
+    co.add_argument("--concurrency", type=_pos_int, default=4, help="requests at once")
+    co.add_argument("--quant", help="precision to size at (q4, q8, ...)")
+    co.add_argument("--paid", type=float, help="what this machine cost, in dollars")
+    co.add_argument("--months", type=float, default=36, help="months you will keep it")
+    co.add_argument("--watts", type=float, default=0, help="its power while busy")
+    co.add_argument("--kwh", type=float, default=0, help="what a kWh costs you, in dollars")
+    co.add_argument("--prices", metavar="FILE", help="your own price rows, used before onpar's")
+    co.add_argument("--json", action="store_true", help="machine-readable")
+    co.set_defaults(fn=cmd_cost)
+
     pv = sub.add_parser("prove", help="run the eval suite and print the verdict")
     pv.add_argument("evalset", help="path to an eval-set JSON file")
     pv.add_argument("--candidate", default="candidate", help="the open model under test")
@@ -3630,6 +3976,7 @@ def build_parser() -> argparse.ArgumentParser:
         "where the deterministic graders could not decide, and never enough on "
         "its own to move traffic",
     )
+    _add_provider_flag(pv, "judge", "the tier-3 judgement")
     pv.add_argument(
         "--judge-model",
         dest="judge_model",

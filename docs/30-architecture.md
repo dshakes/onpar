@@ -317,7 +317,7 @@ What it does not do: it has no TLS and no SSO, and it binds 127.0.0.1 by default
 | **Crew** (`onpar crew`) | a goal in a sentence | — |
 | **Job API** (`onpar api`) | host platforms; see above | — |
 | **Python SDK** (`onpar.sdk`) | in-process callers | — |
-| **MCP server** (`onpar-mcp`) | Claude Code / Cursor analyse and recommend. Eleven read-only tools; none can move production traffic. The crew is not one of them | P1 |
+| **MCP server** (`onpar-mcp`) | Claude Code / Cursor analyse and recommend. Nineteen tools read or plan. Two start and stop a local model, only with `--allow-local-actions` ([ADR-0034](adr/0034-an-agent-may-start-a-local-model-if-the-operator-says-so.md)). None can move production traffic | P1 |
 | **Guided start** (bare `onpar`) | asks what you want to build, then four agents plan it. In CI it prints the machine and the next commands, and never waits | P0 |
 
 ### The app

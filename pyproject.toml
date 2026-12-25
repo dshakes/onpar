@@ -1,6 +1,6 @@
 [project]
 name = "onpar"
-version = "1.8.1"
+version = "1.9.0"
 description = "Prove which open model can replace your closed one — on your traffic, your hardware, your budget."
 # The PyPI page was empty: no `readme` field meant a one-line summary and
 # nothing else on the most-linked page this project has. A separate file rather
@@ -13,7 +13,7 @@ dependencies = []  # Phase 0 is stdlib-only on purpose: `uvx onpar fit` must jus
 
 [project.scripts]
 onpar = "onpar.cli:main"
-onpar-mcp = "onpar.mcp:serve"
+onpar-mcp = "onpar.mcp:main"
 
 [project.optional-dependencies]
 # No `full` extra yet, deliberately, and the ordering matters: uv solves every

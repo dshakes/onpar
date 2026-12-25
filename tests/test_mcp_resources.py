@@ -267,9 +267,11 @@ def test_the_tools_are_still_read_only():
     first draft wrote the eval set to disk, which would have made this the only
     tool here that mutates anything. `_prove` documents the rule ("read-only by
     construction: it returns a proposal and touches nothing"), so distill
-    returns the eval set instead of writing it.
+    returns the eval set instead of writing it. ADR-0034 took it from 11 to 19 with
+    eight that plan or look something up, and put the two that act behind a flag.
     """
-    assert len(mcp.TOOLS) == 11
+    assert len(mcp.TOOLS) == 19
+    assert mcp.tools() is mcp.TOOLS, "the acting tools are offered without the operator's flag"
     for name in mcp.TOOLS:
         assert not any(
             w in name for w in ("deploy", "apply", "promote", "cutover", "write", "delete")

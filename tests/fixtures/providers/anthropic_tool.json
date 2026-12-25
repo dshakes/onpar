@@ -1,0 +1,35 @@
+{
+  "source": "https://platform.claude.com/docs/en/agents-and-tools/tool-use/handle-tool-calls",
+  "read": "2026-12-25",
+  "note": "Copied from the page.",
+  "reply": {
+    "id": "msg_01Aq9w938a90dw8q",
+    "model": "claude-opus-5-6",
+    "stop_reason": "tool_use",
+    "role": "assistant",
+    "content": [
+      {
+        "type": "text",
+        "text": "I'll check the current weather in San Francisco for you."
+      },
+      {
+        "type": "tool_use",
+        "id": "toolu_01A09q90qw90lq917835lq9",
+        "name": "get_weather",
+        "input": {
+          "location": "San Francisco, CA",
+          "unit": "celsius"
+        }
+      }
+    ]
+  },
+  "expect": {
+    "dialect": "anthropic",
+    "text": "I'll check the current weather in San Francisco for you.",
+    "tools": [
+      "get_weather"
+    ],
+    "prompt": null,
+    "completion": null
+  }
+}

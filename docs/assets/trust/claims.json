@@ -153,6 +153,20 @@
       "limit": "Eleven commands and the app, on macOS. Starting a model already on disk was checked for MLX, llama.cpp and Ollama, not for vLLM or SGLang. The Linux method has not been run."
     },
     {
+      "claim": "An agent can start and stop a model here, only if you allow it",
+      "where": [
+        "README"
+      ],
+      "status": "measured",
+      "evidence": [
+        "docs/guide/_runs/mcp-start.txt",
+        "tests/test_mcp_protocol.py"
+      ],
+      "date": "2026-12-25",
+      "hardware": "Apple M4 Max, 128 GB",
+      "limit": "One model already on disk, on MLX, called by a script. The speed it read was refused, because the computer was busy."
+    },
+    {
       "claim": "19 of 28 models fit this Mac, at 32k context and 8 at once",
       "where": [
         "README"
@@ -309,6 +323,35 @@
       "date": "",
       "hardware": "none",
       "limit": "A simulation of thirty looks."
+    },
+    {
+      "claim": "The model you pay for now can come from sixteen kinds of API",
+      "where": [
+        "README"
+      ],
+      "status": "stubs",
+      "evidence": [
+        "tests/test_providers.py",
+        "docs/guide/reference/50-providers.md"
+      ],
+      "date": "",
+      "hardware": "none",
+      "limit": "No request has been sent to any paid API. Each of these was tested against a local server that replays its documented reply: openai, openai-responses, anthropic, gemini, vertex, bedrock, azure, mistral, cohere, xai, deepseek, groq, together, fireworks, openrouter, compatible."
+    },
+    {
+      "claim": "onpar adds itself to twelve coding agents",
+      "where": [
+        "README"
+      ],
+      "status": "stubs",
+      "evidence": [
+        "tests/test_clients.py",
+        "docs/guide/_runs/mcp-install.txt",
+        "docs/guide/_runs/mcp-inspector.txt"
+      ],
+      "date": "",
+      "hardware": "none",
+      "limit": "The files were written in temporary folders, in the shape each project documents. The server was driven by the MCP Inspector and a script, not from inside those agents."
     },
     {
       "claim": "It works on a real company's requests",

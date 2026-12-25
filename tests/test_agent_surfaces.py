@@ -1004,4 +1004,5 @@ def test_the_three_new_tools_clear_the_read_only_boundary():
         func, schema = mcp.TOOLS[name]
         assert schema["description"] and schema["inputSchema"]["properties"]
     forbidden = ("cutover", "apply", "promote", "advance", "rollout", "deploy", "serve", "route")
-    assert not [n for n in mcp.TOOLS for w in forbidden if w in n.lower()]
+    every = {*mcp.TOOLS, *mcp.mcp_tools.ACTIONS}
+    assert not [n for n in every for w in forbidden if w in n.lower()]

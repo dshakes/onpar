@@ -1,0 +1,5 @@
+# Made by tools/agent_files.py. Add this to .aider.conf.yml in your repository, with
+# the skills folder copied to .agents/skills/.
+read:
+  - .agents/skills/onpar/SKILL.md
+  - .agents/skills/onpar-migrate/SKILL.md

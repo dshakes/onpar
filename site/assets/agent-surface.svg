@@ -1,5 +1,5 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 860 400" width="860" height="400" role="img" aria-labelledby="t d" font-family="Geist,ui-sans-serif,-apple-system,'Segoe UI',Inter,system-ui,sans-serif">
-<title id='t'>The agent surface, and its wall</title><desc id='d'>Eleven read-only tools, receipts and eval sets as resources confined to one root, and three pre-built workflows. No verb moves production traffic.</desc>
+<title id='t'>The agent surface, and its wall</title><desc id='d'>19 tools that read or plan, receipts and eval sets as resources confined to one root, and six pre-built workflows. No verb moves production traffic.</desc>
 <style>
 :root{--s0:#7CCDB4;--s1:#B9A8E9;--s2:#E4AE80;--s3:#EB9287;--bg:#081110;--panel:#0F1919;--ink:#E6EDEC;--ink2:#A0ACAB;--muted:#A0ACAB;--grid:#3E4C4B;--on:#081110;}
 @media (prefers-color-scheme:light){:root:not([data-theme=dark]){--s0:#0B6A55;--s1:#604F89;--s2:#7E4E20;--s3:#8E3F36;--bg:#F0F6F3;--panel:#FBFDFC;--ink:#131C18;--ink2:#4D5853;--muted:#4D5853;--grid:#B4BFBA;--on:#F0F6F3;}}
@@ -8,22 +8,29 @@
 </style>
 <rect width="860" height="400" fill="var(--bg)"/>
 <text x="28" y="30" class="t">The agent surface, and its wall</text>
-<rect x="40" y="92" width="248" height="168" rx="8" fill="var(--panel)"/>
-<text x="56" y="118" class="t" style="font-size:13px">tools</text>
-<text x="56" y="146" class="sub">fit · where · explain</text>
-<text x="56" y="170" class="sub">advise · catalog · build</text>
-<text x="56" y="194" class="sub">distill · prove · learn</text>
-<text x="56" y="218" class="sub">receipt · guard</text>
-<rect x="308" y="92" width="248" height="168" rx="8" fill="var(--panel)"/>
-<text x="324" y="118" class="t" style="font-size:13px">resources</text>
-<text x="324" y="146" class="sub">onpar:///receipt.json</text>
-<text x="324" y="170" class="sub">onpar:///evalset.json</text>
-<text x="324" y="218" class="sub">confined to ONPAR_EVAL_ROOT</text>
-<rect x="576" y="92" width="248" height="168" rx="8" fill="var(--panel)"/>
-<text x="592" y="118" class="t" style="font-size:13px">prompts</text>
-<text x="592" y="146" class="sub">size-a-model</text>
-<text x="592" y="170" class="sub">prove-a-migration</text>
-<text x="592" y="194" class="sub">check-a-receipt-still-holds</text>
+<rect x="40" y="92" width="248" height="178" rx="8" fill="var(--panel)"/>
+<text x="56" y="114" class="t" style="font-size:13px">tools</text>
+<text x="56" y="138" class="sub">fit · where · explain</text>
+<text x="56" y="161" class="sub">advise · catalog · build</text>
+<text x="56" y="184" class="sub">distill · prove · receipt</text>
+<text x="56" y="207" class="sub">guard · learn · crew · guide</text>
+<text x="56" y="230" class="sub">weights · status · measure</text>
+<text x="56" y="253" class="sub">cost · providers · scan</text>
+<rect x="308" y="92" width="248" height="178" rx="8" fill="var(--panel)"/>
+<text x="324" y="114" class="t" style="font-size:13px">resources</text>
+<text x="324" y="138" class="sub">onpar:///receipt.json</text>
+<text x="324" y="161" class="sub">onpar:///evalset.json</text>
+<text x="324" y="184" class="sub">onpar://catalog</text>
+<text x="324" y="207" class="sub">onpar://receipt/latest</text>
+<text x="324" y="230" class="sub">confined to ONPAR_EVAL_ROOT</text>
+<rect x="576" y="92" width="248" height="178" rx="8" fill="var(--panel)"/>
+<text x="592" y="114" class="t" style="font-size:13px">prompts</text>
+<text x="592" y="138" class="sub">plan-from-a-goal</text>
+<text x="592" y="161" class="sub">size-a-model</text>
+<text x="592" y="184" class="sub">what-would-it-cost</text>
+<text x="592" y="207" class="sub">leave-a-closed-model</text>
+<text x="592" y="230" class="sub">prove-a-migration</text>
+<text x="592" y="253" class="sub">check-a-receipt-still-holds</text>
 <rect x="40" y="288" width="780" height="54" rx="8" fill="none" stroke="var(--s3)" stroke-width="1.5" stroke-dasharray="6 4"/>
 <text x="60" y="312" class="t" style="font-size:13px;fill:var(--s3)">cutover, deploy, route, promote</text>
 <text x="60" y="331" class="sub">Not absent by policy — absent by construction. There is no such tool to call.</text>
