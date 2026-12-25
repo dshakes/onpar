@@ -2,13 +2,39 @@
 <html lang="en">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<meta name="color-scheme" content="light dark">
 <title>onpar</title>
 <link rel="stylesheet" href="/workbench.css">
 <script src="/workbench.js" defer></script>
 
 <body>
+<!-- Every icon, once. The page draws one by pointing a <use> at it. -->
+<svg class="sprite" aria-hidden="true" width="0" height="0">
+  <symbol id="i-mark" viewBox="0 0 64 64"><rect class="mark-bar" x="4" y="8" width="56" height="8" rx="2"/><rect class="mark-a" x="8" y="24" width="20" height="32" rx="2"/><rect class="mark-b" x="36" y="24" width="20" height="32" rx="2"/></symbol>
+  <symbol id="i-home" viewBox="0 0 24 24"><path d="M4 11l8-7 8 7v8a1 1 0 0 1-1 1h-4v-6H9v6H5a1 1 0 0 1-1-1z"/></symbol>
+  <symbol id="i-explore" viewBox="0 0 24 24"><rect x="4" y="4" width="7" height="7" rx="1.5"/><rect x="13" y="4" width="7" height="7" rx="1.5"/><rect x="4" y="13" width="7" height="7" rx="1.5"/><rect x="13" y="13" width="7" height="7" rx="1.5"/></symbol>
+  <symbol id="i-download" viewBox="0 0 24 24"><path d="M12 4v11m-4.5-4.5L12 15l4.5-4.5M5 20h14"/></symbol>
+  <symbol id="i-deploy" viewBox="0 0 24 24"><path d="M7 4.5v15l12-7.5z"/></symbol>
+  <symbol id="i-optimize" viewBox="0 0 24 24"><path d="M4.5 18a9 9 0 1 1 15 0M12 14l4-5"/><circle cx="12" cy="14" r="1.5"/></symbol>
+  <symbol id="i-use" viewBox="0 0 24 24"><path d="M5 5h14a1 1 0 0 1 1 1v9a1 1 0 0 1-1 1h-8l-4 4v-4H5a1 1 0 0 1-1-1V6a1 1 0 0 1 1-1z"/></symbol>
+  <symbol id="i-prove" viewBox="0 0 24 24"><path d="M12 3l7 3v5c0 5-3 8-7 10-4-2-7-5-7-10V6zM9 12l2.2 2.2L15.5 10"/></symbol>
+  <symbol id="i-cost" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><path d="M14.8 9.2c-.5-1-1.5-1.4-2.8-1.4-1.6 0-2.7.8-2.7 2s1 1.8 2.7 2.2 2.8 1 2.8 2.2-1.2 2-2.8 2c-1.4 0-2.5-.5-3-1.5M12 6v12"/></symbol>
+  <symbol id="i-check" viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></symbol>
+  <symbol id="i-cross" viewBox="0 0 24 24"><path d="M6.5 6.5l11 11m0-11l-11 11"/></symbol>
+  <symbol id="i-alert" viewBox="0 0 24 24"><path d="M12 4l9 16H3zM12 10v4.5m0 2.5v.1"/></symbol>
+  <symbol id="i-change" viewBox="0 0 24 24"><path d="M4 8h10m4 0h2M4 16h2m4 0h10"/><circle cx="16" cy="8" r="2"/><circle cx="8" cy="16" r="2"/></symbol>
+  <symbol id="i-wait" viewBox="0 0 24 24"><circle cx="12" cy="12" r="7.5"/></symbol>
+  <symbol id="i-run" viewBox="0 0 24 24"><path d="M12 4a8 8 0 1 1-8 8"/></symbol>
+  <symbol id="i-open" viewBox="0 0 24 24"><path d="M5 12h13m-5-5l5 5-5 5"/></symbol>
+  <symbol id="i-copy" viewBox="0 0 24 24"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M15 9V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v7a2 2 0 0 0 2 2h3"/></symbol>
+  <symbol id="i-theme" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"/><path class="solid" d="M12 4a8 8 0 0 1 0 16z"/></symbol>
+  <symbol id="i-search" viewBox="0 0 24 24"><circle cx="11" cy="11" r="6"/><path d="M15.5 15.5L20 20"/></symbol>
+  <symbol id="i-unknown" viewBox="0 0 24 24"><path d="M9 9.5a3 3 0 1 1 4.5 2.6c-1 .6-1.5 1.1-1.5 2.4m0 3v.1"/></symbol>
+  <symbol id="i-estimate" viewBox="0 0 24 24"><path d="M5 10c2.5-3 4.5-2 7 0s4.5 3 7 0M5 16c2.5-3 4.5-2 7 0s4.5 3 7 0"/></symbol>
+</svg>
+<template id="icon"><svg class="icon" aria-hidden="true"><use href="#i-wait"/></svg></template>
+
 <section id="locked" hidden>
+  <svg class="icon logo" aria-hidden="true"><use href="#i-mark"/></svg>
   <h1>This page needs its key</h1>
   <p>onpar makes a new key each time it starts and puts it in the address it opens.
      This address has none, so nothing here can answer.</p>
@@ -16,118 +42,165 @@
      open it again, or run <code>onpar ui</code> and use the address it prints.</p>
 </section>
 
-<div id="frame" hidden>
-  <header>
-    <span class="brand">onpar</span>
-    <form id="ask" role="search">
-      <label for="goal" class="sr">Say what you want to do</label>
-      <input id="goal" autocomplete="off" spellcheck="false" maxlength="2000"
-             placeholder="Say what you want: run the best model that fits, or why is it slow">
-      <button>Plan it</button>
-    </form>
-    <span id="lamp" role="status"></span>
-  </header>
-
+<div id="frame" data-at="home" hidden>
+  <a class="skip" href="#main">Skip to the screen</a>
   <nav aria-label="Screens">
-    <button data-go="home">Home</button>
-    <button data-go="explore">Explore</button>
-    <button data-go="download">Download</button>
-    <button data-go="deploy">Deploy</button>
-    <button data-go="optimize">Optimize</button>
-    <button data-go="use">Use</button>
-    <button data-go="prove">Prove</button>
-    <button data-go="cost">Cost</button>
+    <span class="brand"><svg class="icon logo" aria-hidden="true"><use href="#i-mark"/></svg>onpar</span>
+    <button data-go="home"><svg class="icon" aria-hidden="true"><use href="#i-home"/></svg>Home</button>
+    <button data-go="explore"><svg class="icon" aria-hidden="true"><use href="#i-explore"/></svg>Explore</button>
+    <button data-go="download"><svg class="icon" aria-hidden="true"><use href="#i-download"/></svg>Download</button>
+    <button data-go="deploy"><svg class="icon" aria-hidden="true"><use href="#i-deploy"/></svg>Deploy</button>
+    <button data-go="optimize"><svg class="icon" aria-hidden="true"><use href="#i-optimize"/></svg>Optimize</button>
+    <button data-go="use"><svg class="icon" aria-hidden="true"><use href="#i-use"/></svg>Use</button>
+    <button data-go="prove"><svg class="icon" aria-hidden="true"><use href="#i-prove"/></svg>Prove</button>
+    <button data-go="cost"><svg class="icon" aria-hidden="true"><use href="#i-cost"/></svg>Cost</button>
   </nav>
 
+  <header>
+    <div id="command">
+      <p class="hero">What do you want to do?</p>
+      <form id="ask" role="search">
+        <svg class="icon" aria-hidden="true"><use href="#i-search"/></svg>
+        <label for="goal" class="sr">Say what you want to do</label>
+        <input id="goal" autocomplete="off" spellcheck="false" maxlength="2000"
+               placeholder="Say it in your own words">
+        <kbd id="shortcut" aria-hidden="true"></kbd>
+        <button id="plan-it">Make a plan</button>
+      </form>
+      <div id="chips" role="group" aria-label="Examples">
+        <button type="button" class="chip">Run the best model that fits</button>
+        <button type="button" class="chip">Why is it slow?</button>
+        <button type="button" class="chip">What would it cost me?</button>
+        <button type="button" class="chip">Is it good enough?</button>
+      </div>
+    </div>
+    <div class="corner">
+      <button id="lamp" class="quiet" type="button" aria-label="Nothing running. Open Deploy"></button>
+      <button id="theme" class="quiet square" type="button" aria-label="Switch between light and dark"><svg class="icon" aria-hidden="true"><use href="#i-theme"/></svg></button>
+    </div>
+  </header>
+
   <main id="main" tabindex="-1">
-    <p id="alert" role="alert" hidden></p>
-    <section id="plan" class="card" aria-live="polite" hidden>
-      <div id="plan-body"></div>
-      <button id="plan-close" class="quiet">Close plan</button>
-    </section>
+    <div id="alert" role="alert" hidden></div>
 
-    <form id="setup" class="setup" hidden>
-      <label>Model <select name="model"></select></label>
-      <label>Precision
-        <select name="quant">
-          <option value="">Best that fits</option>
-          <option>q4</option><option>q8</option><option>fp16</option>
-        </select></label>
-      <label>Context
-        <select name="context">
-          <option value="8192">8k tokens</option>
-          <option value="32768" selected>32k tokens</option>
-          <option value="65536">64k tokens</option>
-          <option value="131072">128k tokens</option>
-        </select></label>
-      <label>Requests at once
-        <input name="concurrency" type="number" min="1" max="1024" value="4" required></label>
-      <label>Engine
-        <select name="engine">
-          <option value="">Chosen for you</option>
-          <option value="mlx">MLX</option><option value="llama.cpp">llama.cpp</option>
-          <option value="vllm">vLLM</option><option value="sglang">SGLang</option>
-        </select></label>
-    </form>
-
-    <section data-screen="home" hidden>
-      <h1>Home</h1>
-      <p id="machine" class="lead">Reading this machine…</p>
-      <h2>Next</h2>
-      <div id="next"></div>
-      <h2>Already on this disk</h2>
+    <section data-screen="home" aria-labelledby="t-home" hidden>
+      <h1 id="t-home">This computer</h1>
+      <div class="two">
+        <section aria-labelledby="t-next"><h2 id="t-next">Do this next</h2><div id="next"></div></section>
+        <section aria-labelledby="t-now"><h2 id="t-now">Running now</h2><div id="running-now"></div></section>
+      </div>
+      <div id="tiles" class="tiles"></div>
+      <h2>Models already on this computer</h2>
       <div id="disk"></div>
-      <h2>What this app can reach</h2>
+      <h2>Privacy</h2>
       <div id="posture"></div>
     </section>
 
-    <section data-screen="explore" hidden>
-      <h1>Explore</h1>
-      <p class="lead">Models sized for this machine, largest first. Size is a stand-in for ability,
-        not a score.</p>
-      <label class="wide">Filter by name, licence or precision
-        <input id="filter" type="search" autocomplete="off"></label>
-      <div id="models" aria-live="polite"></div>
+    <section data-screen="explore" aria-labelledby="t-explore" hidden>
+      <h1 id="t-explore">Explore models</h1>
+      <p class="lead">Every model onpar knows, sized for this computer, largest first. Larger is
+        often more able, but size is not a score.</p>
+      <div id="pick"></div>
     </section>
 
-    <section data-screen="download" hidden>
-      <h1>Download</h1>
-      <p class="lead">The engine fetches the files itself and then starts the model. This shows what
-        it will fetch before it does, and how much has arrived.</p>
-      <p><button id="check">Check size and space</button></p>
+    <section data-screen="download" aria-labelledby="t-download" hidden>
+      <h1 id="t-download">Download a model</h1>
+      <p class="lead">See what will be fetched, how big it is and where it goes. Nothing downloads
+        until you say yes.</p>
+    </section>
+
+    <section data-screen="deploy" aria-labelledby="t-deploy" hidden>
+      <h1 id="t-deploy">Deploy a model</h1>
+      <p class="lead">Start a model on this computer. One runs at a time, because each may use all
+        the memory.</p>
+    </section>
+
+    <section data-screen="cost" aria-labelledby="t-cost" hidden>
+      <h1 id="t-cost">Compare the cost</h1>
+      <p class="lead">What you pay now, against renting a machine or using this one. Every figure is
+        an estimate and shows how it was worked out.</p>
+    </section>
+
+    <!-- What to run. Shared by Explore, Download, Deploy and Cost. -->
+    <form id="setup" class="card" aria-label="What to run" hidden>
+      <label class="field model">Model <select name="model"></select></label>
+      <label class="field only-explore">Filter by name or licence
+        <input id="filter" type="search" autocomplete="off"></label>
+      <details id="tuning">
+        <summary>Settings <span id="tuning-now" class="dim"></span></summary>
+        <div class="fields">
+          <label class="field only-start">Precision
+            <select name="quant">
+              <option value="">Best that fits</option>
+              <option value="q4">q4: smallest, fastest</option>
+              <option value="q8">q8: closer to the original</option>
+              <option value="fp16">fp16: full size</option>
+            </select></label>
+          <label class="field">Longest conversation
+            <select name="context">
+              <option value="8192">8k tokens, about 6,000 words</option>
+              <option value="32768" selected>32k tokens, about 24,000 words</option>
+              <option value="65536">64k tokens, about 49,000 words</option>
+              <option value="131072">128k tokens, about 98,000 words</option>
+            </select></label>
+          <label class="field">Requests at once
+            <input name="concurrency" type="number" min="1" max="1024" value="4" required></label>
+          <label class="field only-start">Engine
+            <select name="engine">
+              <option value="">Chosen for you</option>
+              <option value="mlx">MLX</option><option value="llama.cpp">llama.cpp</option>
+              <option value="vllm">vLLM</option><option value="sglang">SGLang</option>
+            </select></label>
+        </div>
+      </details>
+    </form>
+
+    <section data-screen="explore" aria-label="Models" hidden>
+      <div id="models"></div>
+    </section>
+
+    <section data-screen="download" aria-label="This download" hidden>
+      <ol class="stepper" data-stepper aria-label="Progress"></ol>
+      <p class="actions"><button id="check">Check size and space</button>
+        <button id="cancel" class="quiet" hidden>Cancel download</button></p>
       <div id="preview" aria-live="polite"></div>
       <div id="progress"></div>
-      <p><button id="cancel" class="quiet" hidden>Cancel download</button></p>
     </section>
 
-    <section data-screen="deploy" hidden>
-      <h1>Deploy</h1>
-      <p class="lead">One model runs at a time, because each is sized for the whole machine.</p>
-      <p><button id="start">Start</button> <button id="stop" class="quiet" disabled>Stop</button></p>
-      <div id="running" aria-live="polite"></div>
-      <pre id="log" class="log" tabindex="0" aria-label="Last lines from the engine" hidden></pre>
+    <section data-screen="deploy" aria-label="This model" hidden>
+      <ol class="stepper" data-stepper aria-label="Progress"></ol>
+      <p class="actions"><button id="start">Start</button>
+        <button id="stop" class="quiet" disabled>Stop</button></p>
+      <div id="running"></div>
+      <details id="log-panel" class="card" hidden>
+        <summary>Engine output <span id="log-last" class="dim"></span></summary>
+        <pre id="log" tabindex="0" aria-label="Last lines from the engine"></pre>
+      </details>
     </section>
 
-    <section data-screen="optimize" hidden>
-      <h1>Optimize</h1>
-      <p class="lead">Measure first. Then change one thing and compare.</p>
-      <p><button id="measure">Measure speed</button></p>
-      <div id="measured" aria-live="polite"></div>
+    <section data-screen="optimize" aria-labelledby="t-optimize" hidden>
+      <h1 id="t-optimize">Optimize speed</h1>
+      <p class="lead">Measure first. Then change one thing, compare, and keep it or undo it.
+        Speeds are in tokens a second; a token is about three quarters of a word.</p>
+      <p class="actions"><button id="measure">Measure speed</button></p>
       <div id="trial" aria-live="polite"></div>
-      <p id="trial-buttons" hidden><button id="keep">Keep the change</button>
+      <p id="trial-buttons" class="actions" hidden><button id="keep">Keep the change</button>
         <button id="revert" class="quiet">Undo it</button></p>
+      <div id="measured" aria-live="polite"></div>
       <h2>Suggestions</h2>
       <div id="suggestions"></div>
     </section>
 
-    <section data-screen="use" hidden>
-      <h1>Use</h1>
-      <p class="lead">A test bench: try your own prompt and see how fast the answer comes. Nothing
-        is saved, and it is gone when you close this.</p>
-      <div id="talk" aria-live="polite"></div>
-      <form id="bench">
-        <label class="wide">Your prompt <textarea id="prompt" rows="3" required></textarea></label>
-        <p><button id="send">Send</button>
+    <section data-screen="use" aria-labelledby="t-use" hidden>
+      <h1 id="t-use">Try it on your own prompt</h1>
+      <p class="lead">A test bench. Each reply is timed. Nothing is saved, and it is gone when you
+        close this.</p>
+      <div id="idle"></div>
+      <div id="talk" role="log" aria-label="Prompts and replies" aria-live="off"></div>
+      <p id="spoken" class="sr" role="status"></p>
+      <form id="bench" class="card">
+        <label class="field">Your prompt <textarea id="prompt" rows="3" required></textarea></label>
+        <p class="actions"><button id="send">Send</button>
           <button id="halt" type="button" class="quiet" disabled>Stop reply</button>
           <button id="clear" type="button" class="quiet">Clear</button></p>
       </form>
@@ -135,52 +208,70 @@
       <div id="snippets"></div>
     </section>
 
-    <section data-screen="prove" hidden>
-      <h1>Prove</h1>
-      <p class="lead">Is the open model good enough for your work? Only a receipt from your own
-        requests says so. This screen reads; it moves no traffic.</p>
+    <section data-screen="prove" aria-labelledby="t-prove" hidden>
+      <h1 id="t-prove">Prove it is good enough</h1>
+      <p class="lead">Only a receipt made from your own requests can say an open model is good enough
+        for your work. This screen reads; it moves no traffic.</p>
+      <p class="actions"><button id="reread">Look for a new receipt</button></p>
       <div id="receipts"></div>
-      <h2>Migration</h2>
+      <h2>Moving over</h2>
       <div id="migration"></div>
-      <form id="gateway">
-        <label class="wide">Gateway address, if you run one
-          <input name="url" type="url" placeholder="http://127.0.0.1:8787" required></label>
-        <p><button>Read its health</button></p>
-      </form>
-      <div id="health" aria-live="polite"></div>
+      <details class="card">
+        <summary>Check a running gateway</summary>
+        <form id="gateway">
+          <label class="field">Gateway address
+            <input name="url" type="url" placeholder="http://127.0.0.1:8787" required></label>
+          <p class="actions"><button class="quiet">Read its health</button></p>
+        </form>
+        <div id="health" aria-live="polite"></div>
+      </details>
     </section>
 
-    <section data-screen="cost" hidden>
-      <h1>Cost</h1>
-      <p class="lead">Every figure is an estimate and shows its arithmetic. Type your own prices:
-        onpar keeps no list of what closed models charge.</p>
-      <form id="money">
-        <div class="setup">
-          <label>Million tokens a month
+    <section data-screen="cost" aria-label="Your prices" hidden>
+      <form id="money" class="card">
+        <div class="fields">
+          <label class="field">Million tokens a month
             <input name="mtok" type="number" min="0.001" step="any" required></label>
-          <label>You pay now, $ per million
+          <label class="field">You pay now, $ per million tokens
             <input name="closed" type="number" min="0" step="any" required></label>
         </div>
-        <details><summary>Add this machine</summary>
-          <div class="setup">
-            <label>It cost, $ <input name="paid" type="number" min="0" step="any"></label>
-            <label>Months you will keep it
+        <details><summary>Add this computer to the comparison</summary>
+          <div class="fields">
+            <label class="field">It cost, $ <input name="paid" type="number" min="0" step="any"></label>
+            <label class="field">Months you will keep it
               <input name="months" type="number" min="1" value="36"></label>
-            <label>Watts while busy <input name="watts" type="number" min="0" step="any"></label>
-            <label>$ per kWh <input name="kwh" type="number" min="0" step="any"></label>
+            <label class="field">Watts while busy <input name="watts" type="number" min="0" step="any"></label>
+            <label class="field">Electricity, $ per kWh <input name="kwh" type="number" min="0" step="any"></label>
           </div>
         </details>
-        <p><button>Work it out</button></p>
+        <p class="actions"><button>Compare the cost</button></p>
       </form>
       <div id="bill" aria-live="polite"></div>
     </section>
   </main>
+
+  <aside id="rail" aria-label="Plan and activity">
+    <section id="plan" aria-labelledby="plan-title" hidden>
+      <div class="bar"><h2 id="plan-title">Plan</h2>
+        <button id="plan-close" class="quiet square" aria-label="Close the plan"><svg class="icon" aria-hidden="true"><use href="#i-cross"/></svg></button></div>
+      <div id="plan-said"></div>
+      <p id="plan-go" class="actions"><button id="plan-next">Run the first step</button></p>
+      <div id="plan-steps"></div>
+    </section>
+    <section id="activity" aria-labelledby="activity-title">
+      <h2 id="activity-title">Activity</h2>
+      <div id="events"></div>
+    </section>
+  </aside>
 </div>
 
-<dialog id="why" aria-labelledby="why-title">
-  <h2 id="why-title"></h2>
-  <div id="why-body"></div>
-  <form method="dialog"><button>Close</button></form>
+<div id="toasts" role="status" aria-live="polite"></div>
+
+<dialog id="sheet" aria-labelledby="sheet-title">
+  <div class="bar"><h2 id="sheet-title"></h2>
+    <button id="sheet-close" class="quiet square" aria-label="Close"><svg class="icon" aria-hidden="true"><use href="#i-cross"/></svg></button></div>
+  <div id="sheet-body"></div>
+  <div id="sheet-actions" class="actions"></div>
 </dialog>
 </body>
 </html>

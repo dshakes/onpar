@@ -138,14 +138,11 @@ def _where(model_id: str, ctx: str, conc: int) -> dict:
     }
 
 
-def _explain(model_id: str, ctx: str, conc: int) -> dict:
-    return {
-        "model": model_id,
-        "arithmetic": sdk.explain(model_id, context=ctx, concurrency=conc),
-        # Null when it fits. The words `onpar run` would refuse with.
-        "refusal": app.refusal(model_id, ctx, conc, hardware.detect()),
-        "command": f"onpar fit --explain {model_id} --context {ctx} --concurrency {conc}",
-    }
+def _explain(q: dict[str, list[str]]) -> dict:
+    flat = {k: v[0] for k, v in q.items()}
+    flat = {"context": "32k", "concurrency": "1"} | flat
+    # `[]` so a missing model is the 400 it is on every other route.
+    return app.explain(flat | {"model": q["model"][0]}, hardware.detect())
 
 
 def _catalog() -> dict:
@@ -221,9 +218,7 @@ ROUTES = {
     ),
     # A run computes from the goal and writes nothing: `persist=False`.
     "/api/crew": lambda q: _crew(q.get("goal", [""])[0]),
-    "/api/explain": lambda q: _explain(
-        q["model"][0], q.get("context", ["32k"])[0], int(q.get("concurrency", ["1"])[0])
-    ),
+    "/api/explain": _explain,
 }
 
 #: Reads that need the session: what is running, and what this launch has done.
@@ -543,7 +538,7 @@ def demo() -> None:
     cheap = [p for p in w["placements"] if p["usd_per_mtok"]]
     assert cheap and all(p["aggregate_tokens_per_sec"] for p in cheap)
 
-    assert "weights" in _explain("qwen3-32b", "8k", 1)["arithmetic"]
+    assert "weights" in _explain({"model": ["qwen3-32b"], "context": ["8k"]})["arithmetic"]
 
     # Not `len(...) == len(...)`: that comprehension emits one row per model by
     # construction, so it held however badly the fields were mapped.

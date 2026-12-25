@@ -808,6 +808,7 @@ class Session:
             ),
             "on_disk": have,
             "next": self._next(have),
+            "engine": engine_here(hw),
         }
 
     def _next(self, have: list[dict[str, Any]]) -> dict[str, Any]:
@@ -823,8 +824,11 @@ class Session:
                 )
             return _step(
                 "Ask it something you would ask your current model",
-                "It is running and measured. Next is whether its answers are good enough.",
-                f"curl {run.plan.base}/v1/chat/completions",
+                "It is running and measured. Next is whether its answers are good enough."
+                if self.measurement["measured"]
+                else "It is running. Its last timing was not usable as a measurement; "
+                "Optimize says why. You can still try its answers.",
+                _curl(run.plan),
                 "use",
             )
         if state in ("planning", "starting", "stopping"):
@@ -869,6 +873,13 @@ def _step(
     }
 
 
+def _curl(p: launch.LaunchPlan) -> str:
+    """One prompt to the running model, as a line that works when pasted."""
+    body = json.dumps({"model": p.repo, "messages": [{"role": "user", "content": "Hello"}]})
+    url = f"{p.base}/v1/chat/completions"
+    return shlex.join(["curl", url, "-H", "Content-Type: application/json", "-d", body])
+
+
 def _described(choice: Choice, p: launch.LaunchPlan, w: Weights) -> dict[str, Any]:
     """A plan as the page shows it: the command to type, and what it will fetch."""
     f = p.fit
@@ -887,9 +898,37 @@ def _described(choice: Choice, p: launch.LaunchPlan, w: Weights) -> dict[str, An
         "total_gb": round(f.total_bytes / GB, 1),
         "usable_gb": round(f.usable_bytes / GB, 1),
         "tokens_per_sec_estimate": round(f.tokens_per_sec, 1) if f.tokens_per_sec else None,
+        "memory": memory(f),
         "gaps": list(p.gaps),
         "notes": list(p.notes),
         "weights": asdict(w) | {"fits_disk": w.fits_disk},
+    }
+
+
+def memory(f: fit.Fit) -> dict[str, float]:
+    """Where a model's memory goes, in GB. The parts add up to the total."""
+    return {
+        "weights_gb": f.weight_bytes / GB,
+        "kv_gb": f.kv_bytes / GB,
+        "overhead_gb": f.overhead_bytes / GB,
+        "total_gb": f.total_bytes / GB,
+        "usable_gb": f.usable_bytes / GB,
+    }
+
+
+def engine_here(hw: Hardware) -> dict[str, Any]:
+    """The engine a default start would use, and whether its program is on this computer."""
+    from .engines import adapter_for
+
+    base = Choice("")
+    name, why = fit.recommend_runtime(hw, base.context, base.concurrency)
+    adapter = adapter_for(name)
+    program = adapter.help_argv[0] if adapter and adapter.help_argv else name
+    return {
+        "name": name,
+        "why": why,
+        "installed": shutil.which(program) is not None,
+        "install": launch.INSTALL_HINT.get(name),
     }
 
 
@@ -978,6 +1017,46 @@ def refusal(model: str, context: str, concurrency: int, hw: Hardware) -> dict[st
         return None
     r = launch._does_not_fit(m, hw, ctx, concurrency, f.engine or "")
     return {"reason": r.reason, "next_step": r.next_step}
+
+
+def explain(q: dict[str, Any], hw: Hardware) -> dict[str, Any]:
+    """The arithmetic for one model at the settings chosen, and the same figures as fields.
+
+    With no precision named it is `onpar fit --explain`. With one, it is the size
+    `onpar run --quant` checks, so the page never explains q8 beside a q4 start.
+    """
+    choice = Choice.of(q)
+    m = catalog.get(choice.model)
+    if choice.quant or choice.engine:
+        engine = choice.engine or fit.recommend_runtime(hw, choice.context, choice.concurrency)[0]
+        quant = choice.quant
+        if quant and quant not in m.quants and quant not in fit.loadable(m, engine):
+            raise ValueError(f"{m.id} does not publish {quant!r}; it has {', '.join(m.quants)}")
+        f = (
+            fit.solve(m, quant, hw, choice.context, choice.concurrency, engine)
+            if quant
+            else fit.size(m, hw, choice.context, choice.concurrency, engine)
+        )
+        command = choice.command("--dry-run")
+    else:
+        f = fit.size(m, hw, choice.context, choice.concurrency)
+        command = shlex.join(["onpar", "fit", "--explain", m.id, *choice.flags()])
+    no = None
+    if not f.feasible:
+        r = launch._does_not_fit(m, hw, choice.context, choice.concurrency, f.engine or "")
+        no = {"reason": r.reason, "next_step": r.next_step}
+    return {
+        "model": m.id,
+        "name": m.name,
+        "quant": f.quant,
+        "engine": f.engine,
+        "memory": memory(f),
+        "tokens_per_sec_estimate": f.tokens_per_sec,
+        "arithmetic": f.explain(),
+        # Null when it fits. The words `onpar run` would refuse with.
+        "refusal": no,
+        "command": command,
+    }
 
 
 def receipts() -> list[dict[str, Any]]:
@@ -1327,7 +1406,7 @@ def _run_steps(
         ),
         _step("Start it", "Asks first if weights are missing.", choice.command(), "deploy")
         | {"action": "deploy", "body": body},
-        _step("Measure it", "Once it is ready.", "onpar measure", "optimize"),
+        _step("Measure it", "Once it is ready.", "onpar measure", "optimize", "measure"),
         _step("Ask it something", "Your own prompt, timed.", "", "use"),
     ]
     here = [h for h in session.ready_to_start() if h["model"] != choice.model]
@@ -1342,6 +1421,8 @@ def _run_steps(
                 "deploy",
                 {"model": top["model"], "quant": top["quant"]},
             )
+            # Instead of the steps above, not after them.
+            | {"alternative": True}
         )
     return say, steps
 

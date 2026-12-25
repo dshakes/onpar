@@ -108,6 +108,40 @@ the build conversation.
   Safari and WebKit, a screen reader, Linux and Windows, an interrupted download
   that resumes, a sharded download, and vLLM or SGLang under the app.
 
+## How it looks and behaves
+
+The page is plain HTML, CSS and one script, under the same policy as before.
+
+- **The bar proposes, the person presses.** A goal becomes a list of steps beside
+  the screen. Each shows its state, its command and what came of it, and one
+  button runs the next. Cmd+K or Ctrl+K goes to the bar. A download still asks
+  for a yes of its own.
+- **Every figure says what kind it is:** estimate, measured, rated or unknown.
+  A timing onpar refuses to vouch for is labelled "not a measurement" on every
+  screen that shows it.
+- **Colours are tokens** in `workbench.css`, each with its light and dark value
+  side by side. The system picks the theme; the switch in the corner is kept in
+  memory only.
+- **A model that needs more than this machine has stays in the list**, with what
+  it is short by. "Fits with a change" means it fits at 8k tokens and one request.
+- `/api/explain` takes the precision and engine too, and returns the memory parts
+  as fields, so the page never explains q8 beside a q4 start.
+
+`tests/test_app_design.py` checks the icons, labels, theme tokens and contrast by
+reading the shipped files. On 2026-12-25 headless Chrome drove every screen, light
+and dark, at 1100x700, 1440x900 and 1600x1000 with no sideways scroll. At 1100 and
+1600 wide it also found no text under 4.5:1 and no target under 32 px. On an M4 Max a plan ran end to end on Llama 3.1 8B
+at q4 under MLX: started, measured at 90.0 tokens a second against 86.6 predicted,
+and answered one prompt ([pictures](../assets/app/)).
+
+A WebKit view (WKWebView on macOS, a small test host rather than the `onpar desktop`
+window) drew Home, a plan, Explore with its sheet, Deploy and the theme switch. It
+showed that WebKit ignores the height of a native select, so the page draws its own.
+
+Not verified: this page inside the built `onpar desktop` window, a model started
+from WebKit, a screen reader, Windows and Linux. The page needs a browser with
+`light-dark()` (Safari 17.5, Chrome 123, Firefox 120).
+
 ## The window
 
 On macOS `onpar desktop` compiles `src/onpar/shell.swift` into the `.app` with
