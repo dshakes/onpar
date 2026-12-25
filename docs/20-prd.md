@@ -3,13 +3,15 @@
 **Version:** 0.1 · **Date:** 2026-07-27 · **Status:** draft for review
 **Format:** BMAD (Goals → Requirements → UX → Technical Assumptions → Epics → Stories)
 
+**Status marked 2026-12-24 against release 1.6.0.** The text states intent as written in July. The Status columns in §5 and the notes marked *1.6.0* say what was built. onpar is a beta: see [what is not verified](../README.md#status-beta-and-what-is-not-verified). Architecture today is in [30 — Architecture](30-architecture.md).
+
 ---
 
 ## 1. One-liner
 
 > **onpar proves which open model can replace your closed one — on your traffic, your hardware, your budget — then moves you there without a risky cutover.**
 
-Working name. Superseded by [70-naming.md](70-naming.md), which recommends renaming to **Parity** — motto *"Prove it, then move it."*
+Working name. [70-naming.md](70-naming.md) recommended **Parity**, motto *"Prove it, then move it."* *1.6.0:* the product kept the name **onpar** ([ADR-0018](adr/0018-rename-to-onpar.md)).
 
 ---
 
@@ -72,6 +74,8 @@ Profile the target (local Mac / GPU box / k8s cluster / cloud). Solve: weights +
 ### ④ Prove — the hero output
 Run feasible candidates against the distilled eval set. Grade with a three-way stack: programmatic assertions (schema, tool-call correctness, format) → task-specific graders → pairwise LLM judge vs. the incumbent. Output: the **equivalence matrix**.
 
+The matrix below is an illustration, not a result.
+
 |  | codegen | tool-calling | long-ctx refactor | summarize | classify |
 |---|---|---|---|---|---|
 | GLM-5.2 (Q4, local) | **96%** | 91% | 62% ⚠ | **99%** | **100%** |
@@ -91,11 +95,17 @@ Emit **native** config for the chosen target, tuned by ③:
 
 You can `git commit` the output and delete us.
 
+*1.6.0:* native engine flags for seven engines, container files from `onpar box`, and a Kubernetes operator that emits a Deployment and Service. KServe config is not generated, and no command emits an `InferencePool`.
+
 ### ⑥ Cut over — risk removal
 Migration router mirrors live traffic to the open model, scores it against the closed response in real time using ④'s graders, and holds traffic at 0% until the equivalence bar sustains. Then 1% → 5% → 25% → 100%, each gated. **Auto-rollback on quality regression, not just on 5xx** — that's the part nobody does. Post-cutover, hand routing to GAIE/llm-d and get out of the data path.
 
+*1.6.0:* the gateway mirrors to the candidate but does not score the mirrored replies; scoring runs on replies collected for captured requests. The ladder is shadow, 5%, 25%, 50%, cut. A person applies every advance, and nothing rolls traffic back on a quality regression without one.
+
 ### ⑦ Guard — compounding
 Open models ship weekly (Kimi K3 landed 2026-07-16). Watch releases → auto-run *your* eval set → open a PR-shaped proposal: *"GLM-5.3 beats your current model on 4 of 5 clusters, +$1.9K/mo saved, one regression in tool-calling. Promote?"* Also catches silent degradation from your own prompt changes.
+
+*1.6.0:* `onpar watch` stages new models for a person to add, and `onpar guard` says whether a receipt still holds. The automatic re-eval and the proposal are not built.
 
 ---
 
@@ -103,66 +113,71 @@ Open models ship weekly (Kimi K3 landed 2026-07-16). Watch releases → auto-run
 
 ### Functional
 
-| ID | Requirement | Epic |
-|---|---|---|
-| FR-1 | Drop-in OpenAI-compatible proxy; integration is a `base_url` change | 1 |
-| FR-2 | Capture request/response/latency/tokens/cost/tool-calls with local-first PII redaction | 1 |
-| FR-3 | Cost dashboard over captured traffic, by model/route/task cluster | 1 |
-| FR-4 | Cluster prompts into task types; representative sampling; versioned eval set | 2 |
-| FR-5 | Eval sets are exportable (promptfoo/Inspect AI formats) and human-editable | 2 |
-| FR-6 | Hardware profiler: Apple unified memory, NVIDIA/AMD VRAM, CPU/RAM, k8s node inventory | 3 |
-| FR-7 | Fit solver: weights + KV + activations vs. memory, per quant, at observed context lengths | 3 |
-| FR-8 | Curated model catalog with license, params, arch, quant availability, capability scores | 3 |
-| FR-9 | Run candidates against eval set; assertions + graders + pairwise judge | 4 |
-| FR-10 | Equivalence matrix with per-cluster scores and confidence intervals | 4 |
-| FR-11 | Regret analysis: named clusters where open loses | 4 |
-| FR-11a | Agentic steps replayed teacher-forced with the full captured conversation, tool schemas and output format; arguments validated against the offered schema; a tool call returned as text is a failed call | 4 |
-| FR-11b | Decision agreement over tool-using steps, chance-corrected (Cohen's κ), with a per-tool interval table, on the report and the receipt | 4 |
-| FR-11c | Whole agent sessions replayed from the recording, tool calls answered with recorded results; a miss stops the session and never triggers a live tool call | 4 |
-| FR-11d | Judge human-agreement measured from a blind labelling ledger (`onpar label`), never typed; judge length bias disclosed beside position bias | 4 |
-| FR-2a | Capture the Anthropic Messages and OpenAI Responses APIs as the same record as chat completions, tool-call arguments included and redacted | 1 |
-| FR-5a | Import Langfuse generation exports and OpenAI request/response pairs into the eval set, redacting on the way in | 2 |
-| FR-12 | Generate native config: mlx, llama.cpp, vLLM, SGLang, KServe, llm-d + GAIE | 5 |
-| FR-13 | Auto-configure speculative decoding (EAGLE-3/P-EAGLE/mlx spec) tuned to observed concurrency; disable it when observed batch exceeds the acceptance cliff | 5 |
-| FR-13a | Auto-tune quantization, prefix/radix caching, tensor+pipeline parallelism, `max_model_len`, `max_num_seqs`, chunked prefill, KV dtype, and memory utilization — none of them prompted | 5 |
-| FR-13b | **Measure, don't just compute:** benchmark each generated config against the observed workload and automatically revert any optimization that fails to help on this hardware | 5 |
-| FR-13c | `--explain` every auto-tuned knob; emit the choices and the ratifying measurement as a header comment in the artifact | 5 |
-| FR-20 | `onpar pack` produces a portable **box**: manifest, weights lock, per-target bindings, bench evidence, human-readable README | 5 |
-| FR-21 | `onpar run <box>` serves an OpenAI-compatible endpoint on Linux (container), macOS (supervised native — Docker cannot reach the Apple GPU), and CPU | 5 |
-| FR-22 | On arrival, re-profile the host, re-solve if it differs from the pack-time class, re-benchmark, revert unhelpful optimizations, and report every change | 5 |
-| FR-23 | Published, CI-tested support matrix (architecture × runtime × platform); unsupported architectures fail with a clear message, never a crash | 5 |
-| FR-14 | Shadow mode: mirror traffic, score, never serve | 6 |
-| FR-15 | Quality-gated canary with auto-rollback on eval regression | 6 |
-| FR-16 | Hybrid routing: per-cluster policy (open for these, closed for regret set) | 6 |
-| FR-17 | Watch model releases; auto-re-eval; emit promotion proposals | 7 |
-| FR-18 | MCP server exposing the loop as tools for Claude Code / Cursor | 8 |
-| FR-19 | Everything driveable from CLI, non-interactively, in CI | 8 |
-| FR-19a | `onpar doctor`: one command reports whether the gateway, the capture extension and an engine are present, in the order the loop needs them, and prints the next command | 8 |
-| FR-19b | `onpar learn`: a basics and an intermediate track on inference, every figure computed by the fit solver for the host it runs on; also reachable as the `onpar_learn` MCP tool | 8 |
+| ID | Requirement | Epic | Status in 1.6.0 |
+|---|---|---|---|
+| FR-1 | Drop-in OpenAI-compatible proxy; integration is a `base_url` change | 1 | Shipped. No real production traffic yet |
+| FR-2 | Capture request/response/latency/tokens/cost/tool-calls with local-first PII redaction | 1 | Partly: tokens, latency and tool calls; no dollar cost per capture |
+| FR-3 | Cost dashboard over captured traffic, by model/route/task cluster | 1 | Partly: a traffic console; no cost by route or cluster |
+| FR-4 | Cluster prompts into task types; representative sampling; versioned eval set | 2 | Shipped. Clusters by structural features, no embeddings |
+| FR-5 | Eval sets are exportable (promptfoo/Inspect AI formats) and human-editable | 2 | Partly: editable JSON; promptfoo and Inspect export not started |
+| FR-6 | Hardware profiler: Apple unified memory, NVIDIA/AMD VRAM, CPU/RAM, k8s node inventory | 3 | Shipped. No datacenter GPU or real cluster run |
+| FR-7 | Fit solver: weights + KV + activations vs. memory, per quant, at observed context lengths | 3 | Shipped. KV checked on llama.cpp only; you pass `--context` |
+| FR-8 | Curated model catalog with license, params, arch, quant availability, capability scores | 3 | Partly: 28 models, 5 unverified; no capability scores |
+| FR-9 | Run candidates against eval set; assertions + graders + pairwise judge | 4 | Shipped. No unit-test execution grader |
+| FR-10 | Equivalence matrix with per-cluster scores and confidence intervals | 4 | Shipped |
+| FR-11 | Regret analysis: named clusters where open loses | 4 | Shipped |
+| FR-11a | Agentic steps replayed teacher-forced with the full captured conversation, tool schemas and output format; arguments validated against the offered schema; a tool call returned as text is a failed call | 4 | Shipped |
+| FR-11b | Decision agreement over tool-using steps, chance-corrected (Cohen's κ), with a per-tool interval table, on the report and the receipt | 4 | Shipped |
+| FR-11c | Whole agent sessions replayed from the recording, tool calls answered with recorded results; a miss stops the session and never triggers a live tool call | 4 | Shipped |
+| FR-11d | Judge human-agreement measured from a blind labelling ledger (`onpar label`), never typed; judge length bias disclosed beside position bias | 4 | Shipped |
+| FR-2a | Capture the Anthropic Messages and OpenAI Responses APIs as the same record as chat completions, tool-call arguments included and redacted | 1 | Shipped |
+| FR-5a | Import Langfuse generation exports and OpenAI request/response pairs into the eval set, redacting on the way in | 2 | Shipped |
+| FR-12 | Generate native config: mlx, llama.cpp, vLLM, SGLang, KServe, llm-d + GAIE | 5 | Partly: engine flags and containers; no KServe, no `InferencePool` from the CLI |
+| FR-13 | Auto-configure speculative decoding (EAGLE-3/P-EAGLE/mlx spec) tuned to observed concurrency; disable it when observed batch exceeds the acceptance cliff | 5 | Shipped. Published speedups not reproduced |
+| FR-13a | Auto-tune quantization, prefix/radix caching, tensor+pipeline parallelism, `max_model_len`, `max_num_seqs`, chunked prefill, KV dtype, and memory utilization — none of them prompted | 5 | Partly: settings chosen from hardware and requirements, not benchmarked |
+| FR-13b | **Measure, don't just compute:** benchmark each generated config against the observed workload and automatically revert any optimization that fails to help on this hardware | 5 | Not started. `onpar measure` measures; nothing reverts |
+| FR-13c | `--explain` every auto-tuned knob; emit the choices and the ratifying measurement as a header comment in the artifact | 5 | Partly: every setting has a reason; no measurement ratifies it |
+| FR-20 | `onpar pack` produces a portable **box**: manifest, weights lock, per-target bindings, bench evidence, human-readable README | 5 | Partly: `onpar box`, not `pack`; estimates, not bench evidence |
+| FR-21 | `onpar run <box>` serves an OpenAI-compatible endpoint on Linux (container), macOS (supervised native — Docker cannot reach the Apple GPU), and CPU | 5 | Partly: a box carries compose and native launch files; `onpar run` takes a model id, not a box |
+| FR-22 | On arrival, re-profile the host, re-solve if it differs from the pack-time class, re-benchmark, revert unhelpful optimizations, and report every change | 5 | Not started |
+| FR-23 | Published, CI-tested support matrix (architecture × runtime × platform); unsupported architectures fail with a clear message, never a crash | 5 | Partly: CI probes engine flags; no published support matrix |
+| FR-14 | Shadow mode: mirror traffic, score, never serve | 6 | Partly: mirrors and meters; mirrored replies are not scored |
+| FR-15 | Quality-gated canary with auto-rollback on eval regression | 6 | Partly: the gate proposes canary and rollback; a person applies both |
+| FR-16 | Hybrid routing: per-cluster policy (open for these, closed for regret set) | 6 | Partly: per-cluster routes, and the client must send `x-onpar-cluster` |
+| FR-17 | Watch model releases; auto-re-eval; emit promotion proposals | 7 | Partly: discovery and staging; no auto re-eval or proposals |
+| FR-18 | MCP server exposing the loop as tools for Claude Code / Cursor | 8 | Shipped: eleven read-only tools |
+| FR-19 | Everything driveable from CLI, non-interactively, in CI | 8 | Shipped |
+| FR-19a | `onpar doctor`: one command reports whether the gateway, the capture extension and an engine are present, in the order the loop needs them, and prints the next command | 8 | Shipped |
+| FR-19b | `onpar learn`: tracks on inference (basics and intermediate first), every figure computed by the fit solver for the host it runs on; also reachable as the `onpar_learn` MCP tool | 8 | Shipped: 36 lessons in five tracks |
+| FR-24 | A goal in a sentence drives the verbs through four role agents (`onpar crew`); only tools write facts, the model brain is optional and off, and nothing moves traffic ([ADR-0024](adr/0024-agents-propose-the-solver-disposes.md)) | 8 | Shipped |
+| FR-25 | A host platform embeds onpar through an authenticated job API (`onpar api`): tenant and role tokens, event stream, audit log, no open mode; TLS and sign-in belong in front ([ADR-0026](adr/0026-an-authenticated-job-api-with-no-open-mode.md)) | 8 | Shipped. Never behind a real proxy |
+| FR-26 | Size a shared GPU by what the pod will get, or refuse: HAMi sized; DRA, KAI/Run:ai fractions and MPS refused ([ADR-0027](adr/0027-fractional-gpus-are-sized-by-the-request.md)) | 3 | Shipped. Never run on a cluster |
+| FR-27 | Opt-in gates that can only hold or stop: `--require-non-inferior` and `prove --stop-early` ([ADR-0028](adr/0028-non-inferiority-can-hold-an-advance-and-nothing-else.md), [ADR-0029](adr/0029-stop-asking-early-only-to-say-no.md)) | 4, 6 | Shipped. Never run against a live incumbent |
+| FR-28 | Load test a running endpoint: latency percentiles and goodput against SLOs (`onpar measure --load`) | 5 | Shipped. Fake server only |
 
 ### Non-functional
 
-| ID | Requirement |
-|---|---|
-| NFR-1 | Proxy overhead **< 15 ms p95** added latency (LiteLLM's baseline is 10–20 ms; we must not double it). **Measured: +0.07 ms p95** with capture on, release build, 200 interleaved requests per arm — `onpar-gateway/tests/latency.rs`. Loopback, so a lower bound. |
-| NFR-2 | **Local-first.** No traffic, prompt, or eval leaves the machine unless explicitly exported. Default: zero telemetry. |
-| NFR-3 | Captured traffic encrypted at rest; redaction runs before persistence, never after |
-| NFR-4 | Generated artifacts are readable, idiomatic, and runnable **without onpar installed** — a receipt, not an interface. Reading or editing it is never a prerequisite. |
-| NFR-5 | Cutover rollback completes in **< 10 s** |
-| NFR-6 | Loop is resumable — kill it at any stage, resume from disk state |
-| NFR-7 | Runs fully offline after model download (air-gapped enterprise) |
-| NFR-8 | Every score traceable to the exact prompt, response, grader, and model revision that produced it |
-| NFR-9 | Apache 2.0 core. Nothing about leaving lock-in should create lock-in. |
+| ID | Requirement | Status in 1.6.0 |
+|---|---|---|
+| NFR-1 | Proxy overhead **< 15 ms p95** added latency (LiteLLM's baseline is 10–20 ms; we must not double it). **Measured: +0.07 ms p95** with capture on, release build, 200 interleaved requests per arm — `onpar-gateway/tests/latency.rs`. Loopback, so a lower bound. | Met on loopback |
+| NFR-2 | **Local-first.** No traffic, prompt, or eval leaves the machine unless explicitly exported. Default: zero telemetry. | Shipped |
+| NFR-3 | Captured traffic encrypted at rest; redaction runs before persistence, never after | Shipped |
+| NFR-4 | Generated artifacts are readable, idiomatic, and runnable **without onpar installed** — a receipt, not an interface. Reading or editing it is never a prerequisite. | Shipped. Not run on a real cluster |
+| NFR-5 | Cutover rollback completes in **< 10 s** | Partly: a phase change applies to the next request; the 10 s is not timed end to end |
+| NFR-6 | Loop is resumable — kill it at any stage, resume from disk state | Partly: migrate state and `--resume` collection; a crew run cannot be resumed |
+| NFR-7 | Runs fully offline after model download (air-gapped enterprise) | Not verified |
+| NFR-8 | Every score traceable to the exact prompt, response, grader, and model revision that produced it | Partly: receipts and eval sets; a model revision only if you pass `--fingerprints` |
+| NFR-9 | Apache 2.0 core. Nothing about leaving lock-in should create lock-in. | Shipped |
 
 ---
 
 ## 6. Technical assumptions
 
-- **Language:** **Rust** for the datapath and weights path (gateway, router, fleet memory budgeting, download/convert, runtime supervision); **Python 3.13** for the control plane (distill, prove, guard) where the ML ecosystem lives. Bridged with PyO3. See [ADR-0007](adr/0007-tech-stack.md) — Rust wins on p95 tail (no GC) and explicit fleet-memory accounting.
-- **Depend, don't build:** LiteLLM (transport), Inspect AI (eval runner — primary, given promptfoo is now OpenAI-owned), lm-eval-harness (capability screen), the engines themselves.
+- **Language:** **Rust** for the datapath and weights path (gateway, router, fleet memory budgeting, download/convert, runtime supervision); **Python 3.13** for the control plane (distill, prove, guard) where the ML ecosystem lives. Bridged with PyO3. *1.6.0:* control plane is Python 3.11+, and PyO3 carries redaction and capture reading only. See [ADR-0007](adr/0007-tech-stack.md) — Rust wins on p95 tail (no GC) and explicit fleet-memory accounting.
+- **Depend, don't build:** LiteLLM (transport), Inspect AI (eval runner — primary, given promptfoo is now OpenAI-owned), lm-eval-harness (capability screen), the engines themselves. *1.6.0:* neither LiteLLM, Inspect AI nor lm-eval-harness is integrated; `onpar prove` runs the eval set itself.
 - **Runtime abstraction is non-negotiable** — dev is Metal, prod is CUDA. See [ADR-0002](adr/0002-runtime-abstraction.md).
 - **State on disk, not in a service.** SQLite + files. A migration must survive a laptop reboot and be `git`-inspectable.
-- **Agentic ≠ chat wrapper.** Each stage is a tool-using agent with a deterministic fallback. Anything a script can decide, a script decides — the model handles judgment, not arithmetic.
+- **Agentic ≠ chat wrapper.** Each stage is a tool-using agent with a deterministic fallback. *1.6.0:* the stages are deterministic commands, and the crew (FR-24) is the agent layer over them. Anything a script can decide, a script decides — the model handles judgment, not arithmetic.
 
 ---
 
@@ -179,11 +194,15 @@ Open models ship weekly (Kimi K3 landed 2026-07-16). Watch releases → auto-run
 | **7** | **Guard** — drift watch + promotion proposals | Retention | Turns a one-shot tool into a subscription |
 | **8** | **Surfaces** — CLI, TUI, local console, MCP | Reach | Parallel to 1–7, not after |
 
+*1.6.0:* every epic has shipped code, and none is complete against every requirement in §5. The TUI is not built.
+
 **Ship order for a demo that sells: 3 → 1 → 2 → 4.** Epic 3 alone (`onpar fit`) is a shareable free tool that builds audience while 1/2/4 are built.
 
 ---
 
 ## 8. Epic detail — Epic 3 (first build) & Epic 4 (the hero)
+
+*1.6.0:* acceptance criteria are as written. Users add models with `catalog-add` or drop-in files; built-in entries change by release. Not built: BLEU-style and unit-test graders, and a matrix view with drill-down into a cell. Throughput figures behind 3.4 are not reproduced.
 
 ### Epic 3 — Fit
 
@@ -220,6 +239,8 @@ AC: cluster and *name* the failure modes ("long-context multi-file refactor", "n
 
 ## 9. Metrics
 
+*1.6.0:* none of these is measured. onpar sends no telemetry, and no production user data exists.
+
 | Metric | Target (12 mo) | Why |
 |---|---|---|
 | Time to first equivalence matrix | **< 30 min** | The core promise |
@@ -245,6 +266,8 @@ AC: cluster and *name* the failure modes ("long-context multi-file refactor", "n
 ---
 
 ## 11. Open questions
+
+*1.6.0:* question 1 is decided: in the path only while migrating ([ADR-0015](adr/0015-in-the-path-only-while-migrating.md)).
 
 1. **Do we ever sit in the production datapath, or exit after cutover?** Exiting is honest and reduces risk; staying is where recurring revenue usually lives. *Leaning: exit the datapath, stay in the control plane (⑦).*
 2. Team-scale evals need shared traffic — does that force a server mode that breaks NFR-2? *Leaning: opt-in self-hosted server, never our cloud.*

@@ -15,10 +15,10 @@ surface, moves traffic, or calls the gateway. That is invariant 8, and it is why
 the loop is worth having: an agent that could promote itself would need
 supervising, and one that cannot can be left running.
 
-Rollback is the asymmetry — it is the safe direction, and the gateway applies it
-automatically from its own health signals without asking this module. The loop
-reports a `ROLL_BACK` decision so a human sees it; it does not race the gateway
-to apply one.
+Rollback is the asymmetry — it is the safe direction, and the gateway's control
+surface accepts it without a human confirmation. Nothing applies one
+automatically today: the loop reports a `ROLL_BACK` decision so a human (or
+their own automation) sends it.
 
 Modelled on `watch.py`, which is the existing precedent here for a resumable,
 scheduled job that stages work and never publishes it.
