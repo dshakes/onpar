@@ -16,9 +16,9 @@ the loop is worth having: an agent that could promote itself would need
 supervising, and one that cannot can be left running.
 
 Rollback is the asymmetry — it is the safe direction, and the gateway's control
-surface accepts it without a human confirmation. Nothing applies one
-automatically today: the loop reports a `ROLL_BACK` decision so a human (or
-their own automation) sends it.
+surface accepts it without a human confirmation. The loop applies none: it
+reports a `ROLL_BACK` decision. The gateway rolls back on its own health rule,
+and on nothing else (ADR-0030).
 
 Modelled on `watch.py`, which is the existing precedent here for a resumable,
 scheduled job that stages work and never publishes it.
@@ -169,6 +169,7 @@ def step(
     min_per_cluster: int = 3,
     floor: Any = None,
     margin: float | None = None,
+    health: Any = None,
 ) -> tuple[State, Run, Any]:
     """One pass: captures in, a decision out. Applies nothing.
 
@@ -184,6 +185,9 @@ def step(
 
     Returns the updated state, the run just recorded, and the gate's decision —
     which is a proposal. Acting on it is a human's job.
+
+    `health` is a `gate.Health` for the live stage. `None` means unmeasured,
+    which holds an advance on live traffic.
     """
     from .observe import distill
     from .prove.gate import Reading, decide
@@ -244,6 +248,7 @@ def step(
     decision = decide(
         readings,
         state.stage(),
+        health=health,
         bar=result.receipt.bar,
         z=z,
         floor=floor() if floor is not None else None,
@@ -424,6 +429,17 @@ def demo() -> None:
         floor=dict,
     )
     assert held.action.value == "hold", held.render()
+
+    # Health reaches the gate: a failing candidate on live traffic rolls back.
+    from .prove.gate import Health
+
+    _, _, sick = step(
+        State(candidate="cand", stage_phase="canary", stage_percent=25),
+        rows=rows,
+        prove=fake_prove,
+        health=Health(requests=100, errors=50),
+    )
+    assert sick.action.value == "roll_back", sick.render()
 
     # Resumable: a saved state reloads as itself, tuples and all.
     with tempfile.TemporaryDirectory() as d:

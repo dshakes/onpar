@@ -40,6 +40,15 @@ uv.lock
 .env
 .env.*
 
+# `onpar-gateway` writes a fresh admin token to an owner-only file beside its
+# other state when ONPAR_ADMIN_TOKEN is unset — `<capture log>.admin-token`,
+# or `./onpar-gateway.admin-token` if run without --capture from the repo
+# root (ADR-0023: credentials stay in their trust domain). Same incident
+# shape as onpar-captures.key above: a stray `git add -A` during a local run
+# must never commit it.
+onpar-gateway.admin-token
+*.admin-token
+
 # Starlight docs site: the synced content is build output of site/scripts/sync-docs.mjs
 # (docs/*.md is the source of truth). site/dist is covered by dist/ above.
 site/src/content/docs/docs/

@@ -49,6 +49,7 @@ struct Args {
     key: Option<PathBuf>,
     percent: u8,
     mirror_timeout_secs: u64,
+    no_auto_rollback: bool,
 }
 
 const USAGE: &str = "\
@@ -63,7 +64,7 @@ REQUIRED:
 OPTIONS:
     --port <N>              Listen port (default 8787)
     --upstream-model <NAME> Send this model name upstream instead of the client's
-    --candidate <URL>       Open model to mirror to; scored, never served
+    --candidate <URL>       Open model to mirror to; timed, never served
     --candidate-model <NAME>
     --percent <0-100>       Serve this share from the candidate (default 0 = shadow)
     --capture <PATH>        Capture log (default ./onpar-captures.log)
@@ -72,6 +73,8 @@ OPTIONS:
     --mirror-timeout-secs <N>
                             Give up on one mirrored request after N seconds (default 60)
     --no-capture            Run as a plain proxy, recording nothing
+    --no-auto-rollback      Disable automatic rollback on candidate health signals
+                            (auto-rollback is on by default when a candidate is configured)
     -h, --help
 
 ENVIRONMENT:
@@ -101,6 +104,7 @@ fn parse_from(args: impl Iterator<Item = String>) -> Result<Args, String> {
         key: None,
         percent: 0,
         mirror_timeout_secs: 60,
+        no_auto_rollback: false,
     };
     let mut it = args;
     while let Some(flag) = it.next() {
@@ -117,6 +121,7 @@ fn parse_from(args: impl Iterator<Item = String>) -> Result<Args, String> {
             "--capture" => a.capture = Some(PathBuf::from(value()?)),
             "--key" => a.key = Some(PathBuf::from(value()?)),
             "--no-capture" => a.capture = None,
+            "--no-auto-rollback" => a.no_auto_rollback = true,
             "--port" => a.port = value()?.parse().map_err(|_| "--port must be a number")?,
             "--mirror-timeout-secs" => {
                 a.mirror_timeout_secs = value()?
@@ -237,6 +242,10 @@ async fn main() {
         Duration::from_secs(args.mirror_timeout_secs),
     );
 
+    // Auto-rollback is on whenever a candidate is configured (ADR-0030).
+    // `--no-auto-rollback` turns it off; without a candidate there is nothing to roll back.
+    state.auto_rollback = args.candidate.is_some() && !args.no_auto_rollback;
+
     // The candidate's credential is its own. The client's key goes to the
     // upstream it was issued for and nowhere else (ADR-0023).
     if let Some(k) = std::env::var(CANDIDATE_KEY_ENV)
@@ -323,6 +332,9 @@ async fn main() {
     println!("  upstream  {}", args.incumbent);
     if let Some(c) = args.candidate.as_deref() {
         println!("  candidate {c}  [{phase_desc}]");
+    }
+    if args.no_auto_rollback {
+        println!("  rollback  disabled (--no-auto-rollback)");
     }
     let addr = SocketAddr::from(([127, 0, 0, 1], args.port));
     // The base_url must include `/v1`, because that is the only route served

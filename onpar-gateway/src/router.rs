@@ -47,7 +47,7 @@ pub enum Phase {
     /// Everything to the incumbent. No candidate traffic at all.
     Off,
     /// Everything to the incumbent, mirrored to the candidate. The candidate's
-    /// output is scored and thrown away — this is the only safe way to gather
+    /// output is metered and thrown away — this is the only safe way to gather
     /// evidence, and it is what must precede any real traffic.
     Shadow,
     /// A percentage of traffic served by the candidate.

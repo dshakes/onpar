@@ -142,7 +142,7 @@ Open models ship weekly (Kimi K3 landed 2026-07-16). Watch releases → auto-run
 | FR-22 | On arrival, re-profile the host, re-solve if it differs from the pack-time class, re-benchmark, revert unhelpful optimizations, and report every change | 5 | Not started |
 | FR-23 | Published, CI-tested support matrix (architecture × runtime × platform); unsupported architectures fail with a clear message, never a crash | 5 | Partly: CI probes engine flags; no published support matrix |
 | FR-14 | Shadow mode: mirror traffic, score, never serve | 6 | Partly: mirrors and meters; mirrored replies are not scored |
-| FR-15 | Quality-gated canary with auto-rollback on eval regression | 6 | Partly: the gate proposes canary and rollback; a person applies both |
+| FR-15 | Quality-gated canary with auto-rollback on eval regression | 6 | Partly: the gateway rolls back by itself on errors or latency (ADR-0030), not on eval regression; a person applies each advance |
 | FR-16 | Hybrid routing: per-cluster policy (open for these, closed for regret set) | 6 | Partly: per-cluster routes, and the client must send `x-onpar-cluster` |
 | FR-17 | Watch model releases; auto-re-eval; emit promotion proposals | 7 | Partly: discovery and staging; no auto re-eval or proposals |
 | FR-18 | MCP server exposing the loop as tools for Claude Code / Cursor | 8 | Shipped: eleven read-only tools |

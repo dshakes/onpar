@@ -405,6 +405,7 @@ walk the loop: distill, prove, and what the gate permits
 | `--capture CAPTURE` | capture log (default: ~/.onpar/captures.log) |
 | `--key KEY` | capture key (default: ~/.onpar/capture.key) |
 | `--state STATE` | migration state file (default: ~/.onpar/migration.json) |
+| `--gateway GATEWAY` | gateway base URL; take the stage and health from it instead of the state file |
 | `--budget BUDGET` | total eval items to sample per pass |
 | `--min-per-cluster MIN_PER_CLUSTER` | fewest items any cluster gets |
 | `--bar BAR` | equivalence bar; a cluster moves only when the whole interval clears it |

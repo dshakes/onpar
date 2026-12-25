@@ -13,7 +13,10 @@ from __future__ import annotations
 
 import json
 import re
+import threading
+from dataclasses import replace
 from datetime import date
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
 import pytest
@@ -130,6 +133,10 @@ def test_nothing_in_the_module_writes_a_nonzero_stage():
     change here that matters, and it would look entirely reasonable in a diff.
     """
     src = (ROOT / "src" / "onpar" / "migrate.py").read_text()
+    # The loop only: `demo()` builds a live stage to check that health reaches
+    # the gate, which is setup and not the loop writing one.
+    src, found, _ = src.partition("\ndef demo()")
+    assert found, "demo() moved; this check no longer knows where the loop ends"
     # Assignments only. The lookaheads exclude the dataclass's own
     # `stage_percent: int = 0` annotation and the `== 0` comparisons in this
     # module's `demo()` — the first two versions of this regex reported each of
@@ -482,3 +489,161 @@ def test_thirty_looks_at_a_candidate_on_the_bar_stay_under_five_percent():
         corrected += hit_corrected
     assert naive / trials > 0.25, f"the uncorrected loop should fail often, got {naive / trials}"
     assert corrected / trials < 0.05, f"corrected false-advance rate {corrected / trials}"
+
+
+# --- reading the gateway (ADR-0030) --------------------------------------------
+
+
+def _phase(name: str = "canary", percent: int = 25) -> dict:
+    return {
+        "routes": [
+            {
+                "cluster": "other",
+                "phase": {"phase": "off"},
+                "candidate_percent": 0,
+                "transitional": False,
+            },
+            {
+                "cluster": None,
+                "phase": {"phase": name},
+                "candidate_percent": percent,
+                "transitional": True,
+            },
+        ]
+    }
+
+
+def _health(*, errors: int = 0, p95: int | None = 210) -> dict:
+    return {
+        "since": 1,
+        "source": "served",
+        "candidate": {"requests": 100, "errors": errors, "p95_ms": p95, "shed": 0},
+        "incumbent": {"requests": 300, "errors": 0, "p95_ms": 200},
+        "auto_rollback": True,
+        "thresholds": {},
+    }
+
+
+@pytest.fixture
+def gateway():
+    """A stub on an ephemeral port. Set `bodies[path]` to a dict or raw bytes."""
+    bodies: dict[str, object] = {"/control/phase": _phase(), "/control/health": _health()}
+
+    class Handler(BaseHTTPRequestHandler):
+        def do_GET(self):  # noqa: N802
+            body = bodies[self.path]
+            raw = body if isinstance(body, bytes) else json.dumps(body).encode()
+            self.send_response(200)
+            self.end_headers()
+            self.wfile.write(raw)
+
+        def log_message(self, *args):
+            pass
+
+    server = ThreadingHTTPServer(("127.0.0.1", 0), Handler)
+    threading.Thread(target=server.serve_forever, daemon=True).start()
+    yield f"http://127.0.0.1:{server.server_port}", bodies
+    server.shutdown()
+    server.server_close()
+
+
+def _migrate(monkeypatch, tmp_path, *extra: str) -> tuple[int, Path]:
+    from onpar import cli, core
+
+    log, key = tmp_path / "captures.log", tmp_path / "capture.key"
+    log.write_bytes(b"x")
+    key.write_bytes(b"x")
+    monkeypatch.setattr(core, "available", lambda: True)
+    monkeypatch.setattr(core, "read_captures", lambda *a, **k: _rows())
+    monkeypatch.setattr(
+        cli,
+        "_collect_replies",
+        lambda items, args: ([replace(i, candidate=i.baseline) for i in items], []),
+    )
+    state = tmp_path / "migration.json"
+    argv = ["migrate", "--candidate", "cand", "--capture", str(log), "--key", str(key)]
+    argv += ["--state", str(state), "--candidate-endpoint", "http://unused", *extra]
+    return cli.main(argv), state
+
+
+def test_healthy_numbers_let_a_live_stage_advance(monkeypatch, tmp_path, capsys, gateway):
+    url, _ = gateway
+    code, state = _migrate(monkeypatch, tmp_path, "--gateway", url)
+    out = capsys.readouterr().out
+    assert code == 0, out
+    assert "From the gateway: canary 25%" in out and "automatic rollback on" in out
+    assert "no health signal" not in out
+    saved = migrate.load_state(state)
+    assert (saved.stage_phase, saved.stage_percent) == ("canary", 25)
+    assert saved.runs[-1].action == "advance" and saved.runs[-1].proposed == "canary 50%"
+
+
+@pytest.mark.parametrize(
+    "health, why",
+    [(_health(errors=9), "failing 9.0%"), (_health(p95=900), "4.5× slower")],
+)
+def test_unhealthy_numbers_roll_back(monkeypatch, tmp_path, gateway, health, why):
+    url, bodies = gateway
+    bodies["/control/health"] = health
+    code, state = _migrate(monkeypatch, tmp_path, "--gateway", url)
+    run = migrate.load_state(state).runs[-1]
+    assert code == 0
+    assert run.action == "roll_back" and why in run.reason, run.reason
+
+
+def _bad(path: tuple[str, ...], value: object) -> dict:
+    body = _health()
+    target = body
+    for k in path[:-1]:
+        target = target[k]
+    target[path[-1]] = value
+    return body
+
+
+@pytest.mark.parametrize(
+    "endpoint, body, named",
+    [
+        ("health", b"{not json", "did not answer with JSON"),
+        ("health", b"[]", "field health must be an object"),
+        ("health", _bad(("candidate", "errors"), "9"), "health.candidate.errors"),
+        ("health", _bad(("candidate", "requests"), True), "health.candidate.requests"),
+        ("health", _bad(("candidate", "errors"), 101), "health.candidate.errors"),
+        ("health", _bad(("incumbent", "p95_ms"), -1), "health.incumbent.p95_ms"),
+        ("health", _bad(("incumbent",), None), "health.incumbent"),
+        ("health", _bad(("auto_rollback",), "yes"), "health.auto_rollback"),
+        ("health", _bad(("source",), "guessed"), "health.source"),
+        ("phase", {"routes": {}}, "phase.routes"),
+        ("phase", {"routes": []}, "default route"),
+        ("phase", _phase("canary", 250), "candidate_percent"),
+        ("phase", _phase("warp", 1), "unknown: 'warp'"),
+        ("phase", _phase("split", 100), "in the 'split' phase"),
+        ("phase", _phase("off", 0), "in the 'off' phase"),
+    ],
+)
+def test_a_bad_gateway_answer_exits_1_and_names_it(
+    monkeypatch, tmp_path, capsys, gateway, endpoint, body, named
+):
+    url, bodies = gateway
+    bodies[f"/control/{endpoint}"] = body
+    code, state = _migrate(monkeypatch, tmp_path, "--gateway", url)
+    err = capsys.readouterr().err
+    assert code == 1 and named in err and "Traceback" not in err, err
+    assert not state.exists(), "a refused read must not record a run"
+
+
+def test_an_unreachable_gateway_exits_1_and_a_bad_url_exits_2(monkeypatch, tmp_path, capsys):
+    # Port 0 is never listening, so this needs no port that might be in use.
+    code, _ = _migrate(monkeypatch, tmp_path, "--gateway", "http://127.0.0.1:0")
+    assert code == 1 and "could not read the gateway" in capsys.readouterr().err
+    code, _ = _migrate(monkeypatch, tmp_path, "--gateway", "file:///etc/hosts")
+    assert code == 2 and "file:///etc/hosts" in capsys.readouterr().err
+
+
+def test_without_a_gateway_the_state_file_still_names_the_stage(monkeypatch, tmp_path, capsys):
+    migrate.save_state(
+        migrate.State(candidate="cand", stage_phase="canary", stage_percent=25),
+        tmp_path / "migration.json",
+    )
+    code, state = _migrate(monkeypatch, tmp_path)
+    assert code == 0 and "From the gateway" not in capsys.readouterr().out
+    assert "no health signal" in migrate.load_state(state).runs[-1].reason

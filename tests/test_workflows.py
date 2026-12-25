@@ -191,19 +191,22 @@ def test_k8s_reconcile_reruns_when_the_catalog_changes():
 
 
 def test_no_secret_material_is_tracked_in_git():
-    """A capture key or capture log must never be committed.
+    """A capture key, capture log, or admin token must never be committed.
 
     `onpar observe` writes `onpar-captures.key` beside its log on first run, in
     whatever directory it was started from. That is the key the capture log is
     encrypted with: the log alone is ciphertext, the pair is the customer's
-    traffic in the clear.
+    traffic in the clear. `onpar-gateway` has the same shape: absent
+    ONPAR_ADMIN_TOKEN, it writes a fresh admin token to an owner-only file
+    beside its other state — `<capture log>.admin-token`, or
+    `./onpar-gateway.admin-token` if run without --capture from the repo root.
 
-    One was committed during this repo's own development — a `git add -A` after
-    the gateway had been started by accident. It was caught in review and never
-    reached main, but review is a person paying attention, and this is a class of
-    mistake that should fail a gate instead. .gitignore covers it now; this
-    asserts the outcome rather than the rule, so renaming the pattern without
-    renaming the file cannot quietly reopen it.
+    One of each class has been committed during this repo's own development —
+    a `git add -A` after the gateway had been started by accident. Both were
+    caught in review, but review is a person paying attention, and this is a
+    class of mistake that should fail a gate instead. .gitignore covers both
+    now; this asserts the outcome rather than the rule, so renaming the
+    pattern without renaming the file cannot quietly reopen it.
     """
     import subprocess
 
@@ -223,8 +226,9 @@ def test_no_secret_material_is_tracked_in_git():
         if line.endswith(".key")
         or line.endswith("-captures.log")
         or line.endswith("onpar-captures.log")
+        or line.endswith(".admin-token")
     ]
     assert not offenders, (
-        "secret material is tracked in git — a capture key or capture log. "
-        f"Remove it with `git rm --cached`: {offenders}"
+        "secret material is tracked in git — a capture key, capture log, or "
+        f"admin token. Remove it with `git rm --cached`: {offenders}"
     )

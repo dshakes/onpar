@@ -25,6 +25,7 @@
 
 pub mod capture;
 pub mod control;
+pub mod health;
 pub mod host;
 pub mod meter;
 pub mod proxy;
