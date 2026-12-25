@@ -3,25 +3,23 @@ $ onpar prove evalset.json --candidate-endpoint http://127.0.0.1:8001/v1 --candi
   candidate: 197/197 replies   
 
   COLLECTED
-  candidate 197/197 replies · http://127.0.0.1:8001/v1 · served: Qwen/Qwen3-30B-A3B-GGUF:Q8_0 · 157.68s · 5,102 completion tokens
-
-REGRET — keep the incumbent for these:
-  free text · <=1k context #2  (20% of traffic)  78% [63–89] off par
+  candidate 197/197 replies · http://127.0.0.1:8001/v1 · served: Qwen/Qwen3-30B-A3B-GGUF:Q8_0 · 81.95s · 5,125 completion tokens
 
                         tools offered, u  free te…ntext #1  tool-calling (2   free te…ntext #2  free te…ntext #3  free te…ntext #4  structured JSON 
                                     (6%)             (20%)             (12%)             (20%)             (20%)              (1%)             (20%)
 ----------------------------------------------------------------------------------------------------------------------------------------------------
-qwen3-30b-a3b              100% [76–100]       92% [80–97]     100% [76–100]       78% [63–89]     100% [88–100]   100% [21–100] ⚠     100% [91–100]   94% [88–95] weighted
+qwen3-30b-a3b              100% [76–100]       92% [80–97]     100% [76–100]       81% [66–91]     100% [88–100]   100% [21–100] ⚠     100% [91–100]   95% [89–96] weighted
 ----------------------------------------------------------------------------------------------------------------------------------------------------
 gpt-4o-mini (incumbent)              100%              100%              100%              100%              100%              100%              100%
 
-weighted verdict 94% [88–95] — Jeffreys posterior simulation, 2000 draws, seed 20260728
+weighted verdict 95% [89–96] — Jeffreys posterior simulation, 2000 draws, seed 20260728
   per-cluster cells above are Wilson score intervals, 95%; the weighted figure is a sum of proportions, which Wilson does not cover
 multiplicity: 7 clusters scored against the same 90% bar; the intervals above are UNADJUSTED. Under Bonferroni (α=0.05/7, z=2.69), 0 of the 1 that clear it would still clear it.
 to settle the open clusters:
   · tools offered, unused · free text · <=1k context: needs 35 graded items to clear the 90% bar at its observed 100% (has 12, 23 to go)
   · free text · <=1k context #1: needs 525 graded items to clear the 90% bar at its observed 92% (has 40, 485 to go)
   · tool-calling (2 tools) · empty response · <=1k context: needs 35 graded items to clear the 90% bar at its observed 100% (has 12, 23 to go)
+  · free text · <=1k context #2: 81% [66–91] — the observed rate is at or below the 90% bar; more items will not clear it
   · free text · <=1k context #3: needs 35 graded items to clear the 90% bar at its observed 100% (has 29, 6 to go)
   · free text · <=1k context #4: needs 35 graded items to clear the 90% bar at its observed 100% (has 1, 34 to go)
 
@@ -36,11 +34,11 @@ AGENTIC — did the candidate make the same moves?
 ⚠ 26 duplicate prompt(s) collapsed — tool-calling (2 tools) · empty response · <=1k context (12), free text · <=1k context #2 (3), free text · <=1k context #3 (11). A prompt repeated within a cluster is one observation asked twice, and every interval here assumes independent ones, so the copies are merged rather than counted. An item passes only if every copy of it passed.
 
 Move 20% of traffic to qwen3-30b-a3b.
-  Keep the incumbent for: free text · <=1k context #2
-  Not yet proven: tools offered, unused · free text · <=1k context, free text · <=1k context #1, tool-calling (2 tools) · empty response · <=1k context, free text · <=1k context #3, free text · <=1k context #4
+  Not yet proven: tools offered, unused · free text · <=1k context, free text · <=1k context #1, tool-calling (2 tools) · empty response · <=1k context, free text · <=1k context #2, free text · <=1k context #3, free text · <=1k context #4
     → tools offered, unused · free text · <=1k context: needs 35 graded items to clear the 90% bar at its observed 100% (has 12, 23 to go)
     → free text · <=1k context #1: needs 525 graded items to clear the 90% bar at its observed 92% (has 40, 485 to go)
     → tool-calling (2 tools) · empty response · <=1k context: needs 35 graded items to clear the 90% bar at its observed 100% (has 12, 23 to go)
+    → free text · <=1k context #2: 81% [66–91] — the observed rate is at or below the 90% bar; more items will not clear it
     → free text · <=1k context #3: needs 35 graded items to clear the 90% bar at its observed 100% (has 29, 6 to go)
     → free text · <=1k context #4: needs 35 graded items to clear the 90% bar at its observed 100% (has 1, 34 to go)
   Saving: unknown — no cost rate configured; pass --incumbent-cost and --candidate-cost
@@ -53,4 +51,4 @@ SESSION REPLAY — the whole loop, tool results answered from the recording
 
 
 
-# recorded 2026-12-24 on M4 Max · 128 GB · onpar 1.6.0
+# recorded 2026-12-25 on M4 Max · 128 GB · onpar 1.7.0

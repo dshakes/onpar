@@ -39,6 +39,11 @@ spec:
   structuredOutput: true
 ```
 
+The weights are sized at the precision the image loads, which is 16 bits for a
+model published that way
+([ADR-0031](../docs/adr/0031-weights-are-sized-at-the-precision-the-engine-loads.md)).
+A workload that does not fit any node is refused, and the reason is in its status.
+
 No image. No command. No flags. Those are derived from this plus the real
 capacity of your nodes — which is the only reason to run a controller rather
 than write a Deployment.
@@ -56,7 +61,8 @@ Status:
     Why:      90% of prompt tokens repeat across requests; caching them skips
               prefill entirely for that span.
   Gaps:
-    structured_output: the grammar-backend flag was not on the verified page.
+    speculative: EAGLE3 needs a trained draft checkpoint and none was named; pass
+                 a speculative config carrying "model": "<org>/<draft-repo>"
 ```
 
 `Ready` means a replica is **available**, not that the plan fit: the `Planned`
@@ -79,7 +85,20 @@ cluster-specific; mount it at that path in place of the `hf-cache` volume. Note
 that the controller re-applies the Deployment on every pass, so a volume swapped
 by hand on an operator-managed Deployment may be reverted or rejected.
 
+Workers that split a model across GPUs share memory through `/dev/shm`, so the
+pod gets a memory-backed one. A change to the workload uses `strategy: Recreate`:
+the old pod stops before the new one starts, because a second GPU is rarely free.
+That is a short outage on every change.
+
+The pod tolerates its accelerator's own taint and no other. Nodes that are
+cordoned, NotReady or carry another `NoSchedule` or `NoExecute` taint are left
+out, and `kubectl onpar nodes` says why.
+
 The controller needs `kubectl` 1.24 or newer to write status.
+
+On 2026-12-25 this ran on EKS with an L40S, an L4 and a node with four L4s
+([recordings](../docs/guide/_runs/aws-second-run-2026-12-25/)). llm-d, MIG, HAMi and
+two replicas across nodes have not run on a cluster.
 
 ### Two things worth knowing before you apply it
 

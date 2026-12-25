@@ -2,7 +2,7 @@
 
 **Principle:** own the judgment, depend on the plumbing. Every box below is either *ours because it's the moat* or *someone else's because they're better at it*.
 
-Refreshed 2026-12-24 against 1.6.0. It is a beta: [what is not verified](../README.md#status-beta-and-what-is-not-verified) is listed in the README. The datapath is a Rust gateway ([ADR-0007](adr/0007-tech-stack.md)) that sits in the request path only while migrating ([ADR-0015](adr/0015-in-the-path-only-while-migrating.md)). The control plane is Python with zero runtime dependencies in `onpar fit`.
+Refreshed 2026-12-25 against 1.7.0. It is a beta: [what is not verified](../README.md#status-beta-and-what-is-not-verified) is listed in the README. The datapath is a Rust gateway ([ADR-0007](adr/0007-tech-stack.md)) that sits in the request path only while migrating ([ADR-0015](adr/0015-in-the-path-only-while-migrating.md)). The control plane is Python with zero runtime dependencies in `onpar fit`.
 
 ![The architecture](assets/architecture.svg)
 
@@ -38,12 +38,12 @@ Refreshed 2026-12-24 against 1.6.0. It is a beta: [what is not verified](../READ
         └───────────────────────────┬───────────────────────────┘
                                     ▼
                     ┌──────── store (local, on disk) ────────┐
-                    │ SQLite: traffic, runs, scores          │
-                    │ files: eval sets, reports, artifacts   │
+                    │ encrypted capture log · eval sets      │
+                    │ receipts · migration state · run logs  │
                     └────────────────────────────────────────┘
                                     ▲
         surfaces ───────────────────┴───────────────────
-        CLI · conversation · crew · job API · SDK · MCP server · local web pages
+        CLI · app · conversation · crew · job API · Python SDK · MCP server
 ```
 
 ---
@@ -57,7 +57,7 @@ Refreshed 2026-12-24 against 1.6.0. It is a beta: [what is not verified](../READ
 | Capability screening | **lm-eval-harness**, not integrated | The academic standard; would serve for catalog priors only |
 | Inference engines | **all of them** | Never compete |
 | Production routing | **GAIE / llm-d EPP** | KV-cache-aware. Its 3× tok/s and 2× TTFT figures are published ones, not reproduced here. Adopt. |
-| K8s serving | **llm-d / GAIE** | The operator emits a plain Deployment and Service. An `InferencePool` renderer exists in `onpar-core` and no command calls it yet. KServe config is not generated |
+| K8s serving | **llm-d / GAIE** | The operator emits a plain Deployment and Service ([below](#what-the-operator-writes)). An `InferencePool` renderer exists in `onpar-core` and no command calls it yet. KServe config is not generated |
 | — | — | — |
 | Task clustering | **ours** | Moat |
 | Fit solver | **ours** | Moat |
@@ -99,7 +99,7 @@ Three rules:
 
 ## The planner: thirteen knobs, each with a reason
 
-`onpar build` and `onpar run` turn what you need into flags. `--use-case` says what the traffic is (chat, rag, agent, extraction, batch, completion, voice or reasoning). The planner sets thirteen settings per engine: context length, max concurrent, chunked prefill, prefix reuse, speculative decoding, memory fraction, tensor parallel, structured output, quantisation, KV-cache dtype, LoRA fleet and tool-calling parser. Every knob carries a `why`. Three forks decide most of it.
+`onpar build` and `onpar run` turn what you need into flags. `--use-case` says what the traffic is (chat, rag, agent, extraction, batch, completion, voice or reasoning). The planner sets thirteen settings per engine: context length, max concurrent, chunked prefill, prefix reuse, speculative decoding, memory fraction, tensor parallel, structured output, quantisation, KV-cache dtype, LoRA fleet, tool-calling parser and thinking. Every knob carries a `why`. Three forks decide most of it.
 
 <img src="assets/autotune.svg" alt="The thirteen knobs the planner sets per engine, with the three forks: prefix sharing picks the engine, concurrency decides speculative decoding, latency budget decides chunked prefill." width="100%">
 
@@ -109,7 +109,7 @@ Three rules:
 
 If the roofline says the inter-token budget is unreachable on the host, the plan says so in its warnings rather than shipping authoritative-looking flags. Throughput figures are roofline estimates, not measured. Measurement ratifies them ([ADR-0004](adr/0004-zero-config-deployment.md)). The automatic benchmark-and-revert step that ADR describes is not built.
 
-`onpar measure` times one request at a time against a running endpoint. `onpar measure --load 1,4,16` sends concurrent streams instead. It reports time-to-first-token and inter-token latency percentiles, and goodput against `--slo-ttft-ms` and `--slo-itl-ms`. A percentile with too few samples is withheld. `--load` has only run against a fake server.
+`onpar measure` times one request at a time against a running endpoint. `onpar measure --load 1,4,16` sends concurrent streams instead. It reports time-to-first-token and inter-token latency percentiles, and goodput against `--slo-ttft-ms` and `--slo-itl-ms`. A percentile with too few samples is withheld. It has run against vLLM 0.35.0 and SGLang 1.0.1 on an NVIDIA L40S, and vLLM on four L4s ([runs](guide/_runs/aws-second-run-2026-12-25/)).
 
 ---
 
@@ -152,8 +152,17 @@ Notes that matter:
 - **MoE** (Kimi K3: 2.8T total, ~16 of 896 experts active): weights need *total* params resident, compute scales with *active*. Getting this wrong is the most common sizing error in the wild.
 - **GQA**: `kv_heads` ≪ `attn_heads`. Using attention heads overestimates KV by up to 8×.
 - **MLA** (DeepSeek family): the cache stores a compressed `kv_lora_rank` latent. The GQA formula overestimates KV by about 64×. A catalog entry with `kv_scheme: mla` must set `kv_lora_rank`, and a test enforces it.
-- **Hybrid attention** ([ADR-0025](adr/0025-kv-grows-only-in-full-attention-layers.md), Qwen3.5 and later, Gemma 4, gpt-oss): full layers grow with context, sliding layers keep a window, linear layers keep a fixed state. Charging every layer overstated Qwen3.5 by 4×. The fields are `kv_full_layers` and `kv_window`. Checked against llama.cpp on an M4 Max only, one request at a time. The Rust `ModelSpec` still uses the all-layers formula.
-- **Quantisation** levels are fp16, bf16, fp8, q8, q6, q5, q4 and q3. Bits per weight are effective figures (q4 is 4.5).
+- **Hybrid attention** ([ADR-0025](adr/0025-kv-grows-only-in-full-attention-layers.md), Qwen3.5 and later, Gemma 4, gpt-oss): full layers grow with context, sliding layers keep a window, linear layers keep a fixed state. Charging every layer overstated Qwen3.5 by 4×. The fields are `kv_full_layers` and `kv_window`. Checked against llama.cpp on an M4 Max, one request at a time, and against SGLang on an L40S for one model (32,742 bytes a token against 32,768 planned). The Rust `ModelSpec` still uses the all-layers formula.
+- **Precision** depends on the engine, because it is a property of the file the engine loads ([ADR-0031](adr/0031-weights-are-sized-at-the-precision-the-engine-loads.md)):
+
+  | Engine | Loads | Sized at |
+  |---|---|---|
+  | llama.cpp, Ollama | GGUF files | q3 to q8, or fp16 |
+  | MLX | its own `-4bit` to `-8bit` repos, or the original | q4 to q8, or 16 bits |
+  | vLLM, SGLang, llm-d, vLLM-TPU | the checkpoint as published | 16 bits; fp8 only where the catalogue names such a repo. `--quant q4` is an error |
+
+  A model published already quantised (gpt-oss) is sized from its checkpoint. Bits per weight are effective figures (q4 is 4.5).
+- **Speed** is memory bandwidth divided by bytes read per token, times a factor: 1.0 on NVIDIA, set from one measured model, and 0.72 elsewhere, an assumption (`BANDWIDTH_EFFICIENCY` in `fit.py`).
 - **Apple unified memory** is shared with the OS and GPU. Usable ≈ 75% of total, and `iogpu.wired_limit_mb` can raise it — surface that as a tunable, don't silently assume.
 - Solve at **observed** context lengths from stage ②, not the model's advertised max. Nobody actually sends 1M tokens. You pass the length with `--context`; nothing feeds it from the eval set automatically.
 - The catalogue (`src/onpar/models.json`) holds 28 models. Five are unverified: `glm-5.2`, `kimi-k2.7-code`, `kimi-k3`, `deepseek-v4-pro` and `minimax-m3`.
@@ -174,7 +183,21 @@ The operator reads each node's labels and annotations, sizes against what a pod 
 | KAI Scheduler or Run:ai fractions | Refused |
 | MPS | Refused |
 
-None of the sharing paths has run on a real cluster or GPU.
+Whole GPUs have run on a real cluster: an L40S, an L4 and four L4s in one pod. A time-sliced L40S was read correctly as one card, and no pod was placed on it. MIG and HAMi have not run on a cluster.
+
+### What the operator writes
+
+An `InferenceWorkload` states the model and the workload. The operator sizes it against the nodes and applies two objects (`src/onpar/k8s/reconcile.py`):
+
+| Object | What is in it | Why |
+|---|---|---|
+| Deployment | the engine's native arguments, pinned to the node it was sized for, with the accelerator's own toleration | the size is only true on that node |
+| | `strategy: Recreate` | a rolling update waits for a second GPU that does not exist |
+| | a startup probe of 30 minutes, a readiness probe, no liveness probe | loading is slow, and a busy engine can answer late |
+| | an `emptyDir` weights cache and a memory-backed `/dev/shm` | a container restart keeps the weights; tensor-parallel workers pass tensors through shared memory |
+| Service | ClusterIP, same name | clients in the cluster reach the engine only when it is ready |
+
+Nodes that are cordoned, NotReady or tainted are left out, and the status says why. The operator lowers `spec.phase` when told of a regression and never raises it.
 
 ---
 
@@ -289,12 +312,19 @@ What it does not do: it has no TLS and no SSO, and it binds 127.0.0.1 by default
 |---|---|---|
 | **CLI** (`onpar`) | primary; scriptable, CI-native, non-interactive flags on everything | P0 |
 | **TUI** | planned for live loop status and cutover gates. Not built | P1 |
-| **Local web pages** | the gateway serves a traffic console; `onpar ui` is the local app: it starts, measures and stops one model, tries a prompt on it, and reads receipts and migration state ([ADR-0032](adr/0032-the-desktop-app-is-a-control-room-not-a-chat-product.md)). It moves no traffic. Neither shows the equivalence matrix yet | P0 for stage ④ — the matrix needs pixels |
+| **App** (`onpar ui`, `onpar desktop`) | people who would rather not use a terminal; see below | P0 |
+| **Gateway console** | a traffic page the gateway serves while you migrate. Neither it nor the app draws the equivalence matrix yet | P0 for stage ④ |
 | **Crew** (`onpar crew`) | a goal in a sentence | — |
 | **Job API** (`onpar api`) | host platforms; see above | — |
 | **Python SDK** (`onpar.sdk`) | in-process callers | — |
 | **MCP server** (`onpar-mcp`) | Claude Code / Cursor analyse and recommend. Eleven read-only tools; none can move production traffic. The crew is not one of them | P1 |
 | **Conversation** (bare `onpar`) | one question at a time, only when it changes the plan. A usage error (exit 2) in CI | P0 |
+
+### The app
+
+`onpar ui` serves one page on `127.0.0.1`, and `onpar desktop` puts it in a macOS window compiled on your machine from `src/onpar/shell.swift`. It starts, measures and stops one model, tries a prompt on it, and reads receipts, migration state and the gateway's health. A sentence becomes steps with commands, from a fixed table and not from a model, and each step waits for a press ([ADR-0032](adr/0032-the-desktop-app-is-a-control-room-not-a-chat-product.md)).
+
+It is its own trust boundary. Each start makes a new token, every API call needs it, and a foreign `Host` or `Origin` is refused. It cannot bind another address. It moves no traffic. The model server it starts has no key, so any local process can use that server while it runs. It has run on Apple silicon only.
 
 Onboarding and teaching sit beside these: `onpar doctor` reports the gateway, extension and engine and prints the next command, and `onpar learn` walks 36 lessons in five tracks on the host's own numbers.
 

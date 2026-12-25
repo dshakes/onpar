@@ -24,7 +24,7 @@ Answers **"what can I actually run, and should I?"** with arithmetic you can che
 - "vLLM or llama.cpp?" — the answer depends on concurrency, not preference
 - Anyone weighing a move from OpenAI/Anthropic to self-hosted
 
-**Do not guess from parameter counts.** The three ways people get this wrong are
+**Do not guess from parameter counts.** The five ways people get this wrong are
 all silent, and all corrected below.
 
 ## Use it — sizing
@@ -131,7 +131,7 @@ clean = report.commercially_clean()   # no licence review needed
 print(sdk.explain("glm-5.2"))
 ```
 
-## The three silent errors
+## The five silent errors
 
 1. **MoE sizes on TOTAL parameters.** Kimi K3 activates 50B of 2.8T per token,
    so people assume it needs 50B of memory. It needs all 2.8T resident —
@@ -140,12 +140,18 @@ print(sdk.explain("glm-5.2"))
    overestimates KV cache by up to 8×.
 3. **MLA (DeepSeek family) has a different formula entirely.** It compresses K
    and V into one low-rank latent. Applying the GQA formula overestimates by
-   roughly 50×.
+   roughly 64×.
+4. **Hybrid attention grows the cache only in its full-attention layers.**
+   Charging every layer overestimates by up to 4× and more.
+5. **The engine decides the precision.** vLLM, SGLang, llm-d and vLLM-TPU load
+   weights as published, usually 16-bit. `--quant q4` with one of them exits 2.
+   To run smaller there, name a repo that was published smaller, or use
+   `--engine llama.cpp` (ADR-0031).
 
 ## Reading the output honestly
 
 - **tok/s is a memory-bandwidth roofline estimate, not a measurement.** Say so
-  when you report it. It is a ceiling, and real throughput lands below it.
+  when you report it. `onpar measure --endpoint <url>` replaces it with a timing.
 - **`?` on a model means its architecture is unverified** — the KV figures carry
   error bars. Do not present those numbers as firm.
 - **Licence column matters.** `Apache-2.0`/`MIT` are clean. Llama and Gemma

@@ -3,22 +3,22 @@ $ onpar measure --endpoint http://127.0.0.1:8001/v1 --served-model Qwen/Qwen3-30
 
   Qwen/Qwen3-30B-A3B-GGUF:Q8_0 via http://127.0.0.1:8001/v1
 
-    sample 1     37.18 tok/s decode   ttft    190 ms   127 tokens
-    sample 2     34.84 tok/s decode   ttft     49 ms   127 tokens
-    sample 3     35.11 tok/s decode   ttft     52 ms   127 tokens
+    sample 1     89.54 tok/s decode   ttft    106 ms   127 tokens
+    sample 2     89.19 tok/s decode   ttft     16 ms   127 tokens
+    sample 3     89.44 tok/s decode   ttft     16 ms   127 tokens
 
-    median     35.11 tok/s   spread 6.7%
+    median     89.44 tok/s   spread 0.4%
     roofline  118.59 tok/s   estimate
-    measured is 30% of the estimate
+    measured is 75% of the estimate
 
     roofline basis: --quant q8; at the 152-token context the samples ran at (prompt + output) — pass --context to compare against a ceiling instead
 
-    before: load 23.78 over 16 cores (1.49/core) · busiest: com.apple.Virtualization.VirtualMachine 202%, limactl 69%, clippy-driver 69%
-    after:  load 32.80 over 16 cores (2.05/core) · busiest: com.apple.Virtualization.VirtualMachine 163%, iTerm2 53%, Storage 51%
+    before: load 23.03 over 16 cores (1.44/core) · busiest: mediaanalysisd 125%, Python 100%, Python 99%
+    after:  load 22.63 over 16 cores (1.41/core) · busiest: Python 100%, Python 99%, Python 99%
 
   NOT A MEASUREMENT:
-    · the machine was busy before: load 23.78 over 16 cores (1.49/core) · busiest: com.apple.Virtualization.VirtualMachine 202%, limactl 69%, clippy-driver 69%, over 0.80/core — quit the processes named above, or measure on a machine doing nothing else. Note the load average is a one-minute mean, so it lags: a quiet `uptime` a moment before this ran is not evidence the machine stayed quiet during it
-    · the machine was busy after: load 32.80 over 16 cores (2.05/core) · busiest: com.apple.Virtualization.VirtualMachine 163%, iTerm2 53%, Storage 51%, over 0.80/core — quit the processes named above, or measure on a machine doing nothing else. Note the load average is a one-minute mean, so it lags: a quiet `uptime` a moment before this ran is not evidence the machine stayed quiet during it
+    · the machine was busy before: load 23.03 over 16 cores (1.44/core) · busiest: mediaanalysisd 125%, Python 100%, Python 99%, over 0.80/core — quit the processes named above, or measure on a machine doing nothing else. Note the load average is a one-minute mean, so it lags: a quiet `uptime` a moment before this ran is not evidence the machine stayed quiet during it
+    · the machine was busy after: load 22.63 over 16 cores (1.41/core) · busiest: Python 100%, Python 99%, Python 99%, over 0.80/core — quit the processes named above, or measure on a machine doing nothing else. Note the load average is a one-minute mean, so it lags: a quiet `uptime` a moment before this ran is not evidence the machine stayed quiet during it
 
   The roofline estimate stands. A number taken under these
   conditions would carry more authority than the estimate and
@@ -27,4 +27,4 @@ $ onpar measure --endpoint http://127.0.0.1:8001/v1 --served-model Qwen/Qwen3-30
 
 
 
-# recorded 2026-12-24 on M4 Max · 128 GB · onpar 1.6.0
+# recorded 2026-12-25 on M4 Max · 128 GB · onpar 1.7.0

@@ -24,7 +24,9 @@ argued line by line rather than taken on trust.
 Read it top to bottom. The three memory terms are:
 
 - **Weights**: parameters times bits per weight, divided by 8. For an MoE model
-  that is **every** expert, which the line marks as `ALL experts resident`.
+  that is **every** expert, which the line marks as `ALL experts resident`. The bits
+  are the ones the engine loads. vLLM, SGLang, llm-d and vLLM-TPU load the published
+  16 ([ADR-0031](../../adr/0031-weights-are-sized-at-the-precision-the-engine-loads.md)).
 - **KV cache**: bytes per token, times context, times concurrency. Bytes per
   token is `2 × kv_heads × head_dim × layers × 2` for grouped-query attention.
   For MLA models it is `kv_lora_rank × layers × 2` instead. For models that
@@ -81,7 +83,8 @@ names a Metal option. [Serve](40-serve.md) makes the full choice.
 A `NOT FEASIBLE` row always says why, in one of two shapes:
 
 - `weights alone need N GB` means no context or concurrency setting helps. You
-  need a heavier quantisation, a smaller model or more memory. For MoE models
+  need a heavier quantisation, a smaller model or more memory. At `fp16` the line
+  also says when a llama.cpp file would fit. For MoE models
   the row adds that sparsity cuts compute, not memory.
 - `weights fit (...) but KV ... puts it N GB over` means the weights fit and the
   cache does not. A shorter context or fewer concurrent requests may close it.

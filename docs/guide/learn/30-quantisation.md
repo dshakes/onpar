@@ -16,6 +16,22 @@ A **checkpoint** is the set of weight files you download. These labels are
 sizing labels from `QUANT_BITS` in `src/onpar/catalog.py`. They do not name a
 method. AWQ, GPTQ and GGUF Q4_K_M are all "4-bit" and are not interchangeable.
 
+## Why does the engine decide?
+
+A precision is a property of the file, and each engine reads certain files.
+
+| Engine | What it loads | What onpar counts |
+|---|---|---|
+| llama.cpp, Ollama | GGUF files, converted to 3 to 8 bits or left at 16 | the file you pick |
+| MLX | `-4bit` to `-8bit` repos, or the original | the repo you pick |
+| vLLM, SGLang, llm-d, vLLM-TPU | the checkpoint as published | 16 bits, unless the model is published smaller |
+
+vLLM does not shrink a model when it loads it. onpar once assumed it did, and on a
+real GPU the weights came out twice the planned size
+([ADR-0031](../../adr/0031-weights-are-sized-at-the-precision-the-engine-loads.md)).
+So `--quant q4` with vLLM is now an error that names two ways out: llama.cpp, or a
+repo somebody has already quantised.
+
 ## One worked example
 
 From a checkout of the repository:
@@ -29,7 +45,7 @@ for q in m.quants:
 PY
 ```
 
-Run on 2026-12-23 on an Apple M4 Max with 128 GB:
+Run on 2026-12-25 on an Apple M4 Max with 128 GB:
 
 ```text
 fp16   15.0 GB
@@ -59,8 +75,9 @@ None of those is your model on your traffic. onpar has reproduced none of them.
 
 ## What onpar does about it
 
-- `onpar fit` picks the highest precision that fits, and stops at 8 bits.
-  16 bits reads twice the data for every token.
+- On engines that read converted files, `onpar fit` picks the highest precision
+  that fits and stops at 8 bits, because 16 bits reads twice the data for every
+  token. On vLLM, SGLang, llm-d and vLLM-TPU it counts what is published.
 - `onpar advise` marks 4-bit and FP8 per [use case](45-use-cases.md), and marks
   3-bit and lower `avoid`.
 - `onpar prove --versus` compares two builds item by item, so you see which

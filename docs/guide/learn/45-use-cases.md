@@ -21,7 +21,7 @@ means someone published a measurement. onpar has reproduced none of them.
 
 ## One worked example
 
-Run on 2026-12-23 on an Apple M4 Max with 128 GB:
+Run on 2026-12-25 on an Apple M4 Max with 128 GB:
 
 ```text
 $ onpar advise --use-case agent

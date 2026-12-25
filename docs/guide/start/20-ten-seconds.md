@@ -25,7 +25,9 @@ you raise the limit, the next run reads it back and sizes against it.
 
 Each row is one model at one quantisation:
 
-- **quant** is the highest precision that fits, capped at 8-bit.
+- **quant** is the precision the engine would load. On a Mac that is the highest
+  that fits, capped at 8-bit. On an NVIDIA or AMD datacenter card it is usually
+  `fp16`, because vLLM loads a model as it was published.
 - **weights** is parameters times bits per weight.
 - **kv** is the cache for every token of context, for every concurrent request.
 - **total** adds a runtime overhead to those two, and **free** is what is left.

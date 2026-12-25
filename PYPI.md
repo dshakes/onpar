@@ -1,17 +1,16 @@
 # onpar
 
-**Prove which open-weight model can replace your closed-model API, on your own traffic, hardware and budget. Then migrate with a quality gate and a rollback.**
+**Run open-weight AI models on your own hardware, and test them against the API you pay for.**
 
-A public benchmark has never seen your tickets, so it cannot tell you whether a
-cheaper open model would do your job. onpar records your real traffic, tests a
-candidate on it per task, and gives you a verdict with its confidence interval,
-a serving command, and a cutover you can undo.
+onpar reads your machine, shows which models fit, starts one, and measures it.
+Then it replays your own prompts and tells you, task by task, whether the open
+model matches the paid one.
 
 ```bash
 uvx --from onpar onpar fit --context 32k --concurrency 8
 ```
 
-Two of the 19 rows that fit, on an M4 Max, 2026-12-24, release 1.6.0:
+Two of the 19 rows that fit, on an M4 Max, 2026-12-25, release 1.7.0:
 
 ```
   M4 Max · 16 cores · 128 GB · 546 GB/s
@@ -51,26 +50,30 @@ onpar guard receipt.json                             # does the receipt still ho
 
 The verdict is per task shape, never one average. A shape is proven only when
 its whole 95% interval clears the bar. In one recorded run (197 captures, 7
-shapes) the weighted verdict was 94% [88–95], one shape was proven and moved
-20% of traffic, and one was held on the incumbent at 78% [63–89].
+shapes) the weighted verdict was 95% [89–96]. One shape was proven, which clears
+20% of traffic to move. The other six stay on the paid model.
 
 Two optional gates can only hold traffic back. `--require-non-inferior` also
 compares the candidate with the incumbent's own re-run. `--stop-early` stops
 asking about a shape once it is shown to be failing.
 
-## What else is in 1.6.0
+## What is new in 1.7.0
 
-- **28 models** in the catalogue, with memory counted per architecture.
-- **Use cases:** `onpar run <model> --use-case agent` picks the techniques that
-  apply and prints the native engine command. `--dry-run` starts nothing.
-- **A load benchmark:** `onpar measure --load 1,4,16` reports latency
-  percentiles and the share of requests that met your targets.
-- **A job API:** `onpar api` serves crew runs over HTTP with tokens, roles and
-  an audit log, for embedding in another platform. It has no open mode.
-- **For agents:** `onpar-mcp` speaks MCP over stdio with eleven read-only tools.
-  An agent can size, prove and guard a migration. No tool exists to cut over.
-- **Kubernetes:** native manifests for vLLM, SGLang and llm-d, with shared and
-  fractional GPUs sized by what a pod is given.
+- **An app:** `onpar ui` turns a sentence into steps and runs each one when you
+  press it. On a Mac, `onpar desktop` gives it its own window. It answers only on
+  your machine. Run on Apple silicon only so far.
+- **Weights sized at the precision the engine loads.** vLLM, SGLang, llm-d and
+  vLLM-TPU load what is published, usually 16 bits. 1.6.0 counted 8 or 4, so size
+  NVIDIA, AMD and TPU machines again.
+- **Automatic rollback:** the gateway returns traffic to the paid model by itself
+  when the open one errors or slows. Tested against stub servers only.
+- **48 hardware profiles,** 28 of them new, with GeForce, Radeon, Arc and Jetson.
+- **Kubernetes:** the operator adds health probes, a weights cache and a Service,
+  and skips nodes that cannot take a pod.
+
+Also here: a load benchmark (`onpar measure --load 1,4,16`), a job API with tokens
+and an audit log (`onpar api`), and `onpar-mcp`, which gives a coding agent eleven
+read-only tools. No tool can move traffic.
 
 ## Install
 
@@ -90,11 +93,18 @@ The package and the command are both `onpar`. On npm the package is `onpar-cli`.
 - **Hybrid attention** grows the cache only in some layers. Charging every
   layer is up to 4× out, and more.
 
+The 28 models in the catalogue are sized with these rules. Five have unconfirmed
+specifications and are marked `?`.
+
 ## Status: beta
 
-Not verified: no run on a datacenter GPU, no run on a real cluster, no
-production traffic through `observe`. Memory sizing is checked against one
-engine, llama.cpp. Throughput is an estimate unless you run `onpar measure`. No
+Checked: on 2026-12-25 vLLM and SGLang served a model on an NVIDIA L40S from the
+command onpar printed, and the operator ran on a real cluster with an L40S, an L4
+and four L4s.
+
+Not verified: no production traffic through `observe`, and no real cutover. No AMD,
+Intel or TPU hardware. Conversation memory is checked on llama.cpp, and on SGLang
+for one model. Throughput is an estimate unless you run `onpar measure`. No
 published speedup is reproduced. A cell shows `?` when there is no evidence for
 a score. [The full list](https://github.com/dshakes/onpar#status-beta-and-what-is-not-verified).
 

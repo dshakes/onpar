@@ -15,8 +15,9 @@ from shadow to a cut.
 proves the candidate, and asks the gate what the evidence permits. It writes
 what it found to a state file, so the next pass continues rather than restarts.
 The gate gives one of three answers: hold, advance or roll back. An advance is a
-proposal for a human. The loop prints it and stops. Nothing in it moves traffic,
-touches the gateway's control surface, or promotes itself.
+proposal for a human. The loop prints it and stops. Nothing in it moves traffic or
+promotes itself. The gateway, not this loop, does the one automatic move: back to
+shadow when the candidate fails.
 
 ## The run
 

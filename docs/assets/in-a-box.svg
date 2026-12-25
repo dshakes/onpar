@@ -38,14 +38,14 @@
 <rect x="601" y="258" width="262" height="4" rx="2" fill="var(--s2)"/>
 <text x="619" y="288" class="lb">RTX 4090 24GB</text>
 <text x="619" y="310" class="ax" style="fill:var(--s2)">RE-SOLVED, DEGRADED</text>
-<text x="619" y="336" class="ax">q8 → q4</text>
-<text x="619" y="354" class="ax">context 32k → 8k</text>
-<text x="619" y="372" class="ax">and it says so</text>
+<text x="619" y="336" class="ax">context 32k → 8k, for example</text>
+<text x="619" y="354" class="ax">each cut reported</text>
+<text x="619" y="372" class="ax">benchmark invalidated</text>
 <rect x="37" y="410" width="826" height="52" rx="10" fill="var(--panel)" stroke="var(--s3)"/>
 <rect x="37" y="410" width="4" height="52" rx="2" fill="var(--s3)"/>
-<text x="57" y="432" class="lb" style="fill:var(--s3)">UNSUPPORTED — below 2k context, the honest answer is no</text>
+<text x="57" y="432" class="lb" style="fill:var(--s3)">UNSUPPORTED: still too big at 2k context and one request</text>
 <text x="57" y="450" class="ax">A box that quietly served a quarter of the context it was built for would be worse than one that refuses: nobody finds out until a long request truncates.</text>
 <rect x="28" y="487" width="9" height="9" rx="2.5" fill="var(--s0)"/><text x="42" y="495" class="lb">as packed</text><rect x="113" y="487" width="9" height="9" rx="2.5" fill="var(--s1)"/><text x="127" y="495" class="lb">re-solved</text><rect x="198" y="487" width="9" height="9" rx="2.5" fill="var(--s3)"/><text x="212" y="495" class="lb">refused</text>
-<text x="28" y="522" class="note">The re-solve is the product. Anyone can ship an artifact; the value is that it re-derives its own plan on arrival</text>
-<text x="28" y="538" class="note">and reports every single thing it had to give up.</text>
+<text x="28" y="522" class="note">The rule is written and tested in onpar_core::pack. No command calls it yet: onpar box solves each machine class</text>
+<text x="28" y="538" class="note">when it builds, and re-solving on a different machine is a step you run.</text>
 </svg>

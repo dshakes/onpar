@@ -4,12 +4,43 @@ Sequenced so each phase ships something **independently useful** — no phase is
 
 ---
 
-## Phase 0 — `onpar fit` (weeks 1–3) ← *shipped*
+> **Phase markers, refreshed 2026-12-25 (1.7.0).** Every phase below has shipping
+> commands. Parts of some phases were not built, and each is marked. Sizing and
+> serving have run on NVIDIA GPUs in a real cluster. No phase has been checked on
+> production traffic. [GA readiness](95-ga-readiness.md) is the status page. onpar is
+> a beta.
 
-> **Phase markers, refreshed 2026-12-24 (1.6.0).** Every phase below has shipping
-> commands. Parts of some phases were not built, and each is marked. No phase has
-> been checked on production traffic, a datacenter GPU or a real cluster.
-> [GA readiness](95-ga-readiness.md) is the status page. onpar is a beta.
+## What is new in 1.7.0
+
+What you can do now that 1.6.0 could not do, each with its evidence and its limit.
+
+**Use it without a terminal**
+
+| You can | Evidence | Limit |
+|---|---|---|
+| Type a goal in an app, see the steps and commands, and press each one: `onpar ui`, or `onpar desktop` for a macOS window | [ADR-0032](adr/0032-the-desktop-app-is-a-control-room-not-a-chat-product.md), [recording](guide/_runs/app-2026-12-25.txt), [#331](https://github.com/dshakes/onpar/pull/331) | Run on one M4 Max. Not on Windows, Linux or an Intel Mac. The model server it starts has no key |
+
+**Trust the size on a GPU**
+
+| You can | Evidence | Limit |
+|---|---|---|
+| Get weights sized at the precision the engine loads. vLLM, SGLang, llm-d and vLLM-TPU are counted at 16 bits, and `--quant q4` with them is an error | [ADR-0031](adr/0031-weights-are-sized-at-the-precision-the-engine-loads.md), [second GPU run](guide/_runs/aws-second-run-2026-12-25/), [#327](https://github.com/dshakes/onpar/pull/327) | Fewer models fit a given GPU than 1.6.0 said. Two models checked on vLLM, one on SGLang |
+| Read a speed estimate for NVIDIA set from a measurement: 44.5 tok/s, where onpar had planned 30 | [#329](https://github.com/dshakes/onpar/pull/329) | One model on one L40S. Not re-run since the change |
+| Size 28 more machines, 48 in all: GeForce and Radeon cards, Intel Arc, Jetson, DGX Spark, laptops without a GPU | [#328](https://github.com/dshakes/onpar/pull/328) | Of the 28, none has been run on |
+
+**Move traffic with a way back**
+
+| You can | Evidence | Limit |
+|---|---|---|
+| Leave a canary alone. The gateway returns traffic to the paid model by itself when the open model's error rate is 2 points higher or its p95 latency is over twice as long | [ADR-0030](adr/0030-the-gateway-rolls-back-on-its-own-health-and-nothing-else.md), [#326](https://github.com/dshakes/onpar/pull/326) | Stub servers only. Needs 20 open-model requests first. Does not judge answer quality |
+| Read the live stage and health into the decision with `onpar migrate --gateway` | the same | A person still applies every advance |
+
+**Run it on Kubernetes**
+
+| You can | Evidence | Limit |
+|---|---|---|
+| Get a pod that is ready only when the engine answers, keeps its weights across a container restart, and can be replaced on a single GPU | [deploy](../deploy/README.md), [second GPU run](guide/_runs/aws-second-run-2026-12-25/) | A new pod downloads the weights again. Writing status needs `kubectl` 1.24 |
+| Have cordoned, NotReady and tainted nodes left out, with the reason in the status | [#329](https://github.com/dshakes/onpar/pull/329) | Offline tests only |
 
 ## Shipped in 1.6.0
 
@@ -26,6 +57,8 @@ Sequenced so each phase ships something **independently useful** — no phase is
 | Catalogue of 28 models, five unverified | [#317](https://github.com/dshakes/onpar/pull/317) |
 
 ---
+
+## Phase 0 — `onpar fit` (weeks 1–3) ← *shipped*
 
 **Ships:** a free, zero-config CLI that answers *"what can I actually run on this machine?"*
 
@@ -70,7 +103,7 @@ Sequenced so each phase ships something **independently useful** — no phase is
 
 ## Phase 3 — Prove (weeks 12–18) — **the hero** ← *shipped, not proven on a real migration*
 
-**Ships:** the equivalence matrix, regret analysis and the local workbench (`onpar ui`).
+**Ships:** the equivalence matrix, regret analysis and the app (`onpar ui`), which reads a receipt but does not draw the matrix.
 
 - Three-tier grader stack
 - Position-swapped pairwise judging with disclosed agreement rates, measured through blind human labelling (`onpar label`) and with judge length bias disclosed beside position bias
@@ -112,8 +145,8 @@ Sequenced so each phase ships something **independently useful** — no phase is
 
 **Ships:** the risk-removal layer.
 
-- Shadow mode: mirror + score + serve nothing
-- Quality-gated canary with auto-rollback on **eval** regression
+- Shadow mode: mirror, time, serve nothing. Mirrored replies are not scored; `onpar migrate` scores replies to captured requests
+- Canary at 5%, 25% and 50%. The gateway rolls back by itself on errors or latency ([ADR-0030](adr/0030-the-gateway-rolls-back-on-its-own-health-and-nothing-else.md)). Rollback on an **eval** regression is proposed, and a person applies it
 - Hybrid per-cluster routing (open here, closed for the regret set)
 - TUI cockpit (*not built*); rollback < 10s (design target, see [UX](40-ux.md))
 - Nothing authorises a cutover except shadow mode. A judge alone never promotes
@@ -135,17 +168,17 @@ Sequenced so each phase ships something **independently useful** — no phase is
 
 ## Parallel: surfaces
 
-`onpar-mcp` (eleven read-only tools), the bare-`onpar` conversation and the docs-site curriculum with its interactive memory lab were built alongside, not after. The CLI is P0 from Phase 0. `onpar crew` and `onpar api` arrived in 1.6.0.
+`onpar-mcp` (eleven read-only tools), the bare-`onpar` conversation and the docs-site curriculum with its interactive memory lab were built alongside, not after. The CLI is P0 from Phase 0. `onpar crew` and `onpar api` arrived in 1.6.0, and the app in 1.7.0.
 
 ---
 
 ## Next, ranked by what is still missing
 
-Candidates, not commitments. None is done.
+Candidates, not commitments. Item 2 is partly done; the rest are not.
 
 1. **A real end-to-end run on live traffic**, with the capture log inspected for readable prompt text.
-2. **Real hardware and a real cluster.** Serve generated configs on a datacenter GPU. Run the operator where pods schedule. Check KV sizing on vLLM, SGLang and MLX.
-3. **The gates against a live incumbent**, including the noise floor and `measure --load` against a real engine.
+2. **The rest of the hardware.** NVIDIA L40S and L4 have run, with vLLM, SGLang and the operator. Left: llm-d across nodes, a shared-GPU scheme, AMD, Intel and TPU, and KV sizing on vLLM and MLX.
+3. **The gates against a live incumbent**, including its noise floor.
 4. **A receipt format that can carry non-inferiority.** Today the flag changes the exit code and the receipt stays the same (ADR-0028).
 5. **Early stopping for success.** `--stop-early` only says no. A stop that says *on par* needs a different bound in the receipt (ADR-0029).
 6. **A TLS and SSO story for the job API.** A tested setup behind a proxy (ADR-0026).

@@ -22,7 +22,7 @@ Divide bytes per second by bytes per token and you have a ceiling on tokens per
 second. That ceiling is called a **roofline**. On Apple silicon onpar assumes a
 decode loop reaches 72% of the memory's peak bandwidth (100% on NVIDIA).
 
-Run on 2026-12-23 on an Apple M4 Max with 128 GB:
+Run on 2026-12-25 on an Apple M4 Max with 128 GB:
 
 ```text
 $ onpar fit --explain llama-3.3-70b --context 32k
@@ -30,6 +30,7 @@ $ onpar fit --explain llama-3.3-70b --context 32k
 Llama 3.3 70B @ q8, 32,768 ctx, concurrency 1
 
   weights   70.6B params x 8 bits / 8           =   65.8 GB
+            8 bits: llama.cpp loads weights already converted to q8
   kv cache  327,680 B/tok x 32,768 tok x 1   =   10.0 GB   (GQA)
   overhead  8% of weights + 1.5 GB floor      =    6.8 GB
   --------------------------------------------------------------
@@ -53,7 +54,7 @@ bytes. onpar handles the conversion.
 
 An MoE model reads only its active experts, so it can be larger and faster:
 
-Run on 2026-12-23 on an Apple M4 Max with 128 GB:
+Run on 2026-12-25 on an Apple M4 Max with 128 GB:
 
 ```text
 $ onpar fit --explain qwen3-30b-a3b --context 32k
@@ -61,6 +62,7 @@ $ onpar fit --explain qwen3-30b-a3b --context 32k
 Qwen3 30B-A3B (MoE) @ q8, 32,768 ctx, concurrency 1
 
   weights   30.5B params x 8 bits / 8           =   28.4 GB   (MoE: ALL experts resident)
+            8 bits: llama.cpp loads weights already converted to q8
   kv cache  98,304 B/tok x 32,768 tok x 1   =    3.0 GB   (GQA)
   overhead  8% of weights + 1.5 GB floor      =    3.8 GB
   --------------------------------------------------------------
@@ -80,8 +82,10 @@ Qwen3 30B-A3B (MoE) @ q8, 32,768 ctx, concurrency 1
 ## Why is it labelled an estimate?
 
 Nothing was timed. The 72% is one constant, `BANDWIDTH_EFFICIENCY` in
-`src/onpar/fit.py`, used for every engine on hardware other than NVIDIA. The figure also ignores prefill and
-scheduler overhead. At batch sizes above one, the figure for an MoE model is
+`src/onpar/fit.py`, used for every engine on hardware other than NVIDIA. It has not
+been checked against a measurement that `onpar measure` accepted. The 100% for
+NVIDIA was set from one model on one L40S, where vLLM decoded 44.7 tokens a second.
+The figure also ignores prefill and scheduler overhead. At batch sizes above one, the figure for an MoE model is
 optimistic, because different requests use different experts.
 
 ## How does an estimate become a measurement?
@@ -92,15 +96,18 @@ from the first token to the last, and reports the median and the spread.
 <!-- run: measure -->
 
 On that run `measure` said no. It refuses a result when the samples spread by
-more than 20%, or when the load per core is above 0.80. The load was 1.49 and
-2.05 per core, so the 35 tok/s median is not a measurement, and the estimate
-stands. A number taken on a busy machine is worse than an estimate, because
-people trust it.
+more than 20%, or when the load per core is above 0.80. The samples agreed
+within 0.4%, but the load was 1.44 per core before and 1.41 after. So the 89 tok/s
+median is not a measurement, and the estimate stands. The day before, on the same
+machine under a heavier load, the same command gave 35. A number taken on a busy
+machine is worse than an estimate, because people trust it.
 
 ## What it does not do
 
-`measure` sends one request at a time. It does not measure throughput under
-concurrent load, and it is not a load benchmark. Its result describes one
+By default `measure` sends one request at a time. `--load 1,4,16` sends concurrent
+streams and reports latency percentiles instead: on that L40S, vLLM went from 44.5
+tokens a second with one stream to 1,006 with 32
+([run](../_runs/aws-l40s-2026-12-25/10-load.txt)). Either result describes one
 machine, one moment and one prompt shape.
 
 Next: [shrinking the weights](30-quantisation.md).

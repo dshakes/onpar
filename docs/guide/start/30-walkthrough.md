@@ -4,7 +4,7 @@ Can an open model on your own machine take over the work you send to a closed
 one?
 
 This page follows one real run from start to finish, on an M4 Max with 128 GB,
-on 2026-12-24. The traffic was captured on 2026-11-02, and the later stages
+on 2026-12-25. The traffic was captured on 2026-11-02, and the later stages
 read that log. The incumbent is gpt-4o-mini. The candidate is Qwen3 30B-A3B,
 served locally. Every block below is real recorded output. Each stage has its
 own page with the mechanism and the knobs.
@@ -64,9 +64,9 @@ The verdict is `Move 20% of traffic`. Structured JSON is proven: 100% [91–100]
 over 40 items, every reply the JSON object the request asked for, because the
 server enforced it. The agent work looks perfect: 100% decision agreement over
 36 steps and 12 of 12 sessions to the end. Perfect over 12 items is still a
-lower bound of 76%, so it is not proven yet. One free-text shape, #2, is off par
-at 78% [63–89] and stays on gpt-4o-mini. The other free-text shapes are not
-proven. See [prove](../loop/50-prove.md).
+lower bound of 76%, so it is not proven yet. None of the free-text shapes is
+proven, and #2, at 81% [66–91], will not be with more items. All of them stay on
+gpt-4o-mini. See [prove](../loop/50-prove.md).
 
 ## 6. Keep the receipt, and the gate
 
@@ -85,14 +85,14 @@ The proof says what evidence is missing, so the next steps are specific:
   the bar.
 - **Add a judge for free text, and check it.** Free text #1 scored 92% and
   needs 525 items to clear the bar by deterministic grading alone. This run tried
-  the cheapest judge there is, the candidate's own server, and it preferred
-  whichever reply it was shown first in every case it did not call a tie. The
-  swap check caught all of it and counted nothing, so the cells did not move.
+  the cheapest judge there is, the candidate's own server, and in 153
+  of the 154 comparisons it did not call a tie it preferred the reply it was shown
+  first. The swap check caught that, so the cells did not move.
   A judge that can decide these items is a different model, checked by a human
   with `onpar label`. The [prove page](../loop/50-prove.md) has the run.
-- **Decide free text #2.** It scored 78% [63–89] over 37 items. The whole
-  interval is below the 90% bar, so the report says to keep the incumbent. That
-  shape stays on the incumbent until a judge, a different candidate or a
+- **Decide free text #2.** It scored 81% [66–91] over 37 items. The rate is below
+  the 90% bar, so more items will not clear it. The day before it scored 78%
+  [63–89], one answer fewer, and the report called it off par. That shape stays on the incumbent until a judge, a different candidate or a
   different bar changes the answer.
 
 Next: [observe](../loop/10-observe.md), the first stage of the loop on your own

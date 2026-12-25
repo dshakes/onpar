@@ -293,21 +293,19 @@
 
 Migration receipt · gpt-4o-mini → qwen3-30b-a3b
 
-<span class="r">MUST STAY on gpt-4o-mini — proven below the bar:</span>
-  · free text · &lt;=1k context #2  78% [63%–89%] over 37 items (3 duplicate prompt(s) merged)
-
 <span class="w">NOT PROVEN either way — not enough evidence:</span>
   · tools offered, unused · free text · &lt;=1k context 100% [76%–100%] over 12 items — needs 35 to clear the bar at this rate
+  · free text · &lt;=1k context #2  81% [66%–91%] over 37 items (3 duplicate prompt(s) merged)
 
 <span class="k">Proven at or above the 90% bar:</span>
   · structured JSON · &lt;=1k context 100% [91%–100%] over 40 items
 
 Movable: 20% of captured traffic</pre>
-        <p class="cap">One task per verdict, from seven.
+        <p class="cap">Three of seven tasks. The second has no target, because at 81% more items will not help.
           <a href="https://github.com/dshakes/onpar/blob/main/docs/guide/_runs/receipt.txt">Full output</a></p></div>
     </div>
   </div>
-  <p class="fine">Recorded on an M4 Max with 128 GB, 24 December 2026, release 1.6.0. Lines are removed, none are changed.</p>
+  <p class="fine">Recorded on an M4 Max with 128 GB, 25 December 2026, release 1.7.0. Lines are removed, none are changed.</p>
 </div></header>
 
 <section id="what"><div class="wrap">
@@ -390,7 +388,7 @@ Movable: 20% of captured traffic</pre>
   <p class="ex-err" id="ex-err" hidden>Fit data could not be loaded. Run
     <code>python3 tools/site_data.py</code> to regenerate
     <code>site/assets/fit-explorer.json</code>.</p>
-    <p class="fine">These sizes were computed on <code>main</code>. They include the 16-bit weight fix and the hardware profiles that release 1.6.0 does not have.</p>
+    <p class="fine">Computed by release 1.7.0. Machines that run vLLM are sized at the precision each model was published in, usually 16 bits, because that is what vLLM loads.</p>
   </div>
 </div></section>
 
@@ -419,24 +417,26 @@ Movable: 20% of captured traffic</pre>
     <tr class="q"><th scope="row">Free text #4<small>1% of requests, 1 graded</small></th>
       <td class="plot"><span class="rng" style="left:21%;width:79%"></span><span class="pt" style="left:100%"></span></td>
       <td class="num">100% <small>[21–100]</small></td><td class="vd">Not proven</td></tr>
-    <tr class="no"><th scope="row">Free text #2<small>20% of requests, 37 graded</small></th>
-      <td class="plot"><span class="rng" style="left:63%;width:26%"></span><span class="pt" style="left:78%"></span></td>
-      <td class="num">78% <small>[63–89]</small></td><td class="vd">Keep paid model</td></tr>
+    <tr class="q"><th scope="row">Free text #2<small>20% of requests, 37 graded</small></th>
+      <td class="plot"><span class="rng" style="left:66%;width:25%"></span><span class="pt" style="left:81%"></span></td>
+      <td class="num">81% <small>[66–91]</small></td><td class="vd">Not proven</td></tr>
     </tbody></table></div>
-  <p class="fine">Each bar is the 95% range, each tick the match rate, and the long vertical line the 90% bar. Qwen3 30B-A3B against gpt-4o-mini, on an M4 Max, 24 December 2026. The 197 requests came from a script that imitates
+  <p class="fine">Each bar is the 95% range, each tick the match rate, and the long vertical line the 90% bar. Qwen3 30B-A3B against gpt-4o-mini, on an M4 Max, 25 December 2026. The day before, free text #2 scored one answer lower, 78% [63–89], and was reported as below the bar. The 197 requests came from a script that imitates
     a support product, not from real users. The report also notes that the one pass would not survive a correction for testing seven tasks.
     <a href="docs/start/walkthrough/">Walk through the whole run</a></p>
   <div class="split" style="align-items:start">
     <h3>Then traffic moves in steps, and can move back</h3>
     <div><p style="margin-top:0">First the open model gets a copy of each request while users still get the old answers. Then it takes 5%, 25%, 50%, and all.
       A person approves every increase. <a href="docs/loop/migrate/">How a migration runs</a></p>
+      <p>Going back needs nobody. When the open model fails more often than the paid one, or takes over twice as long, the gateway returns its traffic by itself.
+        That has been tested against stub servers, not real traffic. <a href="docs/adr/0030-the-gateway-rolls-back-on-its-own-health-and-nothing-else/">The rule</a></p>
       <p>Prompts have emails, card numbers, keys and other recognised patterns removed before anything is saved, and the file is encrypted. There is no telemetry.</p></div>
   </div>
 </div></section>
 
 <section id="evidence"><div class="wrap">
   <h2>What has been measured, and on what</h2>
-  <p class="sub">Every number links to its recording or its test. The GPU figures are one run on one NVIDIA L40S with Qwen3.5 9B, 25 December 2026.</p>
+  <p class="sub">Every number links to its recording or its test. The GPU figures here are from the first of two runs, on one NVIDIA L40S with Qwen3.5 9B, 25 December 2026.</p>
   <div class="tiles">
     <div class="tile"><div class="num">1,006 tok/s</div><b>vLLM 0.35.0, 32 streams</b><p>All 128 requests met the latency targets. One stream alone ran at 44.7.</p>
       <a href="https://github.com/dshakes/onpar/blob/main/docs/guide/_runs/aws-l40s-2026-12-25/10-load.txt">vLLM load test</a></div>
@@ -453,8 +453,8 @@ Movable: 20% of captured traffic</pre>
   </div>
   <div class="note"><h3>What the GPU run got wrong</h3>
     <p>onpar planned 9.0 GB of weights. vLLM loaded 17.6, because that model is published at 16 bits and onpar had counted 8.
-      The server had room for 4.9 full-length requests, not the 8 planned. The fix is on <code>main</code>, not in 1.6.0,
-      and a second run the same day checked it on three GPU shapes: room for 15.0 full-length requests on the L40S and 13.3 across four L4s, and a refusal on a single L4 before anything started. That run found three more mistakes, also fixed on <code>main</code>: speed planned a third too low on NVIDIA (30 tok/s planned, 44.5 measured), gpt-oss weights planned 3 GiB under what loads, and a cordoned node counted as available. <a href="https://github.com/dshakes/onpar/tree/main/docs/guide/_runs/aws-second-run-2026-12-25/">Second recording</a></p></div>
+      The server had room for 4.9 full-length requests, not the 8 planned. Release 1.7.0 fixes that,
+      and a second run the same day checked the fix on three GPU shapes: room for 15.0 full-length requests on the L40S and 13.3 across four L4s, and a refusal on a single L4 before anything started. That run found three more mistakes, also fixed in 1.7.0: speed planned a third too low on NVIDIA (30 tok/s planned, 44.5 measured), gpt-oss weights planned 3 GiB under what loads, and a cordoned node counted as available. <a href="https://github.com/dshakes/onpar/tree/main/docs/guide/_runs/aws-second-run-2026-12-25/">Second recording</a></p></div>
 </div></section>
 
 <section id="hardware"><div class="wrap">
@@ -471,7 +471,7 @@ Movable: 20% of captured traffic</pre>
     <tr><th scope="row">llama.cpp</th><td class="y"><span aria-hidden="true">●</span><span class="sr">yes</span></td><td class="y"><span aria-hidden="true">●</span><span class="sr">yes</span></td><td class="y"><span aria-hidden="true">●</span><span class="sr">yes</span></td><td class="y"><span aria-hidden="true">●</span><span class="sr">yes</span></td><td><span aria-hidden="true">·</span><span class="sr">no</span></td><td class="y"><span aria-hidden="true">●</span><span class="sr">yes</span></td></tr>
     <tr><th scope="row">Ollama</th><td class="y"><span aria-hidden="true">●</span><span class="sr">yes</span></td><td class="y"><span aria-hidden="true">●</span><span class="sr">yes</span></td><td class="y"><span aria-hidden="true">●</span><span class="sr">yes</span></td><td class="y"><span aria-hidden="true">●</span><span class="sr">yes</span></td><td><span aria-hidden="true">·</span><span class="sr">no</span></td><td class="y"><span aria-hidden="true">●</span><span class="sr">yes</span></td></tr>
     </tbody>
-    <tfoot><tr><th scope="row">Run on so far</th><td>M4 Max</td><td>one L40S</td><td>none</td><td>none</td><td>none</td><td>none</td></tr></tfoot>
+    <tfoot><tr><th scope="row">Run on so far</th><td>M4 Max</td><td>L40S, L4, four L4s</td><td>none</td><td>none</td><td>none</td><td>none</td></tr></tfoot>
   </table></div>
   <div class="prof">
     <div><h3>Apple silicon</h3><p>M1 to M4, Pro and Max, and M3 Ultra. 16 to 512 GB.</p></div>
@@ -481,7 +481,7 @@ Movable: 20% of captured traffic</pre>
     <div><h3>Intel and CPU only</h3><p>Arc A770 and B580. 64 GB DDR5. Snapdragon X Elite.</p></div>
     <div><h3>Google TPU</h3><p>v5e, v6e and v5p. Planned with <code>onpar where</code>, not detected on the machine.</p></div>
   </div>
-  <p class="fine">48 sized profiles on <code>main</code>. Release 1.6.0 has 20 of them, without the consumer cards added since. On Kubernetes, an operator turns a short
+  <p class="fine">48 sized profiles. On Kubernetes, an operator turns a short
     workload file into a Deployment. <a href="https://github.com/dshakes/onpar/tree/main/deploy">Deploying on Kubernetes</a></p>
 </div></section>
 
@@ -508,7 +508,8 @@ Movable: 20% of captured traffic</pre>
   <ul class="limits">
     <li><b>No production traffic.</b> The capture gateway has never carried real users' requests.</li>
     <li><b>Two NVIDIA GPU models, on one day.</b> An L40S, an L4 and a four-L4 node on one cluster. No AMD, Intel or TPU hardware, no llm-d routing, no two replicas across nodes. The last three fixes have not been re-run on a GPU.</li>
-    <li><b>Rollback has met only stub servers.</b> On <code>main</code> the gateway rolls back by itself when the open model fails. In 1.6.0 a person does it.</li>
+    <li><b>Rollback has met only stub servers.</b> The gateway goes back by itself on errors or latency. It does not react to a drop in answer quality.</li>
+    <li><b>The app</b> has run on Apple silicon only. Windows, Linux and a screen reader are untested.</li>
     <li><b>Speeds are estimates</b> until you run <code>onpar measure</code>. No published speedup has been reproduced.</li>
     <li><b>Conversation memory</b> is checked on llama.cpp and, for one model, SGLang. vLLM and MLX are unchecked.</li>
     <li><b>Five of the 28 models</b> have unconfirmed specifications.</li>
@@ -519,7 +520,7 @@ Movable: 20% of captured traffic</pre>
 
 <section id="app"><div class="wrap">
   <h2>The same thing in a window</h2>
-  <p class="sub">Say what you want in a sentence. The app turns it into steps, shows the exact command behind each one, and runs a step only when you press it. It answers only on your own machine and needs a key made at each start. On <code>main</code>, not in 1.6.0.</p>
+  <p class="sub">Say what you want in a sentence. The app turns it into steps, shows the exact command behind each one, and runs a step only when you press it. It answers only on your own machine and needs a key made at each start.</p>
   <figure><img src="assets/app/home-dark.png" width="1440" height="900" loading="lazy"
     alt="The onpar app's home screen: a goal box, the recommended next step with its command, this computer's memory and engine, and a three-step plan waiting to be run.">
     <figcaption>Home. One next step, and a plan that waits for you.</figcaption></figure>
@@ -539,8 +540,8 @@ Movable: 20% of captured traffic</pre>
     <div><p>Try it without installing</p><div class="cmd"><code>uvx --from onpar onpar fit</code><button class="copy" type="button" data-c="uvx --from onpar onpar fit" hidden>Copy</button></div></div>
     <div><p>Everything, including capture and proof</p><div class="cmd"><code>pip install onpar onpar-gateway onpar-core</code><button class="copy" type="button" data-c="pip install onpar onpar-gateway onpar-core" hidden>Copy</button></div></div>
     <div><p>macOS</p><div class="cmd"><code>brew install dshakes/tap/onpar</code><button class="copy" type="button" data-c="brew install dshakes/tap/onpar" hidden>Copy</button></div></div>
-    <div><p>One exact build</p><div class="cmd"><code>uvx --from onpar==1.6.0 onpar fit</code><button class="copy" type="button" data-c="uvx --from onpar==1.6.0 onpar fit" hidden>Copy</button></div></div>
-    <div><p>npm. This runs onpar==1.6.0 exactly</p><div class="cmd"><code>npx onpar-cli@1.6.0 fit</code><button class="copy" type="button" data-c="npx onpar-cli@1.6.0 fit" hidden>Copy</button></div></div>
+    <div><p>One exact build</p><div class="cmd"><code>uvx --from onpar==1.7.0 onpar fit</code><button class="copy" type="button" data-c="uvx --from onpar==1.7.0 onpar fit" hidden>Copy</button></div></div>
+    <div><p>npm. This runs onpar==1.7.0 exactly</p><div class="cmd"><code>npx onpar-cli@1.7.0 fit</code><button class="copy" type="button" data-c="npx onpar-cli@1.7.0 fit" hidden>Copy</button></div></div>
     <div><p>Check what is installed and what to run next</p><div class="cmd"><code>onpar doctor</code><button class="copy" type="button" data-c="onpar doctor" hidden>Copy</button></div></div>
   </div>
   <p class="sub">New to this? <code>onpar learn basics</code> starts thirty-six lessons that use your own machine's numbers.
@@ -553,7 +554,7 @@ Movable: 20% of captured traffic</pre>
     <div><div class="n grad">3530</div><div class="l">tests · 3182 Python, 348 Rust</div></div>
     <div><div class="n">28</div><div class="l">models in the catalogue, 23 with confirmed specifications</div></div>
     <div><div class="n">7</div><div class="l">engines, each with its own native command</div></div>
-    <div><div class="n">24</div><div class="l">diagrams in the docs, drawn by code</div></div>
+    <div><div class="n">26</div><div class="l">diagrams in the docs, drawn by code</div></div>
   </div></div>
   <div class="wrap end">
     <span>Apache-2.0</span>

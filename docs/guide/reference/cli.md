@@ -468,7 +468,7 @@ serve crew runs over HTTP to a host platform; tokens required, moves no traffic
 
 ### `onpar desktop`
 
-install a double-clickable launcher
+install the app (a native window on macOS, a launcher elsewhere)
 
 | flag | what it does |
 |---|---|

@@ -1,5 +1,5 @@
 {
-  "recorded": "recorded 2026-12-24 on M4 Max \u00b7 128 GB \u00b7 onpar 1.6.0",
+  "recorded": "recorded 2026-12-25 on M4 Max \u00b7 128 GB \u00b7 onpar 1.7.0",
   "feasible_models": 19,
   "infeasible_models": 9,
   "catalogue_models": 28,
@@ -11,14 +11,14 @@
   "candidate": "qwen3-30b-a3b",
   "incumbent": "gpt-4o-mini",
   "proven": 1,
-  "unproven": 5,
-  "regret": 1,
+  "unproven": 6,
+  "regret": 0,
   "movable_pct": 20,
-  "digest": "f0bd053319c8",
+  "digest": "1fc88b031d80",
   "weighted": {
-    "point": 94,
-    "low": 88,
-    "high": 95
+    "point": 95,
+    "low": 89,
+    "high": 96
   },
   "agentic": {
     "agreement": 100,

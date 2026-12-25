@@ -822,7 +822,7 @@ def in_a_box() -> None:
             "smaller machine",
             "RTX 4090 24GB",
             "RE-SOLVED, DEGRADED",
-            ["q8 → q4", "context 32k → 8k", "and it says so"],
+            ["context 32k → 8k, for example", "each cut reported", "benchmark invalidated"],
         ),
     ]
     cw, gap = 262, 20
@@ -865,7 +865,7 @@ def in_a_box() -> None:
     p.append(f'<rect x="{x0:.0f}" y="{ry}" width="4" height="52" rx="2" fill="var(--s3)"/>')
     p.append(
         f'<text x="{x0 + 20:.0f}" y="{ry + 22}" class="lb" style="fill:var(--s3)">'
-        f"UNSUPPORTED — below 2k context, the honest answer is no</text>"
+        f"UNSUPPORTED: still too big at 2k context and one request</text>"
     )
     p.append(
         f'<text x="{x0 + 20:.0f}" y="{ry + 40}" class="ax">A box that quietly '
@@ -878,9 +878,9 @@ def in_a_box() -> None:
         p,
         28,
         ry + 112,
-        "The re-solve is the product. Anyone can ship an artifact; the value is "
-        "that it re-derives its own plan on arrival and reports every single "
-        "thing it had to give up.",
+        "The rule is written and tested in onpar_core::pack. No command calls it "
+        "yet: onpar box solves each machine class when it builds, and re-solving "
+        "on a different machine is a step you run.",
     )
     save("in-a-box.svg", p)
 
@@ -889,39 +889,38 @@ def in_a_box() -> None:
 
 
 def degradation() -> None:
-    """What "it fits" costs, step by step.
+    """What `onpar_core::pack::resolve_here` gives up, in the order it gives it up.
 
-    A magnitude comparison across an ordered sequence, so: one hue, descending.
-    The floor is drawn as a hard line because it is one — `MIN_DEGRADED_CONTEXT`.
+    Precision is never reduced: context halves to `MIN_DEGRADED_CONTEXT`, then
+    concurrency halves, then the answer is no.
     """
     W, H = 900, 366
     p = head(
         W,
         H,
         "When the box lands somewhere smaller",
-        "The degradation ladder: quantisation is reduced first, then context is "
-        "halved repeatedly, until either the workload fits or it drops below the "
-        "2k floor and is refused.",
+        "What is given up, in order: context is halved until it reaches 2,048 tokens, "
+        "then concurrency is halved until it reaches one, then the box is refused. "
+        "Precision is not reduced.",
     )
     p.append(
-        '<text x="28" y="50" class="sub">Give something up rather than nothing — '
-        "and name what was given up</text>"
+        '<text x="28" y="50" class="sub">Context first, then concurrency. '
+        "Precision is not touched, and every cut is reported</text>"
     )
 
     steps = [
-        ("as packed", "q8 · 32k context", 100),
-        ("re-quantise", "q4 · 32k context", 62),
-        ("halve context", "q4 · 16k context", 40),
-        ("halve again", "q4 · 8k context", 28),
-        ("floor reached", "below 2k — refuse", 0),
+        ("as packed", "32k context · 8 at once", 100),
+        ("halve context", "16k context · 8 at once", 50),
+        ("to the floor", "2k context · 8 at once", 6.25),
+        ("halve requests", "2k context · 4, 2, then 1", 3.125),
+        ("still no fit", "refused, with the reason", 0),
     ]
     x0, y0, bwid, rowh = 200, 92, 380, 44
 
     for i, (name, detail, frac) in enumerate(steps):
         y = y0 + i * rowh
-        refused = frac == 0
         p.append(f'<text x="{x0 - 14}" y="{y + 20}" class="lb" text-anchor="end">{name}</text>')
-        if refused:
+        if frac == 0:
             p.append(
                 f'<rect x="{x0}" y="{y}" width="{bwid}" height="26" rx="4" '
                 f'fill="none" stroke="var(--s3)" stroke-dasharray="6 4"/>'
@@ -938,9 +937,8 @@ def degradation() -> None:
         p,
         28,
         H - 46,
-        "Every rung is reported, never applied silently. A deployment that serves "
-        "8k when it was built for 32k is fine if you know; it is an incident if "
-        "you do not.",
+        "Bars: context times requests, the part of the KV cache each cut frees. The rule is "
+        "onpar_core::pack; no command calls it yet, so today you re-solve on the new machine.",
     )
     save("degradation.svg", p)
 
@@ -2539,6 +2537,257 @@ def autotune() -> None:
     save("autotune.svg", p)
 
 
+ARROW_DEFS = (
+    '<defs><marker id="ah" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="8" '
+    'markerHeight="8" orient="auto"><path d="M0 0L8 4L0 8z" fill="var(--ink2)"/>'
+    "</marker></defs>"
+)
+
+
+def _arrow(x1: float, y1: float, x2: float, y2: float) -> str:
+    return (
+        f'<path d="M {x1} {y1} L {x2} {y2}" stroke="var(--ink2)" stroke-width="1.4" '
+        'fill="none" marker-end="url(#ah)"/>'
+    )
+
+
+def _box(x: int, y: int, w: int, h: int, title: str, lines: list[str], slot: int | None) -> str:
+    """A labelled panel: a title and up to a few plain lines under it."""
+    stroke = f"var(--s{slot})" if slot is not None else "var(--grid)"
+    out = [
+        f'<rect x="{x}" y="{y}" width="{w}" height="{h}" rx="9" fill="var(--panel)" '
+        f'stroke="{stroke}" stroke-width="1.4"/>',
+        f'<text x="{x + 14}" y="{y + 23}" class="t" style="font-size:13px">{title}</text>',
+    ]
+    out += [
+        f'<text x="{x + 14}" y="{y + 41 + i * 15}" class="sub">{ln}</text>'
+        for i, ln in enumerate(lines)
+    ]
+    return "".join(out)
+
+
+def architecture() -> None:
+    """What the pieces are and what each one talks to.
+
+    Hand-drawn until 1.7.0, and it still showed parts that were planned and never
+    built. The engine names, the tool count and the ladder come from the code.
+    """
+    import sys
+
+    sys.path.insert(0, str(ROOT / "src"))
+    from onpar.engines import adapter_for
+    from onpar.mcp import TOOLS
+    from onpar.plan import Engine
+
+    engines = [e.value for e in Engine if adapter_for(e.value) is not None]
+    W, H = 960, 640
+    p = head(
+        W,
+        H,
+        "What onpar is made of",
+        "Surfaces (command line, app, conversation and crew, Python SDK, MCP server, job "
+        "API) call one Python control plane: size, plan, serve, prove, migrate, guard. It "
+        "writes native config for an engine on this machine, or a Kubernetes operator "
+        "writes a Deployment and a Service. A Rust gateway sits between your client and "
+        "the two models only while you migrate, and returns traffic to the paid model by "
+        "itself when the open one fails. State is files on your disk.",
+    )
+    p.append(ARROW_DEFS)
+
+    def label(y: int, text: str) -> None:
+        p.append(f'<text x="28" y="{y}" class="ax">{text}</text>')
+
+    label(56, "Surfaces. All call the same functions; none has its own logic")
+    surfaces = [
+        ("Command line", "onpar"),
+        ("App", "onpar ui, desktop"),
+        ("Crew", "onpar crew"),
+        ("Python SDK", "onpar.sdk"),
+        (f"MCP, {len(TOOLS)} tools", "read-only"),
+        ("Job API", "onpar api"),
+    ]
+    for i, (name, sub) in enumerate(surfaces):
+        p.append(_box(28 + i * 153, 66, 139, 54, name, [sub], None))
+    p.append(_arrow(480, 122, 480, 146))
+
+    label(144, "Control plane. Python, off the request path")
+    control = [
+        ("Size", ["weights, KV cache,", "overhead per engine"]),
+        ("Plan and serve", ["native engine config,", "start, measure"]),
+        ("Prove", ["replay, grade,", "95% intervals"]),
+        ("Migrate", ["hold, advance or", "roll back"]),
+        ("Guard", ["does the receipt", "still hold"]),
+    ]
+    for i, (name, lines) in enumerate(control):
+        p.append(_box(28 + i * 184, 154, 168, 74, name, lines, 0))
+
+    label(268, "Request path. Rust, in it only while you migrate")
+    p.append(_box(28, 300, 170, 74, "Your client", ["one setting changes:", "its base URL"], None))
+    p.append(
+        _box(
+            268,
+            278,
+            330,
+            118,
+            "Gateway",
+            [
+                "redact, encrypt, then write the capture",
+                "copy each request to the open model (shadow)",
+                "split 5, 25, 50, then 100%: a person approves",
+                "error rate or latency bad: back to shadow, by itself",
+            ],
+            1,
+        )
+    )
+    p.append(_box(686, 262, 246, 62, "Paid model", ["what you use today"], 2))
+    p.append(_box(686, 350, 246, 62, "Open model", ["on the engine below"], 0))
+    p.append(_arrow(200, 337, 264, 337))
+    p.append(_arrow(600, 318, 682, 295))
+    p.append(_arrow(600, 356, 682, 380))
+
+    label(440, "Where the open model runs")
+    p.append(
+        _box(
+            28,
+            450,
+            442,
+            74,
+            "This machine",
+            [", ".join(engines[:4]) + ",", ", ".join(engines[4:])],
+            None,
+        )
+    )
+    p.append(
+        _box(
+            490,
+            450,
+            442,
+            74,
+            "Kubernetes operator",
+            [
+                "InferenceWorkload in; Deployment and Service out,",
+                "with probes, a weights cache and node choice",
+            ],
+            None,
+        )
+    )
+    label(556, "State. Files on your disk, no telemetry")
+    p.append(
+        '<text x="28" y="576" class="m">encrypted captures · eval set · receipts · '
+        "migration state · crew run logs</text>"
+    )
+    note(
+        p,
+        28,
+        606,
+        "The gateway and its rollback have met stub servers only, never production traffic. "
+        "vLLM and SGLang have run on NVIDIA GPUs, and MLX and llama.cpp on a Mac.",
+        130,
+    )
+    save("architecture.svg", p)
+
+
+def end_to_end() -> None:
+    """One request through each stage of a migration, and what can move it back."""
+    import sys
+
+    sys.path.insert(0, str(ROOT / "src"))
+    from onpar.prove.gate import (
+        ERROR_RATE_MARGIN,
+        LATENCY_REGRESSION_RATIO,
+        MIN_HEALTH_SAMPLES,
+    )
+
+    W, H = 960, 430
+    p = head(
+        W,
+        H,
+        "Who answers your users at each stage",
+        "Shadow: the paid model answers and the open model gets a copy. Canary: the open "
+        "model answers 5, then 25, then 50 percent. Cut: the open model answers all. A "
+        "person approves each step to the right. The gateway goes back to shadow by itself "
+        f"after at least {MIN_HEALTH_SAMPLES} open-model requests if its error rate is more "
+        f"than {ERROR_RATE_MARGIN * 100:g} points above the paid model's or its p95 latency "
+        f"is more than {LATENCY_REGRESSION_RATIO:g} times higher.",
+    )
+    p.append(ARROW_DEFS)
+    p.append(legend(28, 58, [(2, "paid model answers"), (0, "open model answers")]))
+    stages = [
+        ("Shadow", 0, "open model gets a copy"),
+        ("Canary", 5, "copies go on"),
+        ("Canary", 25, ""),
+        ("Canary", 50, ""),
+        ("Cut", 100, "gateway can leave"),
+    ]
+    w, gap, y = 160, 26, 84
+    for i, (name, pct, sub) in enumerate(stages):
+        x = 28 + i * (w + gap)
+        p.append(
+            f'<rect x="{x}" y="{y}" width="{w}" height="104" rx="9" fill="var(--panel)" '
+            'stroke="var(--grid)"/>'
+            f'<text x="{x + 14}" y="{y + 25}" class="t" style="font-size:13px">{name}</text>'
+            f'<text x="{x + w - 14}" y="{y + 25}" class="m" text-anchor="end">{pct}%</text>'
+        )
+        full = w - 28
+        paid = full * (100 - pct) / 100
+        if paid:
+            p.append(bar(x + 14, y + 40, paid - (2 if pct else 0), 22, 2))
+        if pct:
+            p.append(bar(x + 14 + paid, y + 40, full - paid, 22, 0))
+        p.append(f'<text x="{x + 14}" y="{y + 84}" class="sub">{sub}</text>')
+        if i:
+            p.append(_arrow(x - gap + 3, y + 52, x - 3, y + 52))
+    p.append(
+        '<text x="28" y="212" class="lb">Each arrow to the right: evidence from onpar migrate, '
+        "then a person approves it.</text>"
+    )
+    p.append(
+        '<path d="M 852 192 L 852 250 L 108 250 L 108 222" stroke="var(--s3)" stroke-width="1.8" '
+        'fill="none" stroke-dasharray="5 4"/>'
+        '<path d="M 103 226 L 108 217 L 113 226 z" fill="var(--s3)"/>'
+        '<text x="128" y="243" class="lb">Back to shadow: the gateway does this by itself</text>'
+    )
+    p.append(
+        _box(
+            28,
+            272,
+            440,
+            92,
+            "What trips it",
+            [
+                f"at least {MIN_HEALTH_SAMPLES} open-model requests in the window, and",
+                f"error rate over the paid model's by {ERROR_RATE_MARGIN * 100:g} points, or",
+                f"p95 latency over {LATENCY_REGRESSION_RATIO:g} times the paid model's",
+            ],
+            3,
+        )
+    )
+    p.append(
+        _box(
+            492,
+            272,
+            440,
+            92,
+            "What does not",
+            [
+                "a drop in answer quality: onpar migrate proposes that rollback",
+                "a stream that breaks after its first byte",
+                "a split route, which is a steady state you chose",
+            ],
+            None,
+        )
+    )
+    note(
+        p,
+        28,
+        390,
+        "Checked against stub servers only. No production traffic has passed through it "
+        "(ADR-0030).",
+        130,
+    )
+    save("e2e.svg", p)
+
+
 def og_card() -> None:
     """The 1200x630 social card, rasterized to site/assets/og.png.
 
@@ -2556,25 +2805,27 @@ def og_card() -> None:
     import sys
 
     sys.path.insert(0, str(ROOT / "src"))
-    from onpar.engines import Setting, adapter_for
-    from onpar.mcp import TOOLS
+    from onpar.catalog import load
+    from onpar.engines import adapter_for
+    from onpar.hardware_catalog import PROFILES
     from onpar.plan import Engine
 
     engines = sum(adapter_for(e.value) is not None for e in Engine)
     chips = [
         (str(engines), "engines"),
-        (str(len(Setting)), "planner knobs"),
-        (str(len(TOOLS)), "MCP tools"),
+        (str(len(load())), "models"),
+        (str(len(PROFILES)), "hardware profiles"),
         # Test-pinned wording; keep it verbatim.
         ("+0.07 ms", "added p95, measured"),
     ]
 
     W, H = 1200, 630
     sub = (
-        "Proves which open-weight model can replace your closed-model API, on your "
-        "own traffic and hardware, then migrates you with a gate and a rollback."
+        "Shows which models fit your machine, starts one, and measures it. Then "
+        "replays your own prompts to check it against the paid one."
     )
-    p = head(W, H, "Is the open model on par?", f"onpar. {sub}")
+    headline = ("Run open-weight AI models,", "tested against your paid API")
+    p = head(W, H, " ".join(headline), f"onpar. {sub}")
     # Rasterized, so there is no reader preference to honour: pin the designed
     # dark mode, and drop head()'s 15px corner title in favour of the brand row.
     p[0] = p[0].replace("<svg ", '<svg data-theme="dark" ', 1)
@@ -2586,10 +2837,11 @@ def og_card() -> None:
     p.append(brand.lockup_group("dark", 72, 64, 0.9))
     p.append(chip(1000, 60, 120, 120, accent=0, proven=True))
 
-    p.append(
-        '<text x="72" y="300" style="fill:var(--ink);font-size:76px;font-weight:750;'
-        'letter-spacing:-0.02em">Is the open model on par?</text>'
-    )
+    for i, ln in enumerate(headline):
+        p.append(
+            f'<text x="72" y="{258 + i * 76}" style="fill:var(--ink);font-size:66px;'
+            f'font-weight:750;letter-spacing:-0.02em">{ln}</text>'
+        )
     words, line, lines = sub.split(), "", []
     for w in words:
         if len(line) + len(w) + 1 > 74:
@@ -2600,13 +2852,13 @@ def og_card() -> None:
     lines.append(line)
     for i, ln in enumerate(lines):
         p.append(
-            f'<text x="72" y="{362 + i * 40}" style="fill:var(--ink2);font-size:29px">{ln}</text>'
+            f'<text x="72" y="{396 + i * 40}" style="fill:var(--ink2);font-size:29px">{ln}</text>'
         )
 
     # ponytail: pill width from a per-character estimate; Chrome render is the check.
     x = 72
     for value, label in chips:
-        w = 40 + int(len(value) * 14.5 + len(label) * 11.8)
+        w = 48 + int(len(value) * 14.5 + len(label) * 11.8)
         p.append(
             f'<rect x="{x}" y="500" width="{w}" height="58" rx="29" fill="var(--panel)" '
             'stroke="var(--grid)" stroke-width="1.5"/>'
@@ -2661,7 +2913,7 @@ def loop_animated(figures: pathlib.Path = FIGURES, outs: tuple[pathlib.Path, ...
             "Fit",
             "your hardware",
             f"{f['feasible_models']} of {f['catalogue_models']}",
-            "models fit then",
+            "models fit",
             None,
         ),
         (
@@ -2675,8 +2927,8 @@ def loop_animated(figures: pathlib.Path = FIGURES, outs: tuple[pathlib.Path, ...
         (
             "Cut over",
             "shadow first",
-            f"move {f['move_pct']}%",
-            "shadow holds" if f["move_pct"] == 0 else "of traffic moved",
+            f"{f['move_pct']}%",
+            "shadow holds" if f["move_pct"] == 0 else "movable, none moved",
             None,
         ),
         ("Guard", "re-checks on release", "receipt", "holds", None),
@@ -2829,6 +3081,8 @@ if __name__ == "__main__":
     autotune()
     sizing_four_ways()
     crew_flow()
+    architecture()
+    end_to_end()
     og_card()  # then rasterize to site/assets/og.png, see og_card()
 
     # fit-explorer.json — precomputed solver output for the site's "Will it fit?"

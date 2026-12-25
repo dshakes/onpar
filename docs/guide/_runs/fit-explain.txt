@@ -4,6 +4,7 @@ $ onpar fit --explain qwen3-30b-a3b --context 32k --concurrency 8
 Qwen3 30B-A3B (MoE) @ q8, 32,768 ctx, concurrency 8
 
   weights   30.5B params x 8 bits / 8           =   28.4 GB   (MoE: ALL experts resident)
+            8 bits: mlx loads weights already converted to q8
   kv cache  98,304 B/tok x 32,768 tok x 8   =   24.0 GB   (GQA)
   overhead  8% of weights + 1.5 GB floor      =    3.8 GB
   --------------------------------------------------------------
@@ -24,4 +25,4 @@ Qwen3 30B-A3B (MoE) @ q8, 32,768 ctx, concurrency 8
 
 
 
-# recorded 2026-12-24 on M4 Max · 128 GB · onpar 1.6.0
+# recorded 2026-12-25 on M4 Max · 128 GB · onpar 1.7.0
