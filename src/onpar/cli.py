@@ -321,6 +321,16 @@ def cmd_fit(args: argparse.Namespace) -> int:
     print(f"\n  FEASIBLE at {ctx:,} context, concurrency {conc}\n")
     if not feasible:
         print("  nothing in the catalog fits. try a smaller context or --concurrency 1\n")
+        if gguf := fit.gguf_fits(hw, ctx, conc):
+            print("  These fit with llama.cpp instead (add --engine llama.cpp to `onpar run`):\n")
+            for f in gguf:
+                flag = "" if f.model.verified else " ?"
+                tps = f"~{f.tokens_per_sec:.0f} tok/s" if f.tokens_per_sec else "?"
+                print(
+                    f"  {f.model.name[:24] + flag:<26}{f.quant:<7}"
+                    f"{f.total_bytes / GB:>7.1f}G  {tps}"
+                )
+            print()
     else:
         # `term.out.paint` is the identity off a TTY, so a pipe gets these bytes
         # exactly as before; on a TTY the header is bold and verdicts coloured.

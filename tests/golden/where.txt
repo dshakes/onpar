@@ -18,14 +18,42 @@
   TPU v5p (4 chips)         vllm-tpu   fp16      21.7G     347   16.80    13.44
   TPU v6e Trillium (8 chip  vllm-tpu   fp16      21.7G     403   21.60    14.90
   8× NVIDIA H200            vllm       fp16      21.7G    1180   28.80     6.78
+  AMD Radeon RX 7900 XTX    llama.cpp  q8        13.6G      56       -        -
   Apple M3 Ultra 512 GB     llama.cpp  q8        13.6G      48       -        -
+  AMD Radeon RX 9070 XT     llama.cpp  q8        13.6G      37       -        -
+  Intel Arc B580            llama.cpp  q4        10.0G      37       -        -
+  Intel Arc A770 16 GB      llama.cpp  q8        13.6G      33       -        -
   Apple M4 Max 128 GB       llama.cpp  q8        13.6G      32       -        -
+  Apple M4 Max 64 GB        llama.cpp  q8        13.6G      32       -        -
+  Apple M4 Max 36 GB        llama.cpp  q8        13.6G      24       -        -
+  Apple M1 Max 64 GB        llama.cpp  q8        13.6G      23       -        -
+  Apple M2 Max 64 GB        llama.cpp  q8        13.6G      23       -        -
+  Apple M3 Max 48 GB        llama.cpp  q8        13.6G      23       -        -
+  Apple M1 Pro 16 GB        llama.cpp  q4        10.0G      16       -        -
   Apple M4 Pro 48 GB        llama.cpp  q8        13.6G      16       -        -
-  CPU only (64 GB DDR5)     vllm       fp16      21.7G       2       -        - slow
+  Apple M4 Pro 24 GB        llama.cpp  q8        13.6G      16       -        -
+  AMD Ryzen AI Max+ 395 12  llama.cpp  q8        13.6G      15       -        - slow
+  Apple M2 Pro 32 GB        llama.cpp  q8        13.6G      12       -        - slow
+  Apple M4 16 GB            llama.cpp  q4        10.0G      10       -        - slow
+  NVIDIA DGX Spark          vllm       fp16      21.7G      10       -        - slow
+  Apple M3 Pro 36 GB        llama.cpp  q8        13.6G       9       -        - slow
+  Apple M2 16 GB            llama.cpp  q4        10.0G       8       -        - slow
+  Apple M3 16 GB            llama.cpp  q4        10.0G       8       -        - slow
+  Snapdragon X Elite 32 GB  llama.cpp  q8        13.6G       8       -        - slow
+  NVIDIA Jetson AGX Orin 6  vllm       fp16      21.7G       7       -        - slow
+  Apple M1 16 GB            llama.cpp  q4        10.0G       6       -        - slow
+  CPU only (64 GB DDR5)     llama.cpp  q8        13.6G       4       -        - slow
 
   WILL NOT RUN
   NVIDIA L4                 short by 55 MB — weights fit, but KV at 32,768 ctx x1 does not; fits at q8 with --engine llama.cpp
   NVIDIA RTX 4090           short by 55 MB — weights fit, but KV at 32,768 ctx x1 does not; fits at q8 with --engine llama.cpp
+  NVIDIA RTX 3060 12 GB     weights alone need 15 GB at fp16, 11 GB usable; fits at q4 with --engine llama.cpp
+  NVIDIA RTX 3090           short by 55 MB — weights fit, but KV at 32,768 ctx x1 does not; fits at q8 with --engine llama.cpp
+  NVIDIA RTX 4060 Ti 16 GB  weights alone need 15 GB at fp16, 14 GB usable; fits at q8 with --engine llama.cpp
+  NVIDIA RTX 4070 Ti Super  weights alone need 15 GB at fp16, 14 GB usable; fits at q8 with --engine llama.cpp
+  NVIDIA RTX 4080 Super     weights alone need 15 GB at fp16, 14 GB usable; fits at q8 with --engine llama.cpp
+  NVIDIA RTX 5070 Ti        weights alone need 15 GB at fp16, 14 GB usable; fits at q8 with --engine llama.cpp
+  NVIDIA RTX 5080           weights alone need 15 GB at fp16, 14 GB usable; fits at q8 with --engine llama.cpp
 
   $/Mtok assumes the machine is busy at the requested concurrency;
   a box at 10% utilisation costs about ten times this per token.

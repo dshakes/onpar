@@ -144,8 +144,9 @@ ENGINE_HARDWARE: dict[Engine, tuple[str, ...]] = {
     Engine.LLMD: ("nvidia",),
     Engine.VLLM_TPU: ("tpu",),
     Engine.MLX: ("apple",),
-    Engine.LLAMA_CPP: ("apple", "nvidia", "amd", "cpu"),
-    Engine.OLLAMA: ("apple", "nvidia", "amd", "cpu"),
+    Engine.LLAMA_CPP: ("apple", "nvidia", "amd", "intel", "cpu"),
+    # ponytail: Ollama's Intel path is Vulkan or a CPU fallback; it starts either way.
+    Engine.OLLAMA: ("apple", "nvidia", "amd", "intel", "cpu"),
 }
 
 

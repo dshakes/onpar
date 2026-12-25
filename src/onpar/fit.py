@@ -486,6 +486,17 @@ def ways_out(f: Fit, hw: Hardware) -> str:
     )
 
 
+def gguf_fits(hw: Hardware, context: int, concurrency: int) -> list[Fit]:
+    """What llama.cpp would serve here, when the planned engine cannot shrink a model.
+
+    Offered, never taken: onpar does not switch engines silently (ADR-0031).
+    Empty where the planned engine already tries every precision.
+    """
+    engine = recommend_runtime(hw, context, concurrency)[0]
+    fits = (_gguf(size(m, hw, context, concurrency, engine), hw) for m in catalog.load())
+    return sorted((g for g in fits if g and g.feasible), key=lambda f: -f.model.params_b)
+
+
 def rank(
     hw: Hardware, context: int, concurrency: int
 ) -> tuple[list[Fit], list[tuple[ModelSpec, str]]]:
@@ -856,6 +867,15 @@ def demo() -> None:
     cpu_named, cpu_why = recommend_runtime(cpu, 8192, 1)
     assert adapter_for(cpu_named) is not None, f"cpu got {cpu_named}, which cannot launch"
     assert cpu_why
+
+    # A 12 GB consumer card: vLLM loads 16 bits and little fits, so the GGUF
+    # list is what `fit` shows instead. CPU-only is planned as llama.cpp.
+    card = _profile("rtx-3060").to_hardware()
+    offered = gguf_fits(card, 32768, 1)
+    assert len(offered) > len(rank(card, 32768, 1)[0])
+    assert all(x.feasible and x.engine == "llama.cpp" for x in offered)
+    assert cpu_named == "llama.cpp", cpu_named
+    assert not gguf_fits(cpu, 8192, 1), "nothing to offer: already a GGUF engine"
 
     feasible, rejected = rank(m4, 32768, 1)
     assert feasible and rejected

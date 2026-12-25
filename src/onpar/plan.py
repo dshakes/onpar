@@ -44,6 +44,7 @@ defaults here are calibration, not physics.
 from __future__ import annotations
 
 import json
+import re
 from dataclasses import dataclass, field, replace
 from enum import StrEnum
 
@@ -289,6 +290,11 @@ class Plan:
         return "\n".join(head + body + tail)
 
 
+#: AMD names that are consumer silicon rather than Instinct, as the catalogue and
+#: `rocm-smi` spell them.
+_CONSUMER_RADEON = re.compile(r"Radeon (RX|VII|Graphics)\b|Ryzen AI", re.I)
+
+
 def _pick_engine(hw: Hardware, req: Requirements) -> tuple[Engine, str]:
     """Choose the serving stack.
 
@@ -331,6 +337,26 @@ def _pick_engine(hw: Hardware, req: Requirements) -> tuple[Engine, str]:
             Engine.LLAMA_CPP,
             "Apple silicon: the CUDA engines cannot run here. llama.cpp is the "
             "most predictable single-stream option on Metal.",
+        )
+
+    # No vLLM here (`launch.ENGINE_HARDWARE` for CPU and Intel). A consumer
+    # Radeon has a ROCm path on paper; in practice people run GGUF on it.
+    if hw.kind == "cpu":
+        return (
+            Engine.LLAMA_CPP,
+            "no accelerator: vLLM does not run here, and llama.cpp's CPU build does.",
+        )
+    if hw.kind == "intel":
+        return (
+            Engine.LLAMA_CPP,
+            "Intel Arc: vLLM is not a practical option on a consumer Intel card. "
+            "Use a llama.cpp SYCL or Vulkan build.",
+        )
+    if hw.kind == "amd" and _CONSUMER_RADEON.search(hw.name):
+        return (
+            Engine.LLAMA_CPP,
+            "consumer Radeon: vLLM's ROCm builds target Instinct accelerators and "
+            "are not a practical option here. Use a llama.cpp Vulkan build.",
         )
 
     # The two branches below are CUDA-only builds, as this function's own
@@ -942,6 +968,17 @@ def plan(
 def demo() -> None:
     """Self-check. Run with `python -m onpar.plan`."""
     from onpar.hardware import Hardware
+    from onpar.hardware_catalog import get as profile
+
+    for pid, engine in (
+        ("cpu-64", Engine.LLAMA_CPP),
+        ("arc-b580", Engine.LLAMA_CPP),
+        ("rx-7900-xtx", Engine.LLAMA_CPP),
+        ("mi300x", Engine.VLLM),
+        ("rtx-3060", Engine.VLLM),
+    ):
+        picked, _ = _pick_engine(profile(pid).to_hardware(), Requirements(Workload.INTERACTIVE))
+        assert picked is engine, (pid, picked)
 
     h100 = Hardware(
         kind="nvidia",

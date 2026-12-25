@@ -18,7 +18,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 
-from .hardware import Hardware
+from .hardware import APPLE_BANDWIDTH, APPLE_MAX_BINS, Hardware
 
 GB = 1024**3
 
@@ -45,6 +45,11 @@ class Profile:
     #: (a Mac you buy) or where prices move too fast to state usefully.
     hourly_usd: float | None = None
     note: str = ""
+    #: Where the memory and bandwidth figures come from. Required on every
+    #: profile added after the first twenty (a test enforces it).
+    source: str = ""
+    #: Overrides the per-kind reservation, for unified memory the OS shares.
+    usable_fraction: float | None = None
 
     @property
     def total_memory_gb(self) -> float:
@@ -74,7 +79,9 @@ class Profile:
         Usable memory follows the same reservations the live detector applies, so
         a planned answer and a measured one agree on the same machine.
         """
-        frac = 0.75 if self.kind == "apple" else 0.90 if self.kind != "cpu" else 0.70
+        frac = self.usable_fraction or (
+            0.75 if self.kind == "apple" else 0.90 if self.kind != "cpu" else 0.70
+        )
         total = int(self.total_memory_gb * GB)
         return Hardware(
             kind=self.kind,  # type: ignore[arg-type]
@@ -190,6 +197,104 @@ PROFILES: tuple[Profile, ...] = (
 )
 
 
+def _card(id: str, name: str, kind: str, gb: int, gbps: float, source: str) -> Profile:
+    """A card you own: no hourly rate, because a price nobody quoted is invented."""
+    return Profile(id, name, kind, gb, gbps, source=source)
+
+
+def _mac(chip: str, gb: int) -> Profile:
+    """An Apple machine, with bandwidth from the same tables detection reads."""
+    bins = APPLE_MAX_BINS.get(chip)
+    return Profile(
+        f"{chip.lower().replace(' ', '-')}-{gb}",
+        f"Apple {chip} {gb} GB",
+        "apple",
+        gb,
+        bins[gb] if bins else APPLE_BANDWIDTH[chip],
+        source="hardware.APPLE_BANDWIDTH / APPLE_MAX_BINS (Apple tech specs)",
+    )
+
+
+#: Consumer and prosumer hardware. Peak figures from the vendor's spec, the
+#: ceiling a decode loop never reaches (`fit.BANDWIDTH_EFFICIENCY` is the knob).
+#: ponytail: reference-board figures; partner cards and laptop parts differ.
+_CONSUMER: tuple[Profile, ...] = (
+    _card("rtx-3060", "NVIDIA RTX 3060 12 GB", "nvidia", 12, 360, "NVIDIA: 192-bit, 15 Gbps"),
+    _card("rtx-3090", "NVIDIA RTX 3090", "nvidia", 24, 936, "NVIDIA: 384-bit, 19.5 Gbps"),
+    _card(
+        "rtx-4060-ti-16", "NVIDIA RTX 4060 Ti 16 GB", "nvidia", 16, 288, "NVIDIA: 128-bit, 18 Gbps"
+    ),
+    _card(
+        "rtx-4070-ti-super",
+        "NVIDIA RTX 4070 Ti Super",
+        "nvidia",
+        16,
+        672,
+        "NVIDIA: 256-bit, 21 Gbps",
+    ),
+    _card("rtx-4080-super", "NVIDIA RTX 4080 Super", "nvidia", 16, 736, "NVIDIA: 256-bit, 23 Gbps"),
+    _card("rtx-5070-ti", "NVIDIA RTX 5070 Ti", "nvidia", 16, 896, "NVIDIA: 256-bit, 28 Gbps"),
+    _card("rtx-5080", "NVIDIA RTX 5080", "nvidia", 16, 960, "NVIDIA: 256-bit, 30 Gbps"),
+    _card("rx-7900-xtx", "AMD Radeon RX 7900 XTX", "amd", 24, 960, "AMD: up to 960 GB/s"),
+    _card("rx-9070-xt", "AMD Radeon RX 9070 XT", "amd", 16, 640, "AMD: 256-bit, 20 Gbps"),
+    _card("arc-a770", "Intel Arc A770 16 GB", "intel", 16, 560, "Intel ARK: 560 GB/s"),
+    _card("arc-b580", "Intel Arc B580", "intel", 12, 456, "Intel ARK: 456 GB/s"),
+    _mac("M1", 16),
+    _mac("M1 Pro", 16),
+    _mac("M1 Max", 64),
+    _mac("M2", 16),
+    _mac("M2 Pro", 32),
+    _mac("M2 Max", 64),
+    _mac("M3", 16),
+    _mac("M3 Pro", 36),
+    _mac("M3 Max", 48),
+    _mac("M4", 16),
+    _mac("M4 Pro", 24),
+    _mac("M4 Max", 36),
+    _mac("M4 Max", 64),
+    # Unified memory: the OS shares the pool, so these reserve like Apple does.
+    # 0.75 is a calibration knob, not a vendor figure.
+    Profile(
+        "dgx-spark",
+        "NVIDIA DGX Spark",
+        "nvidia",
+        128,
+        273,
+        source="NVIDIA DGX Spark spec: 128 GB unified, 273 GB/s",
+        usable_fraction=0.75,
+    ),
+    Profile(
+        "jetson-agx-orin-64",
+        "NVIDIA Jetson AGX Orin 64 GB",
+        "nvidia",
+        64,
+        204.8,
+        source="NVIDIA Jetson AGX Orin data sheet: 204.8 GB/s",
+        usable_fraction=0.75,
+    ),
+    Profile(
+        "ryzen-ai-max-395",
+        "AMD Ryzen AI Max+ 395 128 GB",
+        "amd",
+        128,
+        256,
+        source="AMD: LPDDR5x-8000, 256-bit, 256 GB/s",
+        usable_fraction=0.75,
+    ),
+    Profile(
+        "snapdragon-x-elite",
+        "Snapdragon X Elite 32 GB",
+        "cpu",
+        32,
+        135,
+        source="Qualcomm X Elite product brief: up to 135 GB/s",
+        note="modelled as CPU-only: its GPU and NPU backends are not sized",
+    ),
+)
+
+PROFILES += _CONSUMER
+
+
 def get(profile_id: str) -> Profile:
     for p in PROFILES:
         if p.id == profile_id:
@@ -234,6 +339,12 @@ def demo() -> None:
     # of the bandwidth, which is exactly the trap this catalogue exists to expose.
     assert get("l4").memory_gb == get("rtx-4090").memory_gb
     assert get("l4").bandwidth_gbps < get("rtx-4090").bandwidth_gbps / 3
+
+    # Owned hardware: sourced, unpriced, and unified memory reserved like Apple's.
+    assert all(p.source and p.hourly_usd is None for p in _CONSUMER)
+    assert get("m3-max-48").bandwidth_gbps == 400 and get("m4-max-36").bandwidth_gbps == 410
+    spark = get("dgx-spark").to_hardware()
+    assert spark.usable_bytes == int(spark.total_bytes * 0.75)
 
     try:
         get("nope")
