@@ -3103,11 +3103,14 @@ def cmd_start(args: argparse.Namespace) -> int:
     the machine and the commands to run next, and exits: a command that waits for input
     in a Dockerfile or a CI step hangs the build.
     """
-    from . import start
+    from . import clients, start
 
     hw = hardware.detect()
-    if args.json or not (sys.stdin.isatty() and sys.stdout.isatty()):
-        return start.overview(hw, as_json=args.json)
+    terminal = sys.stdin.isatty() and sys.stdout.isatty()
+    # An agent may give a command a terminal, and nobody would answer there either.
+    agent = clients.driven_by(terminal=terminal)
+    if args.json or agent or not terminal:
+        return start.overview(hw, as_json=args.json, run_by=agent)
     code, argv = start.guide(hw, technical=args.technical)
     if argv is None:
         return code

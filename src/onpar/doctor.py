@@ -35,6 +35,10 @@ ENGINES: tuple[tuple[str, str, str], ...] = (
 )
 
 
+#: The `stage` of the rows about coding agents, which no stage of the loop needs.
+AGENTS = "agents"
+
+
 @dataclass(frozen=True, slots=True)
 class Check:
     """One thing looked at. `ok` is tri-state: None means 'optional and absent'."""
@@ -48,7 +52,7 @@ class Check:
 
     def render(self) -> str:
         mark = {True: "✓", False: "✗", None: "·"}[self.ok]
-        line = f"  {mark} {self.name:<22}{self.detail}"
+        line = f"  {mark} {self.name + ' ':<22}{self.detail}"
         if self.fix and self.ok is not True:
             line += f"\n    {'':<24}fix: {self.fix}"
         return line
@@ -62,11 +66,14 @@ class Report:
 
     @property
     def blocking(self) -> tuple[Check, ...]:
-        return tuple(c for c in self.checks if c.ok is False)
+        # No stage needs a coding agent, so a stale entry in one is not a broken machine.
+        return tuple(c for c in self.checks if c.ok is False and c.stage != AGENTS)
 
     def render(self) -> str:
         out = [f"  onpar {__version__} · what this machine can do", ""]
-        out += [c.render() for c in self.checks]
+        out += [c.render() for c in self.checks if c.stage != AGENTS]
+        out += ["", "  coding agents", ""]
+        out += [c.render() for c in self.checks if c.stage == AGENTS]
         out += ["", f"  next: {self.next_step}"]
         return "\n".join(out)
 
@@ -175,7 +182,35 @@ def run(home: Path | None = None) -> Report:
         )
     )
 
+    checks += _agents()
     return Report(tuple(checks), _next(checks, captured=captured, evalset=evalset.exists()))
+
+
+def _agents() -> list[Check]:
+    """One row per coding agent found here: is onpar in it, and does it still start?"""
+    from . import clients
+
+    home, cwd = Path.home(), Path.cwd()
+    out = []
+    for c in clients.detect(home, cwd):
+        s = clients.state(c, home, cwd)
+        add = f"onpar mcp install --client {c.id}"
+        if s["state"] == "added":
+            may = "may start and stop a model" if s["local_actions"] else "reads and plans only"
+            row = Check(c.title, True, f"onpar added; {may}", stage=AGENTS)
+        elif s["state"] == "absent":
+            row = Check(c.title, None, "onpar not added", fix=add, stage=AGENTS)
+        elif s["state"] == "broken":
+            row = Check(c.title, False, f"onpar added, but {s['why']}", fix=add, stage=AGENTS)
+        else:
+            by_hand = f"{add} --print, and paste what it shows"
+            row = Check(c.title, None, s["why"], fix=by_hand, stage=AGENTS)
+        out.append(row)
+    if not out:
+        out.append(
+            Check("none found", None, "", fix="onpar mcp lists the ones it knows", stage=AGENTS)
+        )
+    return out
 
 
 def _gateway(observe: Any) -> Path | None:
