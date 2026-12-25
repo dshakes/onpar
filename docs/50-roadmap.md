@@ -185,7 +185,7 @@ What you can do now that 1.6.0 could not do, each with its evidence and its limi
 
 ## Parallel: surfaces
 
-`onpar-mcp` (eleven read-only tools), the bare-`onpar` conversation and the docs-site curriculum with its interactive memory lab were built alongside, not after. The CLI is P0 from Phase 0. `onpar crew` and `onpar api` arrived in 1.6.0, and the app in 1.7.0.
+`onpar-mcp` (nineteen tools that read or plan), the bare-`onpar` conversation and the docs-site curriculum with its interactive memory lab were built alongside, not after. The CLI is P0 from Phase 0. `onpar crew` and `onpar api` arrived in 1.6.0, and the app in 1.7.0.
 
 ---
 

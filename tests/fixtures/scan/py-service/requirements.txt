@@ -1,0 +1,4 @@
+openai>=2
+anthropic==1.0
+boto3
+together-we-stand

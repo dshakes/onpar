@@ -1,0 +1,43 @@
+# @modelcontextprotocol/inspector 2.20.0, command-line mode, against onpar-mcp. Long results are cut.
+$ npx @modelcontextprotocol/inspector --cli onpar-mcp --method tools/list --strict
+   onpar_advise | What to change in a deployment
+   onpar_build | Plan a deployment by conversation
+   onpar_catalog | Model catalogue
+   onpar_cost | Provider against machine, a month
+   onpar_crew | Plan with four agents
+   onpar_distill | Captured traffic to eval set
+   onpar_explain | Why a model fits or not
+   onpar_fit | What runs on this machine
+   onpar_guard | Does a receipt still hold
+   onpar_guide | Guided start
+   onpar_learn | Lessons on running models
+   onpar_local_status | What is running and on disk
+   onpar_measure | Time a local model
+   onpar_prove | Prove a model on an eval set
+   onpar_providers | Providers and prices
+   onpar_receipt | Read or compare receipts
+   onpar_scan | Find closed-model calls
+   onpar_weights | Is a model here, and how big
+   onpar_where | Which hardware runs a model
+no schema warnings
+
+$ npx … --method tools/call --tool-name onpar_scan --tool-arg path=ev/py-service
+   files_read 5
+   providers {"anthropic": {"call": 1, "client": 1, "dependency": 1, "model": 1}, "bedrock": {"call": 1, "client": 1, "model": 1}, "groq": {"address": 1, "call": 1, "client": 1}, "openai": {"address": 1, "call": 1, "client": 1, "dependency": 1, "model": 2}}
+   {"file": "config.yaml", "line": 1, "kind": "model", "provider": "openai", "match": "gpt-6.2-sol", "sdk": ""}
+   {"file": "config.yaml", "line": 2, "kind": "address", "provider": "openai", "match": "api.openai.com", "sdk": ""}
+   {"file": "requirements.txt", "line": 1, "kind": "dependency", "provider": "openai", "match": "openai", "sdk": ""}
+   {"file": "requirements.txt", "line": 2, "kind": "dependency", "provider": "anthropic", "match": "anthropic", "sdk": ""}
+   {"file": "app/groq_client.py", "line": 1, "kind": "client", "provider": "groq", "match": "OpenAI SDK", "sdk": "openai"}
+   … and 11 more
+
+$ npx … --method resources/list
+   onpar://catalog | Every model onpar can size, with its licence
+
+$ npx … --method prompts/list
+   check-a-receipt-still-holds | Re-verify a receipt against a fresh run, before trusting it
+   leave-a-closed-model | Find a codebase's closed-model calls and prepare a proven replacement
+   plan-from-a-goal | From what someone wants to build to a model and a command
+   prove-a-migration | The full path from captured traffic to a receipt
+   size-a-model | Work out what runs on this machine, and why it fits
+   what-would-it-cost | A month at today's provider beside a month on a machine

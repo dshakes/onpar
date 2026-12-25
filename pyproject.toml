@@ -13,7 +13,7 @@ dependencies = []  # Phase 0 is stdlib-only on purpose: `uvx onpar fit` must jus
 
 [project.scripts]
 onpar = "onpar.cli:main"
-onpar-mcp = "onpar.mcp:serve"
+onpar-mcp = "onpar.mcp:main"
 
 [project.optional-dependencies]
 # No `full` extra yet, deliberately, and the ordering matters: uv solves every

@@ -1864,16 +1864,13 @@ def agent_surface() -> None:
     sys.path.insert(0, str(ROOT / "src"))
     from onpar.mcp import TOOLS  # the count comes from the server, so it cannot go stale
 
-    words = "zero one two three four five six seven eight nine ten eleven twelve"
-    names = words.split()
-    count = names[len(TOOLS)].capitalize() if len(TOOLS) < len(names) else str(len(TOOLS))
     W, H = 860, 400
     p = head(
         W,
         H,
         "The agent surface, and its wall",
-        f"{count} read-only tools, receipts and eval sets as resources confined to one "
-        "root, and three pre-built workflows. No verb moves production traffic.",
+        f"{len(TOOLS)} tools that read or plan, receipts and eval sets as resources confined to "
+        "one root, and six pre-built workflows. No verb moves production traffic.",
     )
     cols = [
         (
@@ -1881,8 +1878,10 @@ def agent_surface() -> None:
             [
                 "fit · where · explain",
                 "advise · catalog · build",
-                "distill · prove · learn",
-                "receipt · guard",
+                "distill · prove · receipt",
+                "guard · learn · crew · guide",
+                "weights · status · measure",
+                "cost · providers · scan",
             ],
         ),
         (
@@ -1890,19 +1889,30 @@ def agent_surface() -> None:
             [
                 "onpar:///receipt.json",
                 "onpar:///evalset.json",
-                "",
+                "onpar://catalog",
+                "onpar://receipt/latest",
                 "confined to ONPAR_EVAL_ROOT",
             ],
         ),
-        ("prompts", ["size-a-model", "prove-a-migration", "check-a-receipt-still-holds", ""]),
+        (
+            "prompts",
+            [
+                "plan-from-a-goal",
+                "size-a-model",
+                "what-would-it-cost",
+                "leave-a-closed-model",
+                "prove-a-migration",
+                "check-a-receipt-still-holds",
+            ],
+        ),
     ]
     for i, (title, items) in enumerate(cols):
         x = 40 + i * 268
-        p.append(f'<rect x="{x}" y="92" width="248" height="168" rx="8" fill="var(--panel)"/>')
-        p.append(f'<text x="{x + 16}" y="118" class="t" style="font-size:13px">{title}</text>')
+        p.append(f'<rect x="{x}" y="92" width="248" height="178" rx="8" fill="var(--panel)"/>')
+        p.append(f'<text x="{x + 16}" y="114" class="t" style="font-size:13px">{title}</text>')
         for j, item in enumerate(items):
             if item:
-                p.append(f'<text x="{x + 16}" y="{146 + j * 24}" class="sub">{item}</text>')
+                p.append(f'<text x="{x + 16}" y="{138 + j * 23}" class="sub">{item}</text>')
     # The wall.
     p.append(
         f'<rect x="40" y="288" width="{W - 80}" height="54" rx="8" fill="none" '

@@ -1230,6 +1230,11 @@ def compare(
                 f"Requests over {long['over']:,} input tokens cost ${long['input']:g} and "
                 f"${long['output']:g} per million, and are not counted here."
             )
+    if "missing" in (out["owned"] or {}) and not q.get("paid"):
+        out["owned"]["missing"] = (
+            "To see this one, give what the machine cost (paid), its power while busy in watts, "
+            "and your price for a kWh."
+        )
     out["closed"] = closed
     out["basis"] += " Time spent reading prompts is not counted for the machines."
     return out
@@ -1268,6 +1273,7 @@ def demo() -> None:
     url, payload, headers = conn.request({"model": "m", "messages": [turn], "temperature": 0})
     assert url == "https://h/v1/messages" and headers["x-api-key"] == "k-1/2"
     assert "temperature" not in json.loads(payload) and conn.notes
+    assert json.loads(payload)["max_tokens"] == 16000  # Anthropic requires one; ours is said aloud
     print(f"providers: {len(ids)} providers, {len(_table()['prices'])} price rows")
     print("ok")
 

@@ -1,0 +1,104 @@
+# A 2026-07-28 client: no handshake, the version travels in each request
+> server/discover
+  versions ['2026-07-28']
+  capabilities ['prompts', 'resources', 'tools']
+
+> tools/list
+  19 tools
+  onpar_advise         reads, this machine only
+  onpar_build          reads, this machine only
+  onpar_catalog        reads, this machine only
+  onpar_cost           reads, this machine only
+  onpar_crew           reads, this machine only
+  onpar_distill        reads, this machine only
+  onpar_explain        reads, this machine only
+  onpar_fit            reads, this machine only
+  onpar_guard          reads, this machine only
+  onpar_guide          reads, this machine only
+  onpar_learn          reads, this machine only
+  onpar_local_status   reads, this machine only
+  onpar_measure        reads, this machine only
+  onpar_prove          reads, this machine only
+  onpar_providers      reads, this machine only
+  onpar_receipt        reads, this machine only
+  onpar_scan           reads, this machine only
+  onpar_weights        reads, can contact huggingface.co
+  onpar_where          reads, this machine only
+
+# Every tool, once
+> tools/call onpar_prove {"eval_set": "evalset.json", "candidate": "qwen3.5-9b", "incumbent": "gpt"}
+  {"report": "REGRET — keep the incumbent for these:\n  rare-json  (25% of traffic)  0% [0–20] off par\n\n                                 codegen     … [marked as data]
+> tools/call onpar_fit {"context": "8k"}
+  {"hardware": {"kind": "apple", "name": "M4 Max", "total_bytes": 137438953472, "usable_bytes": 103079215104, "bandwidth_gbps": 546.0, "cores": 16, "de…
+> tools/call onpar_explain {"model_id": "qwen3.5-9b"}
+  {"model": "qwen3.5-9b", "fits": true, "arithmetic": "Qwen3.5 9B @ q8, 32,768 ctx, concurrency 1\n\n  weights   9.65B params x 8 bits / 8           = …
+> tools/call onpar_where {"model": "qwen3-30b-a3b"}
+  {"model": "qwen3-30b-a3b", "context": 32768, "concurrency": 1, "estimates_are_roofline_not_measured": true, "placements": [{"profile": "a100-80", "na…
+> tools/call onpar_catalog {}
+  {"models": [{"id": "llama-3.1-8b", "name": "Llama 3.1 8B", "params_b": 8.03, "active_b": null, "is_moe": false, "max_context": 131072, "license": "Ll…
+> tools/call onpar_advise {"context": "8k", "concurrency": 4}
+  {"engine": "mlx", "engine_why": "Apple silicon: the CUDA engines cannot run here at all. MLX has the better batching story of the two Metal options."…
+> tools/call onpar_build {"description": "a chat assistant for 5 people", "machine": "h100"}
+  {"stage": "configure", "said": "gpt-oss 120B (MoE) at q4 on NVIDIA H100 80 GB SXM — 68.7 GB of 72.0 GB, 14 candidates fit. Engine: vllm.", "question"…
+> tools/call onpar_receipt {"path": "receipt.json", "against": "receipt.json"}
+  {"incumbent": "gpt", "candidate": "qwen3.5-9b", "issued": "2026-12-25", "bar": 0.9, "eval_set_digest": "f98971b89c8654a256b2a0bb66fc605f55627f1343e4c… [marked as data]
+> tools/call onpar_guard {"path": "receipt.json"}
+  {"receipt_digest": "bde1b9fb875c570afb07ed527a125b0830111f395acc89ebd403634cb291bf41", "still_holds": true, "action": "nothing — the receipt still ho… [marked as data]
+> tools/call onpar_learn {"track": "basics", "lesson": 1}
+  {"tracks": ["basics", "intermediate", "hardware", "serving", "hosting"], "lessons": [{"id": "basics.1", "track": "basics", "title": "What a model is …
+> tools/call onpar_crew {"goal": "a chat assistant for 5 people"}
+  {"schema": "onpar.crew/v1", "id": "20261225-150854-332855", "goal": "a chat assistant for 5 people", "verdict": "READY TO SERVE, NOT TO CUT OVER", "l…
+> tools/call onpar_guide {"goal": "a chat assistant for 5 people"}
+  {"welcome": null, "steps": [{"role": "profiler", "state": "done", "plain": "You want a chat assistant for 5 people, with conversations of about 24,00…
+> tools/call onpar_weights {"model": "qwen3.5-9b"}
+  {"model": "qwen3.5-9b", "quant": null, "engine": "mlx", "repo": null, "on_disk": false, "download_bytes": null, "free_bytes": null, "fits_disk": null…
+> tools/call onpar_local_status {}
+  {"state": "stopped", "engine": null, "on_disk": [{"model": "qwen3-30b-a3b", "name": "Qwen3 30B-A3B (MoE)", "quant": "q8", "repo": "mlx-community/Qwen… [marked as data]
+> tools/call onpar_cost {"model": "qwen3.5-9b", "provider": "openai", "provider_model": "gpt-6.2-sol", "mtok_in":…
+  {"closed": {"provider": "openai", "name": "OpenAI (Chat Completions)", "model": "gpt-6.2-sol", "month_usd": 200.0, "arithmetic": "50M input x $2 + 10…
+> tools/call onpar_providers {}
+  {"providers": [{"id": "openai", "name": "OpenAI (Chat Completions)", "chat": true, "streaming": true, "tools": true, "vision": true, "stream_usage": …
+> tools/call onpar_scan {"path": "app"}
+  {"files_read": 1, "not_opened": {"may hold secrets": 0, "over 1 MB": 0, "unreadable": 0}, "providers": {"openai": {"call": 1, "client": 1, "model": 1… [marked as data]
+onpar_distill is not called here: it reads a capture log, and this folder has none.
+
+# What it refuses
+> tools/call onpar_prove {"eval_set": "/etc/hosts"}
+  error: ValueError: /etc/hosts is outside the eval root (<eval root>). Set ONPAR_EVAL_ROOT to the directory holding your eval sets, or pass a path inside it. The CLI is unrestricted — this applies to paths an agent names, not paths you type.
+> tools/call onpar_measure {"endpoint": "http://example.com/v1", "model": "m"}
+  error: ValueError: 'http://example.com/v1' is not an address on this machine. This tool measures local engines only; `onpar measure` in a terminal takes any address
+> tools/call onpar_start_model {"model": "qwen3.5-9b", "confirm": "yes"}
+  unknown tool: onpar_start_model. It starts or stops a model here, and is off: the person who runs this server can add --allow-local-actions to its command
+
+# Resources and prompts
+> resources/read onpar://catalog
+  Every model onpar can size, with its licence (6,099 characters)
+> resources/read onpar://receipt/latest
+  The receipt under the eval root with the latest date (942 characters)
+> resources/read onpar:///evalset.json
+  onpar eval set — 60 items (7,609 characters)
+> resources/read onpar:///receipt.json
+  onpar receipt — gpt → qwen3.5-9b, issued 2026-12-25 (942 characters)
+> prompts/get check-a-receipt-still-holds
+  "Read the receipt below as a resource, then use onpar_guard to check whether it still holds.\n\nA receipt is …
+> prompts/get leave-a-closed-model
+  "Call onpar_scan on the path below and list the calls by provider.\n\nThen stop and get evidence. A replaceme…
+> prompts/get plan-from-a-goal
+  "Call onpar_crew with the goal below, then onpar_weights for the model it chose.\n\nReport the pick, what was…
+> prompts/get prove-a-migration
+  "Run onpar_prove on the eval set named below.\n\nThen report, in this order: what must STAY on the incumbent,…
+> prompts/get size-a-model
+  "Use onpar_fit to find what runs on this machine, then onpar_explain on the best candidate to show the arithm…
+> prompts/get what-would-it-cost
+  "Read the usage below, look the provider and model up with onpar_providers, pick a model with onpar_fit, then…
+
+client hangs up; server exits 0
+
+# An earlier client: opens with initialize
+> initialize 2025-06-18
+  server answers 2025-06-18
+> initialize 1999-01-01
+  server answers 2025-11-25
+> tools/list
+  19 tools
+client hangs up; server exits 0

@@ -145,7 +145,7 @@ Open models ship weekly (Kimi K3 landed 2026-07-16). Watch releases → auto-run
 | FR-15 | Quality-gated canary with auto-rollback on eval regression | 6 | Partly: the gateway rolls back by itself on errors or latency (ADR-0030), not on eval regression; a person applies each advance |
 | FR-16 | Hybrid routing: per-cluster policy (open for these, closed for regret set) | 6 | Partly: per-cluster routes, and the client must send `x-onpar-cluster` |
 | FR-17 | Watch model releases; auto-re-eval; emit promotion proposals | 7 | Partly: discovery and staging; no auto re-eval or proposals |
-| FR-18 | MCP server exposing the loop as tools for Claude Code / Cursor | 8 | Shipped: eleven read-only tools |
+| FR-18 | MCP server exposing the loop as tools for Claude Code / Cursor | 8 | Shipped: nineteen tools that read or plan, and two that start and stop a local model when the operator allows it |
 | FR-19 | Everything driveable from CLI, non-interactively, in CI | 8 | Shipped |
 | FR-19a | `onpar doctor`: one command reports whether the gateway, the capture extension and an engine are present, in the order the loop needs them, and prints the next command | 8 | Shipped |
 | FR-19b | `onpar learn`: tracks on inference (basics and intermediate first), every figure computed by the fit solver for the host it runs on; also reachable as the `onpar_learn` MCP tool | 8 | Shipped: 36 lessons in five tracks |

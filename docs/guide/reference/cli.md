@@ -85,9 +85,10 @@ turn a capture log into an eval set
 |---|---|
 | `--name-endpoint NAME_ENDPOINT` | OpenAI-compatible endpoint used to give clusters readable names (e.g. 'Refund requests' instead of 'free text · <=1k context'). Opt-in per run: naming is the only step that sends captured prompts anywhere, so it never happens without this flag. |
 | `--name-model NAME_MODEL` | model id for --name-endpoint |
+| `--name-provider NAME` | ask a named provider for those names: one of the names in `onpar providers`. Its key is read from the environment or the keychain. --name-endpoint then overrides the provider's address |
 | `--capture CAPTURE` | the log to read (default: ~/.onpar/captures.log) |
 | `--key KEY` | the capture key (default: ~/.onpar/capture.key) |
-| `--import FILE` | trace export to import as capture rows (repeatable; JSONL or JSON). Supported formats: Langfuse generations export, OpenAI-compatible request/response pairs ({"request":{...},"response":{...}}). May be combined with --capture. Text is redacted before storage (requires onpar-core; see --unredacted). |
+| `--import FILE` | trace export to import as capture rows (repeatable; JSONL or JSON). Formats: request and reply pairs from any provider in `onpar providers` ({"request":{...},"response":{...}}), OpenAI and Anthropic batch files, Bedrock invocation logs, and exports from OpenTelemetry, LangSmith, Langfuse, Helicone and LiteLLM. May be combined with --capture. Text is redacted before storage (requires onpar-core; see --unredacted). |
 | `--unredacted` | skip redaction of imported traces. The eval set will contain unredacted text and must not leave this machine. |
 | `--out OUT` | where to write the eval set |
 | `--budget BUDGET` | total eval items to sample |
@@ -358,12 +359,15 @@ run the eval suite and print the verdict
 | `--incumbent-endpoint INCUMBENT_ENDPOINT` | same, for the model being replaced |
 | `--incumbent-model INCUMBENT_MODEL` | model id to ask that endpoint for; defaults to --incumbent |
 | `--judge-endpoint JUDGE_ENDPOINT` | OpenAI-compatible base URL for the tier-3 judge. Only consulted where the deterministic graders could not decide, and never enough on its own to move traffic |
+| `--judge-provider NAME` | ask a named provider for the tier-3 judgement: one of the names in `onpar providers`. Its key is read from the environment or the keychain. --judge-endpoint then overrides the provider's address |
 | `--judge-model JUDGE_MODEL` | the judge's id. Required with --judge-endpoint and stamped on the receipt — an undisclosed judge makes every score it touched unauditable |
 | `--judge-agreed JUDGE_AGREED` | how many of the sampled comparisons a human agreed with |
 | `--judge-samples JUDGE_SAMPLES` | how many comparisons a human checked. Zero means the judge is UNMEASURED, which the report says out loud and the gate refuses to advance on |
 | `--judge-sample LEDGER` | append every comparison the judge is shown, and its answer, to this JSONL ledger — then `onpar label LEDGER` to grade them blind |
 | `--judge-labels LEDGER` | a ledger `onpar label` has worked through; the human-agreement rate is measured from it instead of typed with --judge-agreed/--judge-samples |
 | `--replay-sessions` | also replay each multi-step agent session end to end against --candidate-endpoint, answering tool calls from the recording; a miss stops the session (never a live tool call) |
+| `--candidate-provider NAME` | ask a named provider for the candidate's replies: one of the names in `onpar providers`. Its key is read from the environment or the keychain. --candidate-endpoint then overrides the provider's address |
+| `--incumbent-provider NAME` | ask a named provider for the replies of the model being replaced: one of the names in `onpar providers`. Its key is read from the environment or the keychain. --incumbent-endpoint then overrides the provider's address |
 | `--collect-workers COLLECT_WORKERS` | parallel requests while collecting |
 | `--collect-timeout COLLECT_TIMEOUT` | seconds to wait for one reply |
 | `--resume PREFIX` | record each reply to PREFIX.<side>.jsonl as it lands, and reuse what is already there. Collection is the only thing here that spends real money, and a run killed at 380 of 400 otherwise re-buys all 380. Nothing is written without this flag. |
@@ -424,6 +428,8 @@ walk the loop: distill, prove, and what the gate permits
 | `--bar BAR` | equivalence bar; a cluster moves only when the whole interval clears it |
 | `--margin MARGIN` | with --incumbent-endpoint: how far below the incumbent's own repeatability the candidate may fall and still read as non-inferior, as a fraction (default 0.05, five points). Printed beside the bar; it changes no verdict unless --require-non-inferior is given |
 | `--require-non-inferior` | with --incumbent-endpoint: a shape that clears the bar must also read non-inferior to the incumbent's own re-run at --margin. It can only hold traffic back, never move more; it changes an ADVANCE into a HOLD |
+| `--candidate-provider NAME` | ask a named provider for the candidate's replies: one of the names in `onpar providers`. Its key is read from the environment or the keychain. --candidate-endpoint then overrides the provider's address |
+| `--incumbent-provider NAME` | ask a named provider for the replies of the model being replaced: one of the names in `onpar providers`. Its key is read from the environment or the keychain. --incumbent-endpoint then overrides the provider's address |
 | `--collect-workers COLLECT_WORKERS` | parallel requests while collecting |
 | `--collect-timeout COLLECT_TIMEOUT` | seconds to wait for one reply |
 | `--resume PREFIX` | record each reply to PREFIX.<side>.jsonl as it lands, and reuse what is already there. Collection is the only thing here that spends real money, and a run killed at 380 of 400 otherwise re-buys all 380. Nothing is written without this flag. |
@@ -483,4 +489,64 @@ install the app (a native window on macOS, a launcher elsewhere)
 | flag | what it does |
 |---|---|
 | `--port PORT` | port the launcher opens `onpar ui` on (default 7171) |
+
+## Everything else
+
+### `onpar cost`
+
+a month at your provider beside a month on a machine
+
+| flag | what it does |
+|---|---|
+| `MODEL` | the open model you would run |
+| `--provider PROVIDER` | who you pay now, from `onpar providers` |
+| `--provider-model PROVIDER_MODEL` | the model you pay for, by the provider's own id |
+| `--mtok-in MTOK_IN` | million input tokens a month |
+| `--mtok-out MTOK_OUT` | million output tokens a month |
+| `--context CONTEXT` | context per request |
+| `--concurrency CONCURRENCY` | requests at once |
+| `--quant QUANT` | precision to size at (q4, q8, ...) |
+| `--paid PAID` | what this machine cost, in dollars |
+| `--months MONTHS` | months you will keep it |
+| `--watts WATTS` | its power while busy |
+| `--kwh KWH` | what a kWh costs you, in dollars |
+| `--prices FILE` | your own price rows, used before onpar's |
+| `--json` | machine-readable |
+
+### `onpar mcp`
+
+add onpar to your coding agent, or take it out
+
+| flag | what it does |
+|---|---|
+| `ACTION` | list the agents onpar knows; add its MCP server to one, or remove it |
+| `--client NAME` | the agent; without it nothing is written |
+| `--print` | show the change, write nothing |
+| `--allow-local-actions` | let the agent start and stop a model here, each time naming model and size |
+| `--json` | with list: machine-readable |
+
+### `onpar providers`
+
+the model providers onpar can call, and their prices
+
+| flag | what it does |
+|---|---|
+| `ACTION` | check sends one short prompt to one provider; list contacts nobody |
+| `PROVIDER` | with check: which one |
+| `--model MODEL` | with check: the model to ask |
+| `--endpoint ENDPOINT` | with check: another address for it |
+| `--stream` | with check: read the answer as a stream |
+| `--timeout TIMEOUT` | with check: seconds to wait |
+| `--prices FILE` | your own price rows, used before onpar's |
+| `--json` | machine-readable |
+
+### `onpar scan`
+
+find where a codebase calls a closed model
+
+| flag | what it does |
+|---|---|
+| `PATH` | a folder or a file (default: here) |
+| `--all` | list every finding, not the first eight |
+| `--json` | machine-readable |
 

@@ -524,7 +524,7 @@ def run(
                 continue
             say(f"    {tidy(ch.path)}{'' if ch.before is not None else '  (new file)'}")
             for line in ch.diff.splitlines():
-                say(f"      {tidy(line)}")
+                say(f"      {line}")  # exact: a "~" in one of these files is not expanded
             if writing:
                 backup = write(ch)
                 say(f"    written{f'; the old file is {tidy(backup)}' if backup else ''}")
@@ -533,12 +533,12 @@ def run(
             if command:
                 say("    To do it yourself, add this:\n")
                 for line in _nested(c, c.entry(command)).splitlines():
-                    say(f"      {tidy(line)}")
+                    say(f"      {line}")
             say("")
             code = 1
             continue
         if command and c.cli:
-            say(f"    its own command: {tidy(own_command(c, command))}")
+            say(f"    its own command: {own_command(c, command)}")
         if c.note:
             say(f"    note: {c.note}")
         say("")

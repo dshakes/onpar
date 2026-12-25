@@ -2526,6 +2526,94 @@ def cmd_prove(args: argparse.Namespace) -> int:
     return 0 if passes else 1
 
 
+def cmd_scan(args: argparse.Namespace) -> int:
+    """Where a codebase calls a closed model. Reads files; contacts nothing."""
+    from .scan import scan
+
+    try:
+        got = scan(args.path)
+    except ValueError as e:
+        raise UsageError(str(e)) from None
+    if args.json:
+        print(json.dumps(got, indent=2))
+        return 0
+    closed = {p: c for p, c in got["providers"].items() if p != "local"}
+    print(f"\n  {got['files_read']} files read, none sent anywhere")
+    for why, n in got["not_opened"].items():
+        if n:
+            print(f"  {n} not opened: {why}")
+    if not closed:
+        print("\n  No call to a closed model found.")
+    # A name in a config is a hint; a client or a call is the thing to change.
+    order = ("call", "client", "address", "model", "dependency")
+    for provider, counts in sorted(closed.items(), key=lambda kv: -kv[1].get("call", 0)):
+        total = ", ".join(f"{counts[k]} {k}" for k in order if k in counts)
+        print(f"\n  {provider}  ({total})")
+        rows = [f for f in got["findings"] if f["provider"] == provider]
+        rows.sort(key=lambda f: order.index(f["kind"]))
+        shown = rows if args.all else rows[:8]
+        for f in shown:
+            print(term.printable(f"    {f['file']}:{f['line']}  {f['kind']}: {f['match']}"))
+        if len(rows) > len(shown):
+            print(f"    and {len(rows) - len(shown)} more; --all or --json lists them")
+    if got["uses"]:
+        print("\n  These calls use " + ", ".join(got["uses"]) + ". The eval set has to cover them.")
+    for row in got["to_change"]:
+        print(f"\n  {row['sdk']}")
+        print(textwrap.fill(row["change"], 78, initial_indent="    ", subsequent_indent="    "))
+    print("\n" + textwrap.fill(got["limits"], 78, initial_indent="  ", subsequent_indent="  "))
+    if closed:
+        print("\n  Prove a model on your own traffic before changing any of them: onpar observe\n")
+    return 0
+
+
+def cmd_mcp(args: argparse.Namespace) -> int:
+    """Add onpar's MCP server to a coding agent, or take it out."""
+    from . import clients
+
+    if args.action == "list":
+        if args.client or args.allow_local_actions:
+            raise UsageError("--client and --allow-local-actions go with install or uninstall")
+        home, cwd = clients.Path.home(), clients.Path.cwd()
+        found = {c.id for c in clients.detect(home, cwd)}
+        rows = [
+            {
+                "client": c.id,
+                "name": c.title,
+                "found_here": c.id in found,
+                "file": str(c.file(home, cwd)).replace(str(cwd), ".").replace(str(home), "~"),
+                "docs": c.source,
+            }
+            for c in clients.CLIENTS
+        ]
+        if args.json:
+            print(json.dumps({"checked": clients.CHECKED, "clients": rows}, indent=2))
+            return 0
+        print(f"\n  {'client':<16}{'found':<7}its file")
+        for r in rows:
+            print(f"  {r['client']:<16}{'yes' if r['found_here'] else '-':<7}{r['file']}")
+        for name, why in clients.NOT_SUPPORTED.items():
+            print(textwrap.fill(f"{name}: {why}", 78, initial_indent="  ", subsequent_indent="  "))
+        print("\n  See the change:  onpar mcp install --client NAME --print")
+        print("  Make it:         onpar mcp install --client NAME\n")
+        return 0
+    if args.json:
+        raise UsageError("--json goes with `onpar mcp list`")
+    if args.action == "uninstall" and args.allow_local_actions:
+        raise UsageError("--allow-local-actions goes with install")
+    try:
+        if args.client:
+            clients.client(args.client)
+    except ValueError as e:
+        raise UsageError(str(e)) from None
+    return clients.run(
+        args.action,
+        args.client,
+        print_only=args.print_only,
+        local_actions=args.allow_local_actions,
+    )
+
+
 def cmd_providers(args: argparse.Namespace) -> int:
     """List what onpar can call, or send one short prompt to one of them."""
     from . import providers as pv
@@ -2617,27 +2705,39 @@ def cmd_cost(args: argparse.Namespace) -> int:
         return 0
     closed = got["closed"]
     unknown = term.out.paint(f"{'?':>12}", "estimate")
-    print(f"\n  {args.mtok_in:g}M tokens in and {args.mtok_out:g}M out, each month\n")
+
+    def under(text: str) -> None:
+        pad = " " * 16
+        text = term.printable(text)
+        print(
+            textwrap.fill(
+                text, 94, initial_indent=pad, subsequent_indent=pad, break_long_words=False
+            )
+        )
+
+    print(f"\n  A month of {args.mtok_out:g} million output tokens", end="")
+    print(f" and {args.mtok_in:g} million input tokens\n" if args.mtok_in else "\n")
     if closed["month_usd"] is None:
         print(f"  {unknown}  {closed['name']} · {term.printable(args.provider_model)}")
-        print(f"                {closed['missing']} {closed['fix']}")
+        under(f"{closed['missing']} {closed['fix']}")
     else:
         seen = closed["verified"] or ("your figure" if closed["yours"] else "not verified")
         cell = f"${closed['month_usd']:,.2f}"
         print(f"  {cell:>12}  {closed['name']} · {term.printable(args.provider_model)}")
-        print(f"                {closed['arithmetic']}")
-        print(f"                price: {term.printable(str(closed['source']))} ({seen})")
+        under(closed["arithmetic"])
+        under(f"price: {closed['source']} ({seen})")
         for extra in filter(None, (closed["note"], closed.get("long"))):
-            print(f"                {term.printable(extra)}")
-    own = got["owned"]
-    for row in [own, *got["rented"][:3]]:
+            under(extra)
+    for row in [got["owned"], *got["rented"][:3]]:
         if "missing" in row:
-            print(f"\n  {unknown}  this machine\n                {row['missing']}")
+            print(f"\n  {unknown}  this machine")
+            under(row["missing"])
             continue
         cell = f"~${row['month_usd']:,.2f}"
-        print(f"\n  {cell:>12}  {row['where']}\n                {row['arithmetic']}")
+        print(f"\n  {cell:>12}  {row['where']}")
+        under(row["arithmetic"])
         if row["note"]:
-            print(f"                {row['note']}")
+            under(row["note"])
     print()
     print(textwrap.fill(got["basis"], 78, initial_indent="  ", subsequent_indent="  "))
     print()
@@ -3426,8 +3526,10 @@ def build_parser() -> argparse.ArgumentParser:
         metavar="FILE",
         help=(
             "trace export to import as capture rows (repeatable; JSONL or JSON). "
-            "Supported formats: Langfuse generations export, OpenAI-compatible "
-            'request/response pairs ({"request":{...},"response":{...}}). '
+            "Formats: request and reply pairs from any provider in `onpar providers` "
+            '({"request":{...},"response":{...}}), OpenAI and Anthropic batch files, '
+            "Bedrock invocation logs, and exports from OpenTelemetry, LangSmith, "
+            "Langfuse, Helicone and LiteLLM. "
             "May be combined with --capture. "
             "Text is redacted before storage (requires onpar-core; see --unredacted)."
         ),
@@ -3737,6 +3839,32 @@ def build_parser() -> argparse.ArgumentParser:
     )
     ad.add_argument("--json", action="store_true", help="machine-readable output")
     ad.set_defaults(fn=cmd_advise)
+
+    sc = sub.add_parser("scan", help="find where a codebase calls a closed model")
+    sc.add_argument("path", nargs="?", default=".", help="a folder or a file (default: here)")
+    sc.add_argument("--all", action="store_true", help="list every finding, not the first eight")
+    sc.add_argument("--json", action="store_true", help="machine-readable")
+    sc.set_defaults(fn=cmd_scan)
+
+    mc = sub.add_parser("mcp", help="add onpar to your coding agent, or take it out")
+    mc.add_argument(
+        "action",
+        nargs="?",
+        choices=["list", "install", "uninstall"],
+        default="list",
+        help="list the agents onpar knows; add its MCP server to one, or remove it",
+    )
+    mc.add_argument("--client", metavar="NAME", help="the agent; without it nothing is written")
+    mc.add_argument(
+        "--print", action="store_true", dest="print_only", help="show the change, write nothing"
+    )
+    mc.add_argument(
+        "--allow-local-actions",
+        action="store_true",
+        help="let the agent start and stop a model here, each time naming model and size",
+    )
+    mc.add_argument("--json", action="store_true", help="with list: machine-readable")
+    mc.set_defaults(fn=cmd_mcp)
 
     pr = sub.add_parser("providers", help="the model providers onpar can call, and their prices")
     pr.add_argument(
