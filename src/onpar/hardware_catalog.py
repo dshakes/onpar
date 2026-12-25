@@ -216,7 +216,7 @@ def _mac(chip: str, gb: int) -> Profile:
 
 
 #: Consumer and prosumer hardware. Peak figures from the vendor's spec, the
-#: ceiling a decode loop never reaches (`fit.BANDWIDTH_EFFICIENCY` is the knob).
+#: ceiling a decode loop never reaches (`fit.bandwidth_efficiency` is the knob).
 #: ponytail: reference-board figures; partner cards and laptop parts differ.
 _CONSUMER: tuple[Profile, ...] = (
     _card("rtx-3060", "NVIDIA RTX 3060 12 GB", "nvidia", 12, 360, "NVIDIA: 192-bit, 15 Gbps"),

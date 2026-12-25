@@ -53,7 +53,7 @@ A GB on these pages is 2^30 bytes, the unit `src/onpar/fit.py` computes in.
 Decode is bandwidth-bound. Each generated token reads the active weights once
 and the whole KV cache once, so single-stream speed is effective bandwidth
 divided by bytes read per token. Effective bandwidth is peak bandwidth times
-`BANDWIDTH_EFFICIENCY`. Every `~tok/s` figure onpar prints is that estimate,
+an efficiency factor for the hardware kind. Every `~tok/s` figure onpar prints is that estimate,
 and every surface labels it as one.
 
 The constants behind these figures are calibration knobs, not physics. They
@@ -64,9 +64,11 @@ live at the top of `src/onpar/fit.py`:
 | `OVERHEAD_FRACTION` | 0.08 | non-weight, non-KV memory, as a share of weights |
 | `OVERHEAD_FLOOR` | 1.5 GB | the fixed runtime floor under that share |
 | `BANDWIDTH_EFFICIENCY` | 0.72 | the share of peak bandwidth a real decode loop reaches |
+| `bandwidth_efficiency("nvidia")` | 1.0 | the same share on NVIDIA hardware |
 
-`BANDWIDTH_EFFICIENCY` scales every throughput figure, and it has not yet been
-checked against a measurement. `onpar measure` is the upgrade path: it times a
+These factors scale every throughput figure. The NVIDIA one comes from two
+recordings of one model (2026-12-25, L40S and 4x L4); 0.72 has not been checked
+against a measurement. `onpar measure` is the upgrade path: it times a
 running endpoint, and with `--model` it prints the measured rate beside this
 estimate.
 

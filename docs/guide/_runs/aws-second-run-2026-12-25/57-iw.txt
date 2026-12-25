@@ -1,0 +1,2 @@
+NAME     MODEL                ENGINE   PHASE    NODE                                        READY   AGE
+oss-l4   openai/gpt-oss-20b   vllm     shadow   ip-192-168-6-220.ec2.internal (NVIDIA-L4)   True    19m

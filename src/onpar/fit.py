@@ -22,9 +22,25 @@ KB = 1024
 OVERHEAD_FRACTION = 0.08
 OVERHEAD_FLOOR = 1.5 * GB
 
-# Fraction of theoretical bandwidth a real decode loop achieves.
-# ponytail: single constant, split per-runtime if estimates drift from measurement.
+# Fraction of catalogue bandwidth a real decode loop achieves, dividing by the
+# total weight bytes. Read it through `bandwidth_efficiency`, never directly.
 BANDWIDTH_EFFICIENCY = 0.72
+
+# Per hardware kind, where it differs. NVIDIA 1.0 comes from two recordings of
+# 2026-12-25 (docs/guide/_runs/aws-l40s-2026-12-25, aws-second-run-2026-12-25):
+# Qwen3.5-9B at 16 bits measured 44.5-44.7 tok/s on one L40S and 54.4 on 4x L4,
+# where 0.72 planned ~30 on the L40S. Two cards, one model. It can exceed what
+# the arithmetic suggests because the embedding table and vision tower are
+# counted as weights but not read per token.
+# ponytail: per kind only, so llama.cpp on NVIDIA, consumer cards, Jetson and MoE
+# inherit it unmeasured. Upgrade path: more `onpar measure` recordings, then
+# split by engine or card.
+_EFFICIENCY_BY_KIND = {"nvidia": 1.0}
+
+
+def bandwidth_efficiency(kind: str) -> float:
+    """The share of catalogue bandwidth the roofline assumes on `kind` hardware."""
+    return _EFFICIENCY_BY_KIND.get(kind, BANDWIDTH_EFFICIENCY)
 
 
 @dataclass(frozen=True, slots=True)
@@ -39,7 +55,7 @@ class Fit:
     usable_bytes: int
     tokens_per_sec: float | None
     #: Bytes/second the decode loop is assumed to actually achieve —
-    #: `bandwidth x BANDWIDTH_EFFICIENCY`, carried rather than recovered.
+    #: `bandwidth x bandwidth_efficiency(kind)`, carried rather than recovered.
     #:
     #: `aggregate_tokens_per_sec` used to rebuild this by inverting
     #: `tokens_per_sec`, which meant the read-per-token formula lived in two
@@ -52,6 +68,8 @@ class Fit:
     #: The engine this was sized for, which is what decides the precisions on
     #: offer. `None` for bare arithmetic at a precision the caller named.
     engine: str | None = None
+    #: The `bandwidth_efficiency` that `tokens_per_sec` was computed with.
+    efficiency: float = BANDWIDTH_EFFICIENCY
 
     @property
     def precision_why(self) -> str:
@@ -171,11 +189,15 @@ class Fit:
     def explain(self) -> str:
         m = self.model
         kv_per_tok = m.kv_bytes_per_token()
+        counted = (
+            f"  weights   {m.checkpoint_gb:g}e9 bytes, the published checkpoint"
+            if self.weight_bytes > m.weight_bytes(self.quant)
+            else f"  weights   {m.params_b:g}B params x {QUANT_BITS[self.quant]} bits / 8"
+        )
         lines = [
             f"{m.name} @ {self.quant}, {self.context:,} ctx, concurrency {self.concurrency}",
             "",
-            f"  weights   {m.params_b:g}B params x {QUANT_BITS[self.quant]} bits / 8"
-            f"           = {self.weight_bytes / GB:6.1f} GB"
+            f"{counted}           = {self.weight_bytes / GB:6.1f} GB"
             + ("   (MoE: ALL experts resident)" if m.is_moe else ""),
             *([f"            {self.precision_why}"] if self.engine else []),
             f"  kv cache  {kv_per_tok:,} B/tok x {self.context:,} tok x {self.concurrency}"
@@ -211,7 +233,7 @@ class Fit:
                 f"    weights  {weights_read / GB:5.1f} GB/token  ({m.active_b:g}B active)",
                 f"    kv cache {kv_read / GB:5.1f} GB/token  (the whole cache, every token)",
                 f"    total    {(weights_read + kv_read) / GB:5.1f} GB/token"
-                f" at {BANDWIDTH_EFFICIENCY:.0%} of peak",
+                f" at {self.efficiency:.0%} of peak",
                 f"  ~{self.tokens_per_sec:.0f} tok/s single-stream"
                 "  (roofline estimate, not measured)",
             ]
@@ -268,13 +290,25 @@ def loadable(model: ModelSpec, engine: str) -> tuple[str, ...]:
         return ("fp8",)
     if not any(QUANT_BITS[q] == 16 or q == "fp8" for q in model.quants):
         # The repo itself is quantised: gpt-oss publishes MXFP4 and nothing
-        # wider (openai/gpt-oss-20b is 13.8 GB on the Hub for 20.9B params),
-        # so 16 bits would refuse a model that loads. Sized at the widest
-        # precision listed. ponytail: bits-per-weight, not the repo's byte
-        # count, so gpt-oss-20b reads ~2 GB low; a catalogue `checkpoint_gb`
-        # is the upgrade if a second such family appears.
+        # wider, so 16 bits would refuse a model that loads. Sized at the widest
+        # precision listed, with `checkpoint_gb` as the floor (`_weight_bytes`).
         return (max(model.quants, key=lambda q: QUANT_BITS[q]),)
     return ("fp16",)
+
+
+def _weight_bytes(model: ModelSpec, quant: str, engine: str | None) -> int:
+    """Resident weights of `model` at `quant` when `engine` loads it.
+
+    An engine that loads the checkpoint as published loads all of its bytes,
+    which for a mixed-precision repo (gpt-oss MXFP4 keeps some tensors at 16
+    bits) is more than bits-per-weight says.
+    """
+    bits = model.weight_bytes(quant)
+    if engine is None or model.checkpoint_gb is None:
+        return bits
+    if ENGINE_PRECISIONS[engine] is not AS_PUBLISHED:
+        return bits
+    return max(bits, int(model.checkpoint_gb * 1e9))
 
 
 def solve(
@@ -322,8 +356,9 @@ def solve(
         raise ValueError(f"concurrency must be >= 1, got {concurrency}")
     if context < 1:
         raise ValueError(f"context must be >= 1, got {context}")
-    w = model.weight_bytes(quant)
+    w = _weight_bytes(model, quant, engine)
     kv = model.kv_bytes(context) * concurrency
+    efficiency = bandwidth_efficiency(hw.kind)
     tps = None
     effective_bw = None
     if hw.bandwidth_gbps:
@@ -342,7 +377,7 @@ def solve(
         # derivation, not a factor bolted on here.
         read_per_token = model.active_b * 1e9 * QUANT_BITS[quant] / 8
         read_per_token += model.kv_bytes(context)
-        effective_bw = hw.bandwidth_gbps * 1e9 * BANDWIDTH_EFFICIENCY
+        effective_bw = hw.bandwidth_gbps * 1e9 * efficiency
         tps = effective_bw / read_per_token
     return Fit(
         model,
@@ -356,12 +391,15 @@ def solve(
         tps,
         effective_bw,
         engine,
+        efficiency,
     )
 
 
-def max_context(model: ModelSpec, quant: str, hw: Hardware, concurrency: int = 1) -> int:
+def max_context(
+    model: ModelSpec, quant: str, hw: Hardware, concurrency: int = 1, engine: str | None = None
+) -> int:
     """Largest context that fits, capped at the model's own limit."""
-    w = model.weight_bytes(quant)
+    w = _weight_bytes(model, quant, engine)
     spare = hw.usable_bytes - w - _overhead(w)
     if spare <= 0:
         return 0
@@ -374,8 +412,10 @@ def max_context(model: ModelSpec, quant: str, hw: Hardware, concurrency: int = 1
     return min(model.max_context, max(0, int(per_seq / model.kv_bytes_per_token())))
 
 
-def max_concurrency(model: ModelSpec, quant: str, hw: Hardware, context: int) -> int:
-    w = model.weight_bytes(quant)
+def max_concurrency(
+    model: ModelSpec, quant: str, hw: Hardware, context: int, engine: str | None = None
+) -> int:
+    w = _weight_bytes(model, quant, engine)
     spare = hw.usable_bytes - w - _overhead(w)
     if spare <= 0:
         return 0

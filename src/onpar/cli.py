@@ -376,10 +376,10 @@ def cmd_fit(args: argparse.Namespace) -> int:
     # CLAUDE.md is that roofline projections say they are roofline projections,
     # and two surfaces out of three obeyed it.
     #
-    # It matters more than a label usually would: BANDWIDTH_EFFICIENCY, which
-    # scales every figure in that column, has never been checked against a
-    # measurement (#222). A number nobody has validated should not be the one
-    # number on the page with no qualifier.
+    # It matters more than a label usually would: the bandwidth efficiency that
+    # scales every figure in that column has barely been measured (#222: two
+    # NVIDIA recordings, nothing else). A number nobody has validated should not
+    # be the one number on the page with no qualifier.
     print(
         "\n  ~tok/s is a memory-bandwidth roofline, not a measurement — `onpar measure` measures."
     )
@@ -1445,7 +1445,7 @@ def cmd_measure(args: argparse.Namespace) -> int:
         # figure and would flatter the measurement at concurrency > 1.
         tps = fit_result.tokens_per_sec
         if tps and result.median and result.usable:
-            # What the measurement says BANDWIDTH_EFFICIENCY is on this stack.
+            # What the measurement says the bandwidth efficiency is on this stack.
             # One number from one machine is a calibration reading, not a new
             # constant; it is printed so the gap between the knob and reality
             # is visible rather than folded into "the estimate is conservative".
@@ -1453,10 +1453,10 @@ def cmd_measure(args: argparse.Namespace) -> int:
             # explicitly NOT A MEASUREMENT, and attributing calibration
             # authority to it would be exactly the sticky-wrong-number failure
             # this module exists to prevent.
-            implied = result.median / tps * fit.BANDWIDTH_EFFICIENCY
+            implied = result.median / tps * fit_result.efficiency
             basis += (
                 f"; measured implies {implied:.0%} of theoretical bandwidth, "
-                f"against the {fit.BANDWIDTH_EFFICIENCY:.0%} the planner assumes"
+                f"against the {fit_result.efficiency:.0%} the planner assumes"
             )
         result = dataclasses.replace(result, roofline_tokens_per_sec=tps, roofline_basis=basis)
 

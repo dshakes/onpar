@@ -373,6 +373,7 @@
       ],
       "verified": true,
       "repo": "openai/gpt-oss-20b",
+      "checkpoint_gb": 14.8,
       "kv_full_layers": 12,
       "kv_window": 128
     },
@@ -570,6 +571,7 @@
       ],
       "verified": true,
       "repo": "openai/gpt-oss-120b",
+      "checkpoint_gb": 65.2,
       "kv_full_layers": 18,
       "kv_window": 128
     },

@@ -1,0 +1,7 @@
+
+  node                        kind      devices  per-device  notes
+  ------------------------------------------------------------------------------
+  ip-192-168-38-90.ec2.intern cpu             0           —  
+  ip-192-168-6-220.ec2.intern nvidia          1      22 GiB  
+  ip-192-168-7-18.ec2.interna nvidia          1      45 GiB  
+
