@@ -1243,7 +1243,7 @@ def silicon() -> None:
     READ_GB, FLOP_G = 32.8, 65.6
     AI_ONE, AI_BATCH, RIDGE = 2.00, 36.0, 295
     GAP_ONE = 147  # 295 / 2.00, as `onpar fit` reports it
-    TPS, BW_TBS, PEAK_TF, ACHIEVABLE = 73.5, 3.35, 989.4, 0.72
+    TPS, BW_TBS, PEAK_TF, ACHIEVABLE = 102.1, 3.35, 989.4, 1.0
 
     p = head(
         W,

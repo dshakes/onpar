@@ -19,8 +19,8 @@ Look at the right-hand side. Every one of those steps reads the weights again.
 ## One worked example
 
 Divide bytes per second by bytes per token and you have a ceiling on tokens per
-second. That ceiling is called a **roofline**. onpar assumes a decode loop
-reaches 72% of the memory's peak bandwidth.
+second. That ceiling is called a **roofline**. On Apple silicon onpar assumes a
+decode loop reaches 72% of the memory's peak bandwidth (100% on NVIDIA).
 
 Run on 2026-12-23 on an Apple M4 Max with 128 GB:
 
@@ -80,7 +80,7 @@ Qwen3 30B-A3B (MoE) @ q8, 32,768 ctx, concurrency 1
 ## Why is it labelled an estimate?
 
 Nothing was timed. The 72% is one constant, `BANDWIDTH_EFFICIENCY` in
-`src/onpar/fit.py`, used for every engine. The figure also ignores prefill and
+`src/onpar/fit.py`, used for every engine on hardware other than NVIDIA. The figure also ignores prefill and
 scheduler overhead. At batch sizes above one, the figure for an MoE model is
 optimistic, because different requests use different experts.
 

@@ -21,10 +21,10 @@ from . import box, catalog, core, fit, hardware, hardware_catalog, host
 from .catalog import QUANT_BITS, ModelSpec
 from .engines import _SGLANG_TOOL_PARSERS, _VLLM_TOOL_PARSERS, Setting, _tool_parser, adapter_for
 from .fit import (
-    BANDWIDTH_EFFICIENCY,
     OVERHEAD_FLOOR,
     OVERHEAD_FRACTION,
     Fit,
+    bandwidth_efficiency,
     solve,
 )
 from .hardware import Hardware
@@ -318,7 +318,8 @@ def _basics_4(ctx: Context) -> LessonResult:
     f = ctx.fit
     m = ctx.model
     bw = ctx.hw.bandwidth_gbps
-    eff_bw = bw * BANDWIDTH_EFFICIENCY if bw else 0.0
+    efficiency = bandwidth_efficiency(ctx.hw.kind)
+    eff_bw = bw * efficiency if bw else 0.0
     w_read = m.active_b * 1e9 * QUANT_BITS[ctx.quant] / 8
     kv_read = m.kv_bytes_per_token() * 32768
     total_read = w_read + kv_read
@@ -336,7 +337,7 @@ def _basics_4(ctx: Context) -> LessonResult:
         f"    total    {total_read / GB:5.1f} GB/token",
         "",
         f"  {ctx.hw.name} bandwidth: {bw:.0f} GB/s peak",
-        f"  Effective (×{BANDWIDTH_EFFICIENCY:.0%} efficiency): {eff_bw:.0f} GB/s",
+        f"  Effective (×{efficiency:.0%} efficiency): {eff_bw:.0f} GB/s",
         "",
         f"  Roofline tok/s = {eff_bw:.0f} ÷ {total_read / GB:.1f} GB ≈ {tps:.0f} tok/s",
         "  (roofline estimate, not measured — `onpar measure` measures)",
@@ -352,7 +353,7 @@ def _basics_4(ctx: Context) -> LessonResult:
         text=lines,
         figures={
             "bandwidth_gbps": float(bw),
-            "bandwidth_efficiency": BANDWIDTH_EFFICIENCY,
+            "bandwidth_efficiency": efficiency,
             "effective_bw_gbps": round(eff_bw, 1),
             "weight_read_gb": round(w_read / GB, 2),
             "kv_read_gb": round(kv_read / GB, 2),
@@ -1057,7 +1058,8 @@ def _hardware_2(ctx: Context) -> LessonResult:
     read = _read_gb(m, q, CTX)
     figs: dict[str, float] = {
         "read_gb_per_token": round(read, 2),
-        "bandwidth_efficiency": BANDWIDTH_EFFICIENCY,
+        "nvidia_bandwidth_efficiency": bandwidth_efficiency("nvidia"),
+        "bandwidth_efficiency": bandwidth_efficiency("cpu"),
     }
     rows = []
     for pid in _BANDWIDTH_LADDER:
@@ -1079,13 +1081,14 @@ def _hardware_2(ctx: Context) -> LessonResult:
         "  lesson hardware·2 · bandwidth is the ceiling on tokens per second",
         "",
         f"  Each decoded token reads {read:.1f} GB for {m.name} at {q}, 32k context.",
-        f"  tok/s = bandwidth × {BANDWIDTH_EFFICIENCY:.0%} ÷ {read:.1f} GB  ({ROOFLINE})",
+        f"  tok/s = bandwidth × efficiency ÷ {read:.1f} GB  ({ROOFLINE})",
         "",
         *rows,
         f"    {'this machine':<27} {ctx.hw.bandwidth_gbps or 0:7,.0f} GB/s"
         f"  {_tps(here):6.1f} tok/s",
         "",
-        f"  {BANDWIDTH_EFFICIENCY:.0%} is BANDWIDTH_EFFICIENCY in fit.py, a calibration knob.",
+        f"  efficiency is {bandwidth_efficiency('nvidia'):.0%} on NVIDIA and "
+        f"{bandwidth_efficiency('cpu'):.0%} elsewhere: calibration knobs in fit.py.",
         "  `onpar measure` replaces the estimate with a measurement.",
         "  Memory decides what fits. Bandwidth decides how fast it runs.",
     ]
@@ -1108,7 +1111,7 @@ def _hardware_3(ctx: Context) -> LessonResult:
     reserved = (hw.total_bytes - hw.usable_bytes) / GB
     w, oh, kv = f.weight_bytes / GB, f.overhead_bytes / GB, f.kv_bytes / GB
     spare = (f.usable_bytes - f.weight_bytes - f.overhead_bytes) / GB
-    max_c = fit.max_concurrency(ctx.model, ctx.quant, hw, CTX)
+    max_c = fit.max_concurrency(ctx.model, ctx.quant, hw, CTX, f.engine)
     lines = [
         "  lesson hardware·3 · usable is less than installed",
         "",
@@ -2370,9 +2373,9 @@ def demo() -> None:
     # harness can detect when one is perturbed — a mutated constant breaks at
     # least one bound, and demo() raises.
     assert GB == 1024**3, f"GB should be 1024^3, got {GB}"
-    assert 0.0 < BANDWIDTH_EFFICIENCY <= 1.0, (
-        f"BANDWIDTH_EFFICIENCY={BANDWIDTH_EFFICIENCY} out of (0,1]"
-    )
+    for kind in ("nvidia", "apple"):
+        eff = bandwidth_efficiency(kind)
+        assert 0.0 < eff <= 1.0, f"bandwidth efficiency for {kind} is {eff}, out of (0,1]"
     assert 0.0 < OVERHEAD_FRACTION < 1.0, f"OVERHEAD_FRACTION={OVERHEAD_FRACTION} out of (0,1)"
     assert OVERHEAD_FLOOR > 0, f"OVERHEAD_FLOOR={OVERHEAD_FLOOR} must be positive"
     assert 0.0 < PREFIX_CACHING_FLOOR < 1.0, (
