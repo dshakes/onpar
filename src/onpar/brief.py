@@ -50,10 +50,10 @@ FORMAT = "onpar.brief/v1"
 #: also named in words, for the reader who cannot distinguish them and for the
 #: one printing in greyscale.
 _CSS = """
-:root{--bg:#fbfbfa;--card:#fff;--ink:#16161a;--muted:#55555f;--line:#e3e3e0;
---good:#1f6f43;--bad:#a4243b;--warn:#7a5c00}
-@media(prefers-color-scheme:dark){:root{--bg:#16161a;--card:#1e1e24;--ink:#f2f2f0;
---muted:#b6b6bd;--line:#33333c;--good:#6cc48f;--bad:#f08c9c;--warn:#e0be5c}}
+/* gen:palette */
+:root{--bg:#f0f6f3;--card:#fbfdfc;--ink:#131c18;--muted:#4d5853;--line:#b4bfba;--good:#0b6a55;--bad:#8e3f36;--warn:#7e4e20}
+@media(prefers-color-scheme:dark){:root{--bg:#081110;--card:#0f1919;--ink:#e6edec;--muted:#a0acab;--line:#3e4c4b;--good:#7ccdb4;--bad:#eb9287;--warn:#e4ae80}}
+/* /gen:palette */
 *{box-sizing:border-box}
 body{margin:0;padding:2rem 1rem;background:var(--bg);color:var(--ink);
 font:16px/1.6 system-ui,-apple-system,Segoe UI,sans-serif}

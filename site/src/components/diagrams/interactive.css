@@ -166,8 +166,7 @@
 
 /* ---- v3: brand accent, glow on the active path, stacked phone view ---- */
 .ix-flow.b-rt { --ix-accent: var(--lx-violet); --ix-accent-2: var(--lx-glass); --ix-accent-soft: var(--lx-violet-soft); }
-.ix-flow.b-pal { --ix-accent: var(--lx-pink); --ix-accent-2: #ff9a5c; --ix-accent-soft: var(--lx-pink-soft); }
-:root[data-theme='light'] .ix-flow.b-pal { --ix-accent-2: #c2410c; }
+.ix-flow.b-pal { --ix-accent: var(--lx-pink); --ix-accent-2: var(--amber); --ix-accent-soft: var(--lx-pink-soft); }
 .ix-flow .ix-canvas {
   background:
     radial-gradient(90% 70% at 0% 0%, var(--ix-accent-soft), transparent 60%),

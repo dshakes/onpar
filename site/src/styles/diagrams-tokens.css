@@ -1,23 +1,15 @@
 /* The diagram kit's --lx-* tokens (components/diagrams/interactive.css), mapped onto
    onpar's palette so the walkthrough reads as part of the site in both themes.
 
-   The onpar names are copies of public/assets/brand/tokens.css (tools/brand.py), dark and
-   light. Keep them in sync. They are scoped to .ix so
-   they cannot leak into Starlight's own theme (styles/onpar.css).
+   The onpar names come from assets/brand/tokens.css, which styles/onpar.css imports, and
+   switch with the theme there. Only what differs in this kit is set here, scoped to .ix so
+   it cannot leak into Starlight's own theme.
 
    Roles: gateway and solver boxes = --proof (the kit's "rt" tone), proven = --candidate
    (the kit's "ok" tone), refused = --alarm, the incumbent = --incumbent. */
 .ix {
-	--void: #0B0C0E; --deep: #131518; --panel: #131518; --panel2: #1A1D21;
-	--ink: #F2F3EE; --ink2: #A0A69B; --ink3: #A0A69B;
-	--line: #26292E; --line2: #3B4047;
-	--incumbent: #9D8CFF; --candidate: #C8F53C; --proof: #FFB547; --alarm: #FF6B5E;
-}
-:root[data-theme='light'] .ix {
-	--void: #F7F7F2; --deep: #FFFFFF; --panel: #FFFFFF; --panel2: #EFEFE8;
-	--ink: #0E100C; --ink2: #565B50; --ink3: #565B50;
-	--line: #E2E3DA; --line2: #C3C5B9;
-	--incumbent: #5B45E0; --candidate: #3B6E00; --proof: #9A5B00; --alarm: #C4321F;
+	--proof: var(--amber);
+	--ink3: var(--ink2);
 }
 
 /* Every --lx-* token interactive.css reads. Derived, so both themes follow from the block above. */

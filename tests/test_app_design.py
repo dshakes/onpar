@@ -233,8 +233,13 @@ def test_a_colour_means_one_thing():
 def test_the_mark_moves_only_while_something_works():
     mark = CSS.split("/* gen:mark */")[1].split("/* /gen:mark */")[0]
     rules = re.findall(r"([^{}\n]+)\{animation:", mark)
-    assert rules and all(s.startswith("[data-busy] .logo ") for r in rules for s in r.split(","))
-    assert "dataset.busy = ''" in JS and "delete document.documentElement.dataset.busy" in JS
+    states = ("[data-busy] .logo ", "[data-done] .logo ")
+    assert rules and all(s.startswith(states) for r in rules for s in r.split(","))
+    # The nod at the end plays once. Only work repeats.
+    ending = re.findall(r"\[data-done\][^{]*\{([^}]*)\}", mark)
+    assert not any("infinite" in rule for rule in ending)
+    assert "root.dataset.busy = ''" in JS and "delete root.dataset.busy" in JS
+    assert "setTimeout(() => delete root.dataset.done" in JS
 
 
 def test_every_everyday_choice_and_agent_has_an_icon():

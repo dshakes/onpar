@@ -733,7 +733,14 @@ function paint() {
   $('lamp').setAttribute('aria-label', `${word}${name && phase !== 'planning' && phase !== 'stopped' ? `: ${name}` : ''}. Open Deploy`);
   const f = setup(), size = $('setup').elements.context.selectedOptions[0]?.text.split(',')[0];
   const busy = atWork || BUSY.includes(now.state) || now.measuring || trying || !!talking;
-  if (busy) document.documentElement.dataset.busy = ''; else delete document.documentElement.dataset.busy;
+  const root = document.documentElement;
+  /* The mark works while something does, and nods once when it ends. */
+  if (busy) { root.dataset.busy = ''; delete root.dataset.done; }
+  else if ('busy' in root.dataset) {
+    delete root.dataset.busy;
+    root.dataset.done = '';
+    setTimeout(() => delete root.dataset.done, 1200);
+  }
   setText('tuning-now', [f.quant || 'best precision that fits', size, `${f.concurrency} at once`, f.engine ? engineName(f.engine) : 'engine chosen for you'].join(' · '));
 
   $('start').disabled = !idle || trying;

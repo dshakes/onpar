@@ -6,9 +6,10 @@ site/assets/brand/ or docs/assets/brand/; change the geometry (tools/marks.py) o
 the palette (here) and run it again. Why it looks like this: docs/brand/README.md.
 
     python3 tools/brand.py                          # every SVG, the tokens, the checks
-    python3 tools/brand.py --raster                 # also logo.gif and og.png (Chrome, ffmpeg)
-    python3 tools/brand.py --concept parity --raster  # switch the logo, everywhere
-    python3 tools/brand.py --sheet                  # docs/brand/concepts.png, all eight
+    python3 tools/brand.py --raster                 # also the GIFs and og.png (Chrome, ffmpeg)
+    python3 tools/brand.py --concept cortex --raster  # switch the logo, everywhere
+    python3 tools/brand.py --palette kiln --raster    # switch every colour, everywhere
+    python3 tools/brand.py --sheet                  # docs/brand/concepts.png and concepts3.png
 
 Writes the same files to site/assets/brand/ (what the site serves) and
 docs/assets/brand/ (what the README links), plus site/public/favicon.svg for
@@ -25,6 +26,7 @@ from __future__ import annotations
 
 import argparse
 import math
+import os
 import pathlib
 import re
 import shutil
@@ -33,53 +35,27 @@ import sys
 import tempfile
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
-from marks import CONCEPTS, LOOP, Concept
+import marks
+import marks3
+from marks import LOOP, Concept
+from palettes import PALETTES
 
 ROOT = pathlib.Path(__file__).resolve().parents[1]
+CONCEPTS = marks.CONCEPTS | marks3.CONCEPTS
 OUTS = (ROOT / "site" / "assets" / "brand", ROOT / "docs" / "assets" / "brand")
 FAVICON = ROOT / "site" / "public" / "favicon.svg"
 CHOICE = ROOT / "docs" / "brand" / "concept.txt"
+PALETTE_CHOICE = ROOT / "docs" / "brand" / "palette.txt"
 SHEET = ROOT / "docs" / "brand"
 APP = ROOT / "src" / "onpar"
 CHROME = "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome"
 
 # --- palette ------------------------------------------------------------------
 # Meaning is fixed everywhere: green is the open model, or proven. Violet is the
-# closed, paid model. Amber is an estimate. Red is refused or failed.
-DARK = {
-    "bg": "#0B0C0E",
-    "surface": "#131518",
-    "raised": "#1A1D21",
-    "line": "#26292E",
-    "line-strong": "#3B4047",
-    "ink": "#F2F3EE",
-    "ink2": "#A0A69B",
-    "accent": "#C8F53C",
-    "on-accent": "#0B0C0E",
-    "accent-text": "#C8F53C",
-    "accent-wash": "#1C2210",
-    "violet": "#9D8CFF",
-    "mark-open": "#C8F53C",
-    "amber": "#FFB547",
-    "red": "#FF6B5E",
-}
-LIGHT = {
-    "bg": "#F7F7F2",
-    "surface": "#FFFFFF",
-    "raised": "#EFEFE8",
-    "line": "#E2E3DA",
-    "line-strong": "#C3C5B9",
-    "ink": "#0E100C",
-    "ink2": "#565B50",
-    "accent": "#C8F53C",
-    "on-accent": "#0E100C",
-    "accent-text": "#3B6E00",
-    "accent-wash": "#EEF8D0",
-    "violet": "#5B45E0",
-    "mark-open": "#5C9A00",
-    "amber": "#9A5B00",
-    "red": "#C4321F",
-}
+# closed, paid model. Amber is an estimate. Red is refused or failed. The values are
+# worked out in tools/palettes.py; docs/brand/palette.txt says which set is applied.
+PALETTE = PALETTES[PALETTE_CHOICE.read_text().strip()]
+DARK, LIGHT = PALETTE.hex("dark"), PALETTE.hex("light")
 #: Names the lab page and the Starlight theme already read, pointed at the tokens
 #: above, so those pages follow the brand without a second palette.
 LEGACY = {
@@ -141,8 +117,8 @@ WORD_SCALE = 13.6 / WORD_XH
 WORD_X, WORD_BASE = 36.6, 16 + 13.6 / 2
 LOCKUP_W = WORD_X + WORD_W * WORD_SCALE + 1.5
 
-#: (closed half, open half, word) for each colourway. Violet is the closed model and
-#: green the open one, here as everywhere else.
+#: (closed model, open model, hardware and word) for each colourway. Violet is the closed
+#: model and green the open one, here as everywhere else.
 WAYS = {
     "light": (LIGHT["violet"], LIGHT["mark-open"], LIGHT["ink"]),
     "dark": (DARK["violet"], DARK["mark-open"], DARK["ink"]),
@@ -152,17 +128,15 @@ WAYS = {
 
 
 def mark_body(way: str, animated: bool = False, c: Concept | None = None) -> str:
-    a, b, _ = WAYS[way]
-    text = (c or chosen()).art(a, b)
-    return text if animated else re.sub(r' class="om-[^"]*"', "", text)
+    text = (c or chosen()).art(*WAYS[way])
+    return text if animated else re.sub(r' class="[a-z]{2}-[^"]*"', "", text)
 
 
 def small_mark(x: float, y: float, size: float, way: str = "dark") -> str:
     """The 16 px drawing as a nested <svg>, for a title bar in another picture."""
-    a, b, _ = WAYS[way]
     return (
         f'<svg x="{x:g}" y="{y:g}" width="{size:g}" height="{size:g}" viewBox="0 0 32 32">'
-        f"{chosen().small(a, b)}</svg>"
+        f"{chosen().small(*WAYS[way])}</svg>"
     )
 
 
@@ -195,9 +169,14 @@ def lockup_body(way: str, animated: bool = False, c: Concept | None = None) -> s
 
 
 def lockup_h_svg(way: str, animated: bool = False, c: Concept | None = None) -> str:
-    css = motion((c or chosen()).css) if animated else ""
+    """The still one is drawn for a title bar, 32 px high, so it uses the simpler mark."""
+    c = c or chosen()
     w = round(LOCKUP_W)
-    return svg(w * 3, 96, css + lockup_body(way, animated, c), vb=f"0 0 {w} 32")
+    if animated:
+        body = motion(c.css) + lockup_body(way, animated, c)
+    else:
+        body = c.small(*WAYS[way]) + word(WAYS[way][2])
+    return svg(w * 3, 96, body, vb=f"0 0 {w} 32")
 
 
 def lockup_v_svg(way: str) -> str:
@@ -209,10 +188,9 @@ def lockup_v_svg(way: str) -> str:
     return svg(w * 3, 54 * 3, body, vb=f"0 0 {w} 54")
 
 
-def lockup_group(way: str, x: float, y: float, scale: float) -> str:
-    """The lockup as a <g> with the mark's corner at (x, y), for composing into
-    another SVG (the social card) without a second copy of the art."""
-    return f'<g transform="translate({x:g} {y:g}) scale({scale:g})">{lockup_body(way)}</g>'
+def mark_group(way: str, x: float, y: float, size: float) -> str:
+    """The still mark as a <g> with its corner at (x, y), for composing into another SVG."""
+    return f'<g transform="translate({x:g} {y:g}) scale({size / 32:g})">{mark_body(way)}</g>'
 
 
 def app_icon_svg() -> str:
@@ -228,10 +206,9 @@ def app_icon_svg() -> str:
 def favicon_svg() -> str:
     # At 16 px the tile leaves ten pixels for the mark, so it is drawn for ten: on the
     # halves, three lines of two pixels with two-pixel gaps.
-    a, b, _ = WAYS["dark"]
     c = chosen()
     k = 22 / 28
-    art = (c.tiny or c.small)(a, b)
+    art = (c.tiny or c.small)(*WAYS["dark"])
     return svg(
         32,
         32,
@@ -240,50 +217,64 @@ def favicon_svg() -> str:
     )
 
 
-def banner_svg() -> str:
-    """The README's animated logo: the lockup on its own dark ground, so it reads on a
-    light or a dark page. To its left the closed side is one unbroken field; to its right
-    the open side is lines of tokens, still being written."""
-    w, h, s = 960, 260, 4.5
-    d = DARK
-    x, y = (w - LOCKUP_W * s) / 2, (h - 32 * s) / 2
-    right = x + LOCKUP_W * s + 34
-    rows = ""
-    for i in range(4):
-        ty = y + (2 + 8 * i) * s
-        at, k = 0.0, i
-        toks = ""
-        # Two copies of one run, so moving by its length is seamless.
-        run = 360
-        while at < run - 30:
-            tw = (26, 58, 38, 84, 30, 48)[k % 6]
-            tw = min(tw, run - at - 8)
-            for off in (0, run):
-                toks += f'<rect x="{at + off:g}" y="{ty:g}" width="{tw:g}" height="{4 * s:g}"/>'
-            at += tw + 8
-            k += 1
-        rows += f'<g class="lane l{i}">{toks}</g>'
-    css = "@keyframes lane{from{transform:translateX(-360px)}to{transform:none}}" + "".join(
-        f".l{i}{{animation:lane {t}s linear infinite}}" for i, t in enumerate((26, 19, 23, 30))
-    )
+def lanes(x: float, w: float, ys: list[float], h: float, ink: str, cls: str) -> tuple[str, str]:
+    """Rows of tokens moving right for ever, and the CSS that moves them. Every row goes
+    round in one loop, so a GIF closes, and each has its own length, so speeds differ."""
+    out = css = ""
+    for i, y in enumerate(ys):
+        run, at, k, toks = (360, 300, 420, 330)[i % 4], 0, i * 2 + 1, ""
+        while at < run - 24:
+            tw = min((26, 58, 38, 84, 30, 48)[k % 6], run - at - 8)
+            for off in range(-run, round(w) + run, run):
+                toks += f'<rect x="{at + off}" y="{y:g}" width="{tw}" height="{h:g}" rx="2"/>'
+            at, k = at + tw + 8, k + 1
+        out += f'<g class="{cls}{i}">{toks}</g>'
+        css += (
+            f"@keyframes {cls}{i}{{to{{transform:translateX({run}px)}}}}"
+            f".{cls}{i}{{animation:{cls}{i} {LOOP}s linear infinite}}"
+        )
+    return f'<g transform="translate({x:.0f} 0)" fill="{ink}">{out}</g>', css
+
+
+def scene(w: int, h: int, s: float, named: bool) -> tuple[str, str]:
+    """What onpar does, in one line: your requests go into a machine you own, and tokens
+    come out. On its own dark ground, so it reads on a light or a dark page."""
+    wide = LOCKUP_W if named else 32
+    x, y = (w - wide * s) / 2, (h - 32 * s) / 2
+    left, right = x - 5 * s, x + (wide + 5) * s
+    ys = [y + (5 + 6.2 * i) * s for i in range(4)]
+    ask, a_css = lanes(0, left, ys, 2.6 * s, DARK["weight"], "ask")
+    say, s_css = lanes(right, w - right, ys, 2.6 * s, DARK["accent"], "say")
+
+    def fade(name: str, x0: float, x1: float, a: float, b: float) -> str:
+        return (
+            f'<linearGradient id="g{name}" x1="0" x2="1">'
+            f'<stop stop-color="#fff" stop-opacity="{a}"/>'
+            f'<stop offset="1" stop-color="#fff" stop-opacity="{b}"/></linearGradient>'
+            f'<mask id="m{name}"><rect x="{x0:.0f}" width="{x1 - x0:.0f}" height="{h}" '
+            f'fill="url(#g{name})"/></mask>'
+        )
+
     body = (
-        motion(chosen().css + css)
-        + f'<defs><linearGradient id="gl" x1="0" x2="1"><stop stop-color="{d["violet"]}" '
-        f'stop-opacity=".34"/><stop offset="1" stop-color="{d["violet"]}" stop-opacity="0"/>'
-        '</linearGradient><linearGradient id="gr" x1="0" x2="1"><stop stop-color="#fff" '
-        'stop-opacity="0"/><stop offset="1" stop-color="#fff" stop-opacity=".42"/>'
-        f'</linearGradient><mask id="m"><rect x="{right:.0f}" width="{w - right:.0f}" height="{h}" '
-        'fill="url(#gr)"/></mask>'
+        f"<defs>{fade('a', 0, left, 0, 0.5)}{fade('s', right, w, 0.75, 0)}"
         f'<clipPath id="c"><rect width="{w}" height="{h}" rx="20"/></clipPath></defs>'
-        f'<g clip-path="url(#c)"><rect width="{w}" height="{h}" fill="{d["bg"]}"/>'
-        f'<rect y="{y + 2 * s:g}" width="{x - 34:.0f}" height="{28 * s:g}" fill="url(#gl)"/>'
-        f'<g mask="url(#m)"><g transform="translate({right:.0f} 0)" fill="{d["accent"]}">'
-        f"{rows}</g></g>"
+        f'<g clip-path="url(#c)"><rect width="{w}" height="{h}" fill="{DARK["bg"]}"/>'
+        f'<g mask="url(#ma)">{ask}</g><g mask="url(#ms)">{say}</g>'
         f'<g transform="translate({x:.1f} {y:.1f}) scale({s:g})">'
-        + lockup_body("dark", animated=True)
+        + (lockup_body("dark", animated=True) if named else mark_body("dark", animated=True))
         + "</g></g>"
     )
-    return svg(w, h, body)
+    return body, chosen().css + a_css + s_css
+
+
+def banner_svg() -> str:
+    body, css = scene(960, 260, 4.5, named=True)
+    return svg(960, 260, motion(css) + body)
+
+
+def hero_svg() -> str:
+    body, css = scene(960, 420, 9.5, named=False)
+    return svg(960, 420, motion(css) + body)
 
 
 # --- tokens.css ---------------------------------------------------------------------
@@ -361,6 +352,8 @@ def tokens_css() -> str:
         + "  }\n}\n"
         "@media (prefers-reduced-motion:reduce){\n"
         "  :root{--dur-fast:0ms;--dur-base:0ms;--dur-slow:0ms}\n}\n"
+        "/* A panel that stays dark in both themes, such as a terminal. */\n"
+        ".on-dark{\n  color-scheme:dark;\n" + _decls(DARK) + "}\n"
         "/* Brand images come in a dark and a light colourway; show the one that\n"
         "   matches the theme by the same rule the tokens follow. */\n"
         ".for-light{display:none}\n"
@@ -392,6 +385,7 @@ def files() -> dict[str, str]:
         "logo-animated.svg": lockup_h_svg("light", animated=True),
         "logo-animated-on-dark.svg": lockup_h_svg("dark", animated=True),
         "logo-banner.svg": banner_svg(),
+        "logo-hero.svg": hero_svg(),
         "app-icon.svg": app_icon_svg(),
         "favicon.svg": favicon_svg(),
         "tokens.css": tokens_css(),
@@ -413,15 +407,27 @@ def contrast_table() -> list[tuple[str, str, str, float]]:
     """(theme, text, ground, ratio) for every pair the pages set text in."""
     rows = []
     for theme, p in (("dark", DARK), ("light", LIGHT)):
-        for ink in ("ink", "ink2", "accent-text", "violet", "amber", "red"):
-            for ground in ("bg", "surface", "raised"):
-                rows.append((theme, ink, ground, contrast(p[ink], p[ground])))
-        rows.append((theme, "on-accent", "accent", contrast(p["on-accent"], p["accent"])))
-        rows.append(
-            (theme, "accent-text", "accent-wash", contrast(p["accent-text"], p["accent-wash"]))
-        )
-        rows.append((theme, "ink", "accent-wash", contrast(p["ink"], p["accent-wash"])))
+        pairs = [
+            (ink, ground)
+            for ink in ("ink", "ink2", "accent-text", "violet", "amber", "red")
+            for ground in ("bg", "surface", "raised", "sunken")
+        ]
+        pairs += [("on-accent", "accent"), ("on-accent", "accent-hover"), ("on-red", "red")]
+        pairs += [(ink, "accent-wash") for ink in ("accent-text", "ink", "ink2")]
+        pairs += [(ink, "amber-wash") for ink in ("amber", "ink")]
+        pairs += [(ink, "red-wash") for ink in ("red", "ink")]
+        rows += [(theme, ink, ground, contrast(p[ink], p[ground])) for ink, ground in pairs]
     return rows
+
+
+def component_table() -> list[tuple[str, str, str, float]]:
+    """The same, for what is not text: control edges, bars, focus rings and the logo."""
+    return [
+        (theme, part, ground, contrast(p[part], p[ground]))
+        for theme, p in (("dark", DARK), ("light", LIGHT))
+        for part in ("edge", "accent", "mark-open", "context", "weight", "violet", "amber", "red")
+        for ground in ("bg", "surface")
+    ]
 
 
 def check(name: str, text: str) -> None:
@@ -457,24 +463,31 @@ def shoot(page: str, out: pathlib.Path, w: int, h: int) -> None:
         )  # fmt: skip
 
 
-def raster() -> None:
-    """logo.gif: the animated SVG itself, once per frame on one page with its clock
-    stopped at that frame's time, shot as a contact sheet and cut apart by ffmpeg."""
+def stills(cells: str, count: int) -> str:
+    """Script that stops the clock of the i-th `cells` element at the i-th of `count`
+    moments through the loop. Works per group of `count`, so a page can hold many strips."""
+    return (
+        f"<script>document.querySelectorAll('{cells}').forEach((d,i)=>d.getAnimations("
+        f"{{subtree:true}}).forEach(a=>{{a.pause();"
+        f"a.currentTime=(i%{count})*{LOOP * 1000 / count:g}"
+        "}))</script>"
+    )
+
+
+def gif(name: str, body: str, css: str, vb: tuple[float, float], w: int, h: int, fps: int) -> None:
+    """The animated SVG itself, once per frame on one page with its clock stopped at that
+    frame's time, shot as a contact sheet and cut apart by ffmpeg."""
     if not shutil.which("ffmpeg"):
         sys.exit("brand --raster needs ffmpeg on PATH")
-    fps, w, h, cols = 20, 640, 220, 10
-    n = LOOP * fps
+    n, cols = LOOP * fps, 10
     rows = math.ceil(n / cols)
-    s = 4.4
-    vw = round(LOCKUP_W)
-    one = svg(vw * s, 32 * s, lockup_body("dark", animated=True), vb=f"0 0 {vw} 32")
+    one = svg(w, h, body, vb=f"0 0 {vb[0]:g} {vb[1]:g}")
     page = (
-        f"<style>{chosen().css}body{{margin:0;background:{DARK['bg']};display:grid;"
+        f"<style>{css}body{{margin:0;background:{DARK['bg']};display:grid;"
         f"grid-template-columns:repeat({cols},{w}px);grid-auto-rows:{h}px}}"
-        "div{display:grid;place-items:center;overflow:hidden}</style>"
+        "div{overflow:hidden}svg{display:block}</style>"
         + f"<div>{one}</div>" * n
-        + "<script>document.querySelectorAll('div').forEach((d,i)=>d.getAnimations({subtree:true})"
-        f".forEach(a=>{{a.pause();a.currentTime=i*{1000 / fps:g}}}))</script>"
+        + stills("div", n)
     )
     with tempfile.TemporaryDirectory() as tmp:
         png = pathlib.Path(tmp) / "sheet.png"
@@ -484,10 +497,20 @@ def raster() -> None:
                 ["ffmpeg", "-y", "-loglevel", "error", "-i", str(png), "-vf",
                  f"untile={cols}x{rows},setpts=N/({fps}*TB),split[a][b];"
                  "[a]palettegen=max_colors=48[p];[b][p]paletteuse=dither=none",
-                 "-r", str(fps), "-loop", "0", str(out / "logo.gif")],
+                 "-r", str(fps), "-loop", "0", str(out / name)],
                 check=True,
             )  # fmt: skip
-    print(f"brand: logo.gif, {n} frames at {fps} fps, {(OUTS[0] / 'logo.gif').stat().st_size} B")
+    print(f"brand: {name}, {n} frames at {fps} fps, {(OUTS[0] / name).stat().st_size} B")
+
+
+def raster() -> None:
+    """The GIFs, for places that refuse an SVG, and the social card."""
+    vw, s = round(LOCKUP_W), 4.4
+    pad = f'<g transform="translate({(640 / s - vw) / 2:.2f} {(220 / s - 32) / 2:.2f})">'
+    body = f"{pad}{lockup_body('dark', animated=True)}</g>"
+    gif("logo.gif", body, chosen().css, (640 / s, 220 / s), 640, 220, 20)
+    body, css = scene(960, 420, 9.5, named=False)
+    gif("logo-hero.gif", body, css, (960, 420), 960, 420, 15)
     card = ROOT / "site" / "assets" / "og-card.svg"
     if card.exists():
         shoot(f"<style>body{{margin:0}}svg{{display:block}}</style>{card.read_text()}",
@@ -495,40 +518,53 @@ def raster() -> None:
 
 
 def sheet() -> None:
-    """Every concept at 512, 128, 32 and 16 px, dark, light and one colour, with the word."""
-    art = SHEET / "concepts"
+    """Both rounds of concepts, at every size, dark, light, in one colour and with the word.
+    Round three also gets six moments of its animation."""
+    for name, concepts in (("concepts", marks.CONCEPTS), ("concepts3", marks3.CONCEPTS)):
+        contact_sheet(name, concepts)
+
+
+def contact_sheet(name: str, concepts: dict[str, Concept]) -> None:
+    art = SHEET / name
     art.mkdir(exist_ok=True)
-    rows = ""
-    for c in CONCEPTS.values():
-        for name, text in (
+    film = name == "concepts3"
+    rows = "".join(f"<style>{c.css}</style>" for c in concepts.values() if film)
+    for c in concepts.values():
+        for file, text in (
             (f"{c.name}.svg", mark_svg("dark", 256, c=c)),
             (f"{c.name}-on-light.svg", mark_svg("light", 256, c=c)),
             (f"{c.name}-animated.svg", mark_svg("dark", 256, animated=True, c=c)),
         ):
-            check(name, text)
-            (art / name).write_text(text)
+            check(file, text)
+            (art / file).write_text(text)
         rows += f"<section><h2>{c.title}<i>{c.name}</i></h2>"
         for ways, bg in ((("dark", "white"), DARK["bg"]), (("light", "black"), LIGHT["bg"])):
             big = svg(512, 512, mark_body(ways[0], c=c), vb="0 0 32 32")
             rows += f'<div style="background:{bg}">{big}<p>'
             for way in ways:
-                a, b, _ = WAYS[way]
                 rows += "<span>" + svg(128, 128, mark_body(way, c=c), vb="0 0 32 32")
-                for px in (32, 16):
-                    rows += svg(px, px, c.small(a, b), vb="0 0 32 32")
+                rows += svg(64, 64, mark_body(way, c=c), vb="0 0 32 32")
+                rows += svg(32, 32, c.small(*WAYS[way]), vb="0 0 32 32")
+                rows += svg(16, 16, (c.tiny or c.small)(*WAYS[way]), vb="0 0 32 32")
                 rows += "</span>" + lockup_h_svg(way, c=c)
             rows += "</p></div>"
+        if film:
+            still = svg(150, 150, mark_body("dark", True, c), vb="0 0 32 32")
+            rows += f'<div class="film" style="background:{DARK["bg"]}">'
+            rows += f"<b>{still}</b>" * 6 + "</div>"
         rows += "</section>"
     page = (
-        "<style>body{margin:0;background:#26292e;font:500 30px Geist,-apple-system,sans-serif;"
-        "color:#f2f3ee}section{display:grid;grid-template-columns:1fr 1fr;padding:22px 30px 10px}"
+        f"<style>body{{margin:0;background:{DARK['line']};color:{DARK['ink']};"
+        "font:500 30px Geist,-apple-system,sans-serif}"
+        "section{display:grid;grid-template-columns:1fr 1fr;padding:22px 30px 10px;gap:0}"
         "h2{grid-column:1/-1;font-size:34px;margin:0 0 14px}i{font:400 24px ui-monospace,monospace;"
         "opacity:.6;margin-left:18px}div{display:flex;gap:44px;padding:34px;align-items:center}"
-        "p{margin:0;display:grid;gap:22px}span{display:flex;align-items:end;gap:20px}</style>"
-        + rows
+        "p{margin:0;display:grid;gap:22px}span{display:flex;align-items:end;gap:20px}"
+        ".film{grid-column:1/-1;justify-content:space-between;padding:24px 60px;margin-top:4px}"
+        "</style>" + rows + stills(".film b", 6)
     )
-    shoot(page, SHEET / "concepts.png", 2060, 690 * len(CONCEPTS))
-    print(f"brand: {len(CONCEPTS)} concepts -> docs/brand/concepts.png, docs/brand/concepts/")
+    shoot(page, SHEET / f"{name}.png", 2060, (880 if film else 690) * len(concepts))
+    print(f"brand: {len(concepts)} concepts -> docs/brand/{name}.png, docs/brand/{name}/")
 
 
 def inject(path: pathlib.Path, a: str, b: str, body: str) -> None:
@@ -539,27 +575,116 @@ def inject(path: pathlib.Path, a: str, b: str, body: str) -> None:
 
 def app_mark() -> None:
     """The mark inside the app. It is inline, because the app's policy allows no image,
-    and it moves only while `data-busy` is set: a finished mark means nothing is running."""
+    and it moves while `data-busy` is set, and once under `data-done` when work ends. A
+    still mark means nothing is running."""
     c = chosen()
     body = (
         '<svg class="logo" viewBox="0 0 32 32" aria-hidden="true">'
-        f"{c.art('var(--violet-mark)', 'var(--mark-open)')}</svg>"
+        f"{c.art('var(--violet-mark)', 'var(--mark-open)', 'var(--ink)')}</svg>"
     )
     for slot in ("locked", "nav"):
         tag = f"gen:mark-{slot} -->"
         inject(APP / "workbench.html", f"<!-- {tag}", f"<!-- /{tag}", body)
-    css = re.sub(r"(^|[},])\.om-", r"\1[data-busy] .logo .om-", c.css)
+    css = ""
+    for state, rules in (("busy", c.work or c.css), ("done", c.done)):
+        css += re.sub(r"(^|[},])\.([a-z]{2}-)", rf"\1[data-{state}] .logo .\2", rules)
     css = css.replace("@keyframes", "\n@keyframes").strip()
     inject(APP / "workbench.css", "/* gen:mark */", "/* /gen:mark */", f"\n{css}\n")
+
+
+#: The app's name for a token, where it differs. The app was written first.
+APP_NAMES = {
+    "wash": "accent-wash",
+    "m-weights": "mark-open",
+    "m-context": "context",
+    "m-overhead": "weight",
+    "violet-mark": "violet",
+}
+APP_TOKENS = [
+    "bg",
+    "surface",
+    "raised",
+    "sunken",
+    "line",
+    "edge",
+    "ink",
+    "ink2",
+    "accent",
+    "accent-hover",
+    "on-accent",
+    "accent-text",
+    "wash",
+    "violet",
+    "amber",
+    "amber-wash",
+    "red",
+    "red-wash",
+    "m-weights",
+    "m-context",
+    "m-overhead",
+    "violet-mark",
+    "mark-open",
+]
+
+
+def app_tokens() -> str:
+    """Every app colour as `light-dark(light,dark)`, so neither theme can miss one."""
+
+    def both(name: str, alpha: tuple[float, float] | None = None) -> str:
+        pair = []
+        for i, pal in enumerate((LIGHT, DARK)):
+            # On a light page a raised card is white, and its shadow does the raising.
+            h = pal["surface" if (i, name) == (0, "raised") else name].lower()
+            if alpha:
+                h = f"rgb({' '.join(str(int(h[j : j + 2], 16)) for j in (1, 3, 5))}/{alpha[i]:g})"
+            pair.append(h)
+        return f"light-dark({','.join(pair)})"
+
+    out = "".join(f"  --{t}:{both(APP_NAMES.get(t, t))};\n" for t in APP_TOKENS)
+    return (
+        out
+        + f"  --glow:{both('accent-text', (0.12, 0.12))};\n"
+        + f"  --closed-light:{both('violet', (0.05, 0.06))};\n"
+        + f"  --open-light:{both('accent-text', (0.05, 0.05))};\n  "
+    )
+
+
+def apply_palette() -> None:
+    """The colours, in the three places that cannot read tokens.css: the app, whose policy
+    allows no other sheet, the terminal, and the brief, which is one file by design."""
+    inject(APP / "workbench.css", "/* gen:palette */", "/* /gen:palette */", f"\n{app_tokens()}")
+    body = "".join(f'    "{k}": "{v.lower()}",\n' for k, v in PALETTE.terminal().items())
+    inject(APP / "term.py", "# gen:palette", "# /gen:palette", f"\n{body}    ")
+
+    def brief(p: dict[str, str]) -> str:
+        names = dict(bg="bg", card="surface", ink="ink", muted="ink2", line="line-strong")
+        names |= dict(good="accent-text", bad="red", warn="amber")
+        return ":root{" + ";".join(f"--{k}:{p[v].lower()}" for k, v in names.items()) + "}"
+
+    css = f"\n{brief(LIGHT)}\n@media(prefers-color-scheme:dark){{{brief(DARK)}}}\n"
+    inject(APP / "brief.py", "/* gen:palette */", "/* /gen:palette */", css)
+    readme = ROOT / "README.md"
+    readme.write_text(
+        re.sub(
+            r"(badge/(?:status-beta|tests-\d+)-)[0-9A-F]{6}",
+            lambda m: m[1] + LIGHT["accent"][1:],
+            readme.read_text(),
+        )
+    )
 
 
 def main() -> None:
     ap = argparse.ArgumentParser(description="Generate onpar's brand files.")
     ap.add_argument("--concept", choices=CONCEPTS, help="switch the logo to this concept")
-    ap.add_argument("--raster", action="store_true", help="also logo.gif and og.png")
-    ap.add_argument("--sheet", action="store_true", help="the contact sheet of every concept")
+    ap.add_argument("--palette", choices=PALETTES, help="switch every colour to this palette")
+    ap.add_argument("--raster", action="store_true", help="also the GIFs and og.png")
+    ap.add_argument("--sheet", action="store_true", help="the contact sheets of every concept")
     ap.add_argument("--contrast", action="store_true", help="print the contrast table")
     args = ap.parse_args()
+    if args.palette and args.palette != PALETTE.name:
+        # The colours are read at import, here and in the scripts below, so start again.
+        PALETTE_CHOICE.write_text(args.palette + "\n")
+        os.execv(sys.executable, [sys.executable, __file__, *sys.argv[1:]])
     if args.concept:
         CHOICE.write_text(args.concept + "\n")
     out = files()
@@ -573,22 +698,29 @@ def main() -> None:
             check(name, (d / name).read_text())
     check("favicon.svg", FAVICON.read_text())
     app_mark()
+    apply_palette()
     failed = [r for r in contrast_table() if r[3] < 4.5]
     assert not failed, f"below WCAG AA: {failed}"
-    for theme, pal in (("dark", DARK), ("light", LIGHT)):
-        for part in ("violet", "mark-open"):
-            assert contrast(pal[part], pal["bg"]) >= 3, f"{theme}: {part} is too faint for a logo"
+    faint = [r for r in component_table() if r[3] < 3]
+    assert not faint, f"too faint for a control, a bar or the logo: {faint}"
     print(f"brand: {chosen().name}, {len(out)} files -> "
           + ", ".join(str(d.relative_to(ROOT)) for d in OUTS))  # fmt: skip
     if args.contrast:
-        for theme, ink, ground, ratio in contrast_table():
-            print(f"  {theme:<6} {ink:<12} on {ground:<12} {ratio:5.2f}:1")
-    if args.concept:  # everything else that carries the mark
+        for need, rows in ((4.5, contrast_table()), (3, component_table())):
+            print(f"  {PALETTE.name}: at least {need} to 1")
+            for theme, ink, ground, ratio in rows:
+                print(f"  {theme:<6} {ink:<12} on {ground:<12} {ratio:5.2f}:1")
+    if args.concept or args.palette:  # everything else that carries the mark or a colour
         import diagrams
+        import illustrations
         import shots
 
+        illustrations.main()
         shots.main()
-        diagrams.og_card()
+        if args.palette:
+            subprocess.run([sys.executable, str(ROOT / "tools" / "diagrams.py")], check=True)
+        else:
+            diagrams.og_card()
     if args.raster:
         raster()
     if args.sheet:

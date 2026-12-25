@@ -51,6 +51,9 @@ from dataclasses import dataclass, field
 from html import escape
 from typing import Any
 
+sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
+from brand import DARK
+
 ROOT = pathlib.Path(__file__).resolve().parents[1]
 MEDIA = ROOT / "site" / "assets" / "demos"
 TEXT = ROOT / "docs" / "assets" / "demos"
@@ -392,7 +395,7 @@ class Screen:
             cells = [*line]
             if i == self.y:
                 cells += [(" ", "")] * (self.x + 1 - len(cells))
-                cells[self.x : self.x + 1] = [(cells[self.x][0], "background:#C8F53C")]
+                cells[self.x : self.x + 1] = [(cells[self.x][0], f"background:{DARK['accent']}")]
             row, at = "", 0
             while at < len(cells):
                 ch, style = cells[at]
@@ -483,15 +486,16 @@ def terminal_page(title: str) -> str:
     ).decode()
     return f"""<!doctype html><meta charset=utf-8><style>
 @font-face{{font-family:GM;src:url(data:font/woff2;base64,{font});font-weight:100 900}}
-*{{box-sizing:border-box;margin:0}}body{{background:#0B0C0E;height:100vh;overflow:hidden}}
-#w{{height:100vh;color:#F2F3EE;font:500 20px/25px GM,Menlo,monospace;
+*{{box-sizing:border-box;margin:0}}body{{background:{DARK['bg']};height:100vh;overflow:hidden}}
+#w{{height:100vh;color:{DARK['ink']};font:500 20px/25px GM,Menlo,monospace;
 display:flex;flex-direction:column}}
-#b{{height:44px;flex:none;border-bottom:1px solid #26292E;background:#131518;color:#A0A69B;
-font-size:15px;line-height:44px;padding:0 60px;display:flex;justify-content:space-between}}
+#b{{height:44px;flex:none;border-bottom:1px solid {DARK['line']};background:{DARK['surface']};
+color:{DARK['ink2']};font-size:15px;line-height:44px;padding:0 60px;
+display:flex;justify-content:space-between}}
 #t{{padding:9px 60px;white-space:pre}}#t div{{height:25px}}
 .c{{display:inline-block;width:1ch;height:25px;vertical-align:top;overflow:visible}}
-#x{{color:#0B0C0E;background:#FFB547;border-radius:6px;padding:0 12px;line-height:28px;margin:8px 0;
-font-weight:700;visibility:hidden}}</style>
+#x{{color:{DARK['bg']};background:{DARK['amber']};border-radius:6px;padding:0 12px;
+line-height:28px;margin:8px 0;font-weight:700;visibility:hidden}}</style>
 <div id=w><div id=b><span>{escape(title)}</span><span id=x></span></div><div id=t></div></div>"""
 
 
@@ -535,14 +539,17 @@ def film_terminal(chrome: Chrome, film: Film, shell: Shell) -> None:
 # --------------------------------------------------------------------------- #
 
 #: Runs before the page's own script. Draws on top; reads and changes nothing of the page.
-OVERLAY = """
+OVERLAY = re.sub(
+    "@(\\w+)@",
+    lambda m: DARK[m[1]],
+    """
 (() => { if (window.__demo) return; const N='http://www.w3.org/2000/svg';
 const make = () => {
   const c=document.createElementNS(N,'svg'); c.setAttribute('viewBox','0 0 28 28');
   c.setAttribute('aria-hidden','true');
   const p=document.createElementNS(N,'path');
   p.setAttribute('d','M4 2l18 11-8 2-4 8z'); p.setAttribute('fill','#fff');
-  p.setAttribute('stroke','#0B0C0E'); p.setAttribute('stroke-width','1.6'); c.append(p);
+  p.setAttribute('stroke','@bg@'); p.setAttribute('stroke-width','1.6'); c.append(p);
   const box=document.createElement('div'); box.popover='manual'; box.append(c);
   Object.assign(box.style,{position:'fixed',inset:'0 auto auto 0',margin:0,padding:0,border:0,
     background:'none',overflow:'visible',pointerEvents:'none',width:'30px',height:'30px',
@@ -551,8 +558,8 @@ const make = () => {
     filter:'drop-shadow(0 2px 4px rgba(0,0,0,.5))'});
   const badge=document.createElement('div'); badge.popover='manual';
   Object.assign(badge.style,{position:'fixed',inset:'auto auto 18px 50%',margin:0,border:0,
-    transform:'translateX(-50%)',padding:'8px 16px',borderRadius:'8px',background:'#FFB547',
-    color:'#0B0C0E',font:'600 16px system-ui',pointerEvents:'none'});
+    transform:'translateX(-50%)',padding:'8px 16px',borderRadius:'8px',background:'@amber@',
+    color:'@bg@',font:'600 16px system-ui',pointerEvents:'none'});
   document.body.append(box,badge); box.showPopover();
   let top=null;
   const lift=()=>{const d=document.querySelector('dialog[open]');
@@ -562,14 +569,15 @@ const make = () => {
     box.style.transform=`translate(${e.clientX-4}px,${e.clientY-2}px)`},true);
   addEventListener('mousedown',e=>{const r=document.createElement('div');
     Object.assign(r.style,{position:'absolute',left:'-16px',top:'-18px',width:'40px',height:'40px',
-      borderRadius:'99px',border:'3px solid #C8F53C'}); box.append(r);
+      borderRadius:'99px',border:'3px solid @accent@'}); box.append(r);
     r.animate([{transform:'scale(.2)',opacity:1},{transform:'scale(1.5)',opacity:0}],
       {duration:550,easing:'ease-out'}).onfinish=()=>r.remove()},true);
   window.__demo={fast:n=>{badge.textContent=n?`waiting, sped up ×${n}`:'';
     n?badge.showPopover():badge.hidePopover()}};
 };
 document.body ? make() : addEventListener('DOMContentLoaded',make); })()
-"""
+""",
+)
 
 #: The element a step names: a CSS selector, or `tag:has text` as "button~Measure speed".
 FIND = """(q=>{const [css,word]=q.split('~');
