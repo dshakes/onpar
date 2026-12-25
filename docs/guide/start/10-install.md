@@ -1,16 +1,38 @@
-# Install, and see what this machine can run
-
-You need Python 3.11 or newer. Nothing else: the sizing half of onpar has zero
-runtime dependencies, so the first command runs before anything is installed.
+# Start with `onpar`
 
 ```bash
-uvx --from onpar onpar fit
+uvx --from onpar onpar
 ```
 
-That reads the machine it is on and prints every catalogue model that fits at
-the default context and concurrency, with the arithmetic one flag away. The
-`--from onpar` is not optional: the distribution and the command share a name,
-and `uvx` needs to be told which is which.
+That is the whole first step. It needs Python 3.11 or newer and nothing else. The
+`--from onpar` is not optional: the package and the command share a name, and
+`uvx` needs to be told which is which.
+
+onpar says what your computer is, asks what you want to build, and four agents
+plan it while you watch:
+
+1. **Profiler** works out what your sentence asks for.
+2. **Scout** checks every model against this computer.
+3. **Tuner** chooses how to run it.
+4. **Critic** looks for what is not proven.
+
+This is a real run. The person typed `1`, then `5`:
+
+<!-- run: start-interactive -->
+
+The agents are arithmetic and tables. No language model is asked and nothing you
+type leaves your computer. If you pick "start" and the model is not here yet, onpar
+asks huggingface.co how big it is, tells you, and waits for a yes. Until you pick
+something, nothing starts, opens or downloads.
+
+You know the trade? `onpar start --technical` gives the same plan in tokens a
+second, with the settings and the arithmetic.
+
+In a script or a CI step it never waits for an answer. It prints this and exits 0,
+or 1 when no model fits the machine at all. `onpar start --json` is the same as one
+object:
+
+<!-- run: start -->
 
 ## Put it on your PATH
 

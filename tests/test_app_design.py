@@ -11,6 +11,7 @@ from __future__ import annotations
 import json
 import re
 from html.parser import HTMLParser
+from pathlib import Path
 from types import SimpleNamespace
 
 import pytest
@@ -118,7 +119,9 @@ def test_the_page_has_landmarks_and_one_heading_per_screen(page):
             if e.tag == "h1" and any(a.attrs.get("data-screen") == name for a in e.up)
         ]
         assert len(inside) == 1, name
-    live = {e.attrs["id"]: e.attrs.get("role") for e in page if e.attrs.get("role")}
+    live = {
+        e.attrs["id"]: e.attrs.get("role") for e in page if "role" in e.attrs and "id" in e.attrs
+    }
     assert live["alert"] == "alert" and live["toasts"] == "status"
 
 
@@ -193,26 +196,61 @@ def test_text_and_edges_meet_wcag_aa(theme):
     t = {k: v[theme] for k, v in _themes().items() if v[theme].startswith("#")}
     assert _contrast("#000000", "#ffffff") == pytest.approx(21)
     grounds = ("bg", "surface", "raised", "sunken")
-    for text in ("ink", "ink2", "good", "warn", "bad", "accent"):
+    for text in ("ink", "ink2", "accent-text", "violet", "amber", "red"):
         for ground in grounds:
             assert _contrast(t[text], t[ground]) >= 4.5, (text, ground)
     for text, ground in (
-        *(("on-accent", "accent"), ("on-accent", "accent-hover"), ("accent", "wash")),
-        *(("ink", "wash"), ("ink2", "wash"), ("ink", "warn-wash"), ("ink", "bad-wash")),
-        *(("warn", "warn-wash"), ("bad", "bad-wash")),
+        *(("on-accent", "accent"), ("on-accent", "accent-hover")),
+        *(("accent-text", "wash"), ("ink", "wash"), ("ink2", "wash")),
+        *(("ink", "amber-wash"), ("amber", "amber-wash"), ("ink", "red-wash"), ("red", "red-wash")),
     ):
         assert _contrast(t[text], t[ground]) >= 4.5, (text, ground)
     # Field edges, bars and the focus ring need 3:1 against what they sit on.
-    for mark in ("edge", "accent", "amber", "m-weights", "m-context", "m-overhead"):
+    for mark in ("edge", "accent-text", "violet", "amber", "m-weights", "m-context", "m-overhead"):
         for ground in ("bg", "surface"):
             assert _contrast(t[mark], t[ground]) >= 3, (mark, ground)
 
 
 def test_motion_is_optional_and_focus_is_visible():
     assert "@media (prefers-reduced-motion:reduce)" in CSS
-    assert ":focus-visible{outline:3px solid var(--accent)" in CSS
+    assert ":focus-visible{outline:3px solid var(--accent-text)" in CSS
     # The goal field hides its own ring because the bar around it draws one.
     assert "#ask:focus-within{outline:3px solid" in CSS
+
+
+def test_a_colour_means_one_thing():
+    """Green is open, fits, measured; violet is the paid model; amber is an estimate or
+    not proven; red is refused. The page picks a class, so the classes are what to hold."""
+    kinds = dict(re.findall(r"(\w+): \['\w+', '[^']+', '(\w+)'\]", JS))
+    assert kinds["estimate"] == "est" and kinds["measured"] == "good"
+    assert kinds["unusable"] == "bad" and kinds["fits"] == "good" and kinds["no"] == "bad"
+    assert ".est{color:var(--amber)}" in CSS and ".good{color:var(--accent-text)}" in CSS
+    assert ".meter i.closed{background:var(--violet)}" in CSS
+    # Violet appears where the closed model does and nowhere else.
+    assert CSS.count("var(--violet)") == 2
+
+
+def test_the_mark_moves_only_while_something_works():
+    assert CSS.count("drift 1.4s") == 1 and "[data-busy] .logo .wave{" in CSS
+    assert "dataset.busy = ''" in JS and "delete document.documentElement.dataset.busy" in JS
+
+
+def test_every_everyday_choice_and_agent_has_an_icon():
+    from onpar import start
+
+    for name in [u.value for u, *_ in start.CHOICES] + [role for role, *_ in start.AGENTS]:
+        assert re.search(rf"\b{name}: \['[a-z]+', '", JS), name
+
+
+def test_both_wordings_are_written_and_the_switch_says_which(page):
+    assert ":root:not([data-words=technical]) .tech-only,[data-words=technical] .plain-only" in CSS
+    pressed = {e.attrs["id"] for e in page if "aria-pressed" in e.attrs}
+    assert pressed == {"plain", "technical"}
+    from onpar import advise
+
+    source = Path(advise.__file__).read_text().split("def reconcile", 1)[0]
+    ids = set(re.findall(r'id="([a-z-]+)"', source))
+    assert ids and ids <= set(app.PLAIN_ADVICE), "advice with no plain wording"
 
 
 # --- the figures the page draws ---------------------------------------------------------

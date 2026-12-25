@@ -9,7 +9,6 @@
 <body>
 <!-- Every icon, once. The page draws one by pointing a <use> at it. -->
 <svg class="sprite" aria-hidden="true" width="0" height="0">
-  <symbol id="i-mark" viewBox="0 0 64 64"><rect class="mark-bar" x="4" y="8" width="56" height="8" rx="2"/><rect class="mark-a" x="8" y="24" width="20" height="32" rx="2"/><rect class="mark-b" x="36" y="24" width="20" height="32" rx="2"/></symbol>
   <symbol id="i-home" viewBox="0 0 24 24"><path d="M4 11l8-7 8 7v8a1 1 0 0 1-1 1h-4v-6H9v6H5a1 1 0 0 1-1-1z"/></symbol>
   <symbol id="i-explore" viewBox="0 0 24 24"><rect x="4" y="4" width="7" height="7" rx="1.5"/><rect x="13" y="4" width="7" height="7" rx="1.5"/><rect x="4" y="13" width="7" height="7" rx="1.5"/><rect x="13" y="13" width="7" height="7" rx="1.5"/></symbol>
   <symbol id="i-download" viewBox="0 0 24 24"><path d="M12 4v11m-4.5-4.5L12 15l4.5-4.5M5 20h14"/></symbol>
@@ -30,11 +29,17 @@
   <symbol id="i-search" viewBox="0 0 24 24"><circle cx="11" cy="11" r="6"/><path d="M15.5 15.5L20 20"/></symbol>
   <symbol id="i-unknown" viewBox="0 0 24 24"><path d="M9 9.5a3 3 0 1 1 4.5 2.6c-1 .6-1.5 1.1-1.5 2.4m0 3v.1"/></symbol>
   <symbol id="i-estimate" viewBox="0 0 24 24"><path d="M5 10c2.5-3 4.5-2 7 0s4.5 3 7 0M5 16c2.5-3 4.5-2 7 0s4.5 3 7 0"/></symbol>
+  <symbol id="i-agent" viewBox="0 0 24 24"><path d="M12 3v3M6 8h12a2 2 0 0 1 2 2v7a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2v-7a2 2 0 0 1 2-2zM9 12.5v1.5m6-1.5v1.5"/></symbol>
+  <symbol id="i-doc" viewBox="0 0 24 24"><path d="M7 3.5h7l4 4V20a.5.5 0 0 1-.5.5h-10.5a.5.5 0 0 1-.5-.5V4a.5.5 0 0 1 .5-.5zM14 3.5V8h4M9.5 12.5h5m-5 3.5h5"/></symbol>
+  <symbol id="i-rows" viewBox="0 0 24 24"><rect x="3.5" y="5" width="17" height="14" rx="2"/><path d="M3.5 10h17m-17 4.5h17M10 10v9"/></symbol>
+  <symbol id="i-voice" viewBox="0 0 24 24"><path d="M4.5 10v4m3.750-7v10M12 4v16m3.750-13v10m3.750-7v4"/></symbol>
+  <symbol id="i-night" viewBox="0 0 24 24"><path d="M19.5 14.5A8 8 0 0 1 9.5 4.5a8 8 0 1 0 10 10z"/></symbol>
 </svg>
+<template id="ripple"><svg class="ripple" viewBox="0 0 200 14" preserveAspectRatio="xMinYMid slice" aria-hidden="true"><path d="M0 7q5-8 10 0t10 0 10 0 10 0 10 0 10 0 10 0 10 0 10 0 10 0 10 0 10 0 10 0 10 0 10 0 10 0 10 0 10 0 10 0 10 0 10 0 10 0 10 0 10 0"/></svg></template>
 <template id="icon"><svg class="icon" aria-hidden="true"><use href="#i-wait"/></svg></template>
 
 <section id="locked" hidden>
-  <svg class="icon logo" aria-hidden="true"><use href="#i-mark"/></svg>
+  <svg class="logo" viewBox="0 0 32 32" aria-hidden="true"><rect x=".5" y=".5" width="31" height="31" rx="7.5"/><path class="level" d="M7 12h18"/><path class="flat" d="M7 21h18"/><svg x="5.5" y="14" width="21" height="14" viewBox="5.5 14 21 14"><path class="wave" d="M-2 21q2.25-4 4.5 0t4.5 0 4.5 0 4.5 0 4.5 0 4.5 0 4.5 0 4.5 0 4.5 0"/></svg></svg>
   <h1>This page needs its key</h1>
   <p>onpar makes a new key each time it starts and puts it in the address it opens.
      This address has none, so nothing here can answer.</p>
@@ -42,10 +47,10 @@
      open it again, or run <code>onpar ui</code> and use the address it prints.</p>
 </section>
 
-<div id="frame" data-at="home" hidden>
+<div id="frame" hidden>
   <a class="skip" href="#main">Skip to the screen</a>
   <nav aria-label="Screens">
-    <span class="brand"><svg class="icon logo" aria-hidden="true"><use href="#i-mark"/></svg>onpar</span>
+    <span class="brand"><svg class="logo" viewBox="0 0 32 32" aria-hidden="true"><rect x=".5" y=".5" width="31" height="31" rx="7.5"/><path class="level" d="M7 12h18"/><path class="flat" d="M7 21h18"/><svg x="5.5" y="14" width="21" height="14" viewBox="5.5 14 21 14"><path class="wave" d="M-2 21q2.25-4 4.5 0t4.5 0 4.5 0 4.5 0 4.5 0 4.5 0 4.5 0 4.5 0 4.5 0"/></svg></svg>onpar</span>
     <button data-go="home"><svg class="icon" aria-hidden="true"><use href="#i-home"/></svg>Home</button>
     <button data-go="explore"><svg class="icon" aria-hidden="true"><use href="#i-explore"/></svg>Explore</button>
     <button data-go="download"><svg class="icon" aria-hidden="true"><use href="#i-download"/></svg>Download</button>
@@ -57,25 +62,30 @@
   </nav>
 
   <header>
-    <div id="command">
-      <p class="hero">What do you want to do?</p>
-      <form id="ask" role="search">
-        <svg class="icon" aria-hidden="true"><use href="#i-search"/></svg>
-        <label for="goal" class="sr">Say what you want to do</label>
-        <input id="goal" autocomplete="off" spellcheck="false" maxlength="2000"
-               placeholder="Say it in your own words">
-        <kbd id="shortcut" aria-hidden="true"></kbd>
-        <button id="plan-it">Make a plan</button>
-      </form>
-      <div id="chips" role="group" aria-label="Examples">
-        <button type="button" class="chip">Run the best model that fits</button>
-        <button type="button" class="chip">Why is it slow?</button>
-        <button type="button" class="chip">What would it cost me?</button>
-        <button type="button" class="chip">Is it good enough?</button>
+    <div id="bar">
+      <div id="command">
+        <form id="ask" role="search">
+          <svg class="icon" aria-hidden="true"><use href="#i-search"/></svg>
+          <label for="goal" class="sr">Say what you want to build or do</label>
+          <input id="goal" autocomplete="off" spellcheck="false" maxlength="2000"
+                 placeholder="Say it in your own words, like: a helpdesk bot for 20 people">
+          <kbd id="shortcut" aria-hidden="true"></kbd>
+          <button id="plan-it">Plan it</button>
+        </form>
+        <div id="chips" role="group" aria-label="Examples">
+          <button type="button" class="chip">Run the best model that fits</button>
+          <button type="button" class="chip">Why is it slow?</button>
+          <button type="button" class="chip">What would it cost me?</button>
+          <button type="button" class="chip">Is it good enough?</button>
+        </div>
       </div>
     </div>
     <div class="corner">
       <button id="lamp" class="quiet" type="button" aria-label="Nothing running. Open Deploy"></button>
+      <div class="seg" role="group" aria-label="Wording">
+        <button id="plain" type="button" aria-pressed="true">Plain</button>
+        <button id="technical" type="button" aria-pressed="false">Technical</button>
+      </div>
       <button id="theme" class="quiet square" type="button" aria-label="Switch between light and dark"><svg class="icon" aria-hidden="true"><use href="#i-theme"/></svg></button>
     </div>
   </header>
@@ -84,16 +94,31 @@
     <div id="alert" role="alert" hidden></div>
 
     <section data-screen="home" aria-labelledby="t-home" hidden>
-      <h1 id="t-home">This computer</h1>
+      <div id="welcome" class="hero">
+        <h1 id="t-home">What do you want to build?</h1>
+        <p id="machine"></p>
+        <div id="hero-bar"></div>
+      </div>
+      <div id="choices" role="group" aria-label="Everyday choices"></div>
+      <section id="crew" aria-labelledby="crew-title" hidden>
+        <div class="bar"><h2 id="crew-title"></h2>
+          <button id="again" class="quiet small" type="button">Start over</button></div>
+        <ol id="agents" aria-label="The agents, in the order they work"></ol>
+        <p id="crew-said" class="sr" role="status"></p>
+        <div id="result"></div>
+      </section>
+      <section id="here" aria-label="This computer">
       <div class="two">
-        <section aria-labelledby="t-next"><h2 id="t-next">Do this next</h2><div id="next"></div></section>
+        <section aria-labelledby="t-next"><h2 id="t-next">Ready to go now</h2><div id="next"></div></section>
         <section aria-labelledby="t-now"><h2 id="t-now">Running now</h2><div id="running-now"></div></section>
       </div>
+      <h2>This computer</h2>
       <div id="tiles" class="tiles"></div>
       <h2>Models already on this computer</h2>
       <div id="disk"></div>
       <h2>Privacy</h2>
       <div id="posture"></div>
+      </section>
     </section>
 
     <section data-screen="explore" aria-labelledby="t-explore" hidden>

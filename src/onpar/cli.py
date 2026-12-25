@@ -8,6 +8,7 @@ import json
 import math
 import os
 import pathlib
+import shlex
 import sys
 import textwrap
 from collections.abc import Callable
@@ -2805,82 +2806,32 @@ def cmd_upgrade(args: argparse.Namespace) -> int:
     return 0
 
 
-def _converse(parser: argparse.ArgumentParser) -> int:
-    """A bare `onpar`: one question at a time, until there is an answer.
+def cmd_start(args: argparse.Namespace) -> int:
+    """A bare `onpar`: say what this computer is, ask what to build, plan it, offer a start.
 
-    `session.py` has been a complete multi-turn engine the whole time, and the
-    browser has used it since the workbench conversation landed. The CLI — the
-    surface most people meet first — still answered a bare invocation with an
-    argparse error listing twenty-six verbs.
-
-    **Only when stdin is a terminal.** A bare `onpar` in a script, a
-    Dockerfile or a CI step must keep failing exactly as it did rather than
-    blocking forever on a read: a command that hangs in CI is a worse first
-    minute than a usage error, and it is the kind of change that is discovered
-    at 3am by someone who did not make it.
+    **It asks only when a person can answer.** With no terminal on both ends it prints
+    the machine and the commands to run next, and exits: a command that waits for input
+    in a Dockerfile or a CI step hangs the build.
     """
-    if not sys.stdin.isatty():
-        parser.print_usage(sys.stderr)
-        print(
-            f"{parser.prog}: error: the following arguments are required: cmd",
-            file=sys.stderr,
-        )
-        return 2
+    from . import start
 
-    from .session import Session
-
-    def show(text: str) -> None:
-        """Indent every line, not just the first.
-
-        Indenting the first line alone left `answer()`'s block ragged — MODEL at
-        six spaces and MACHINE at four — which reads as a rendering bug in the
-        one output a user is meant to copy.
-        """
-        print("\n" + "\n".join(f"  {line}" if line.strip() else "" for line in text.splitlines()))
-
-    session = Session()
-    print("\n  Describe what you are building. `q` to stop with the answer so far.\n")
-
-    def leave(code: int = 0) -> int:
-        """Hand over the best answer available, or admit there is not one.
-
-        Leaving before describing anything printed "No machine chosen yet",
-        which is not an answer and reads like a failure. Nothing was asked, so
-        nothing is owed — say that instead.
-        """
-        if session.hw is None:
-            print("\n  Nothing described yet, so there is nothing to answer.\n")
-        else:
-            show(session.answer())
+    hw = hardware.detect()
+    if args.json or not (sys.stdin.isatty() and sys.stdout.isatty()):
+        return start.overview(hw, as_json=args.json)
+    code, argv = start.guide(hw, technical=args.technical)
+    if argv is None:
         return code
-
-    try:
-        # The description is read *before* the first step. Stepping first
-        # produced a full plan on defaults and a follow-up question before the
-        # user had said anything — an odd thing to do directly under a prompt
-        # asking them what they are building.
-        said = input("  > ").strip()
-        while True:
-            if said.lower() in {"q", "quit", "exit"}:
-                return leave()
-            turn = session.turn(said, detect_hardware=session.hw is None)
-            show(turn.render())
-            if turn.done:
-                return 0
-            said = input("\n  > ").strip()
-    except EOFError:
-        # Stdin closed mid-conversation. The answer so far is still worth
-        # printing — a session you can interrupt and still walk away with
-        # something is the whole difference from a wizard.
-        return leave()
-    except KeyboardInterrupt:
-        return leave(130)
+    print(f"\n  $ onpar {shlex.join(argv)}", flush=True)
+    p = build_parser()
+    return _styled(p, p.parse_args(argv))
 
 
 #: The seven stages in the order they are run, for `--help`. Twenty-seven
 #: verbs in a flat list told a new user nothing about where to start; the
 #: first-run audit's second-worst finding.
 LOOP_HELP = """\
+new here? run `onpar`. It asks what you want to build and plans it with you.
+
 the loop, in order — start with `onpar fit`, it needs nothing:
 
   ③ fit       what runs here, with the arithmetic        onpar fit
@@ -2895,8 +2846,6 @@ the loop, in order — start with `onpar fit`, it needs nothing:
   label       grade the judge's comparisons, blind       onpar label judged.jsonl
   learn       inference curriculum on this machine's numbers  onpar learn
   learn       pick a track:                              onpar learn basics
-
-Or describe what you are building: `onpar` with no verb asks only what it needs to.
 """
 
 
@@ -2933,12 +2882,27 @@ def build_parser() -> argparse.ArgumentParser:
         action=_VersionAction,
         help="show program's version number and exit",
     )
-    # Not required: a bare `onpar` opens a conversation instead of printing
-    # an argparse error over a list of twenty-six verbs, which is a bad first
-    # minute for someone who has just installed this and does not yet know
-    # which verb they want. `_converse` reproduces the old behaviour exactly
-    # when stdin is not a terminal, so nothing scripted changes.
+    # Not required: a bare `onpar` is `onpar start`, because an argparse error over
+    # a list of verbs is a bad first minute for someone who does not yet know which
+    # verb they want.
     sub = p.add_subparsers(dest="cmd")
+    st = sub.add_parser("start", help="say what you want to build; the same as a bare `onpar`")
+    wording = st.add_mutually_exclusive_group()
+    wording.add_argument(
+        "--plain",
+        action="store_false",
+        dest="technical",
+        help="everyday words, no flags or jargon (the default)",
+    )
+    wording.add_argument(
+        "--technical", action="store_true", help="show the arithmetic and the exact commands"
+    )
+    st.add_argument(
+        "--json",
+        action="store_true",
+        help="this machine and what to run next, as one JSON object; asks nothing",
+    )
+    st.set_defaults(fn=cmd_start, technical=False)
     v = sub.add_parser("version", help="print the installed version")
     v.add_argument("--json", action="store_true", help="machine-readable")
     v.set_defaults(fn=cmd_version)
@@ -3844,7 +3808,7 @@ def main(argv: list[str] | None = None) -> int:
     p = build_parser()
     args = p.parse_args(argv)
     if getattr(args, "cmd", None) is None:
-        return _converse(p)
+        args = p.parse_args(["start"])
     try:
         return _styled(p, args)
     # RuntimeError included: `desktop.install()` documents and raises it on any
