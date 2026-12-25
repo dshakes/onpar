@@ -135,7 +135,7 @@ const FIT = {fits: ['check', 'Fits', 'good'], change: ['change', 'Fits with a ch
 const tag = ([name, word, cls]) => h('span', {class: `tag ${cls}`}, icon(name), word);
 
 const fig = (label, value, unit, kind, more) => h('div', {class: 'fig'}, h('span', {class: 'label'}, label),
-  h('b', {class: /^[~?\d.,$]*$/.test(value) || String(value).length < 7 ? '' : 'words'}, value, unit ? h('small', {}, unit) : null), kind ? tag(KIND[kind]) : null, more ? h('span', {class: 'dim'}, more) : null);
+  h('b', {class: /^[~?\d.,$]*$/.test(value) || String(value).length < 7 ? '' : 'words'}, value, unit ? [' ', h('small', {}, unit)] : null), kind ? tag(KIND[kind]) : null, more ? h('span', {class: 'dim'}, more) : null);
 /* A token is about three quarters of a word, which is the unit a person can picture. */
 const words = rate => Math.round(rate * 0.75);
 const speedFig = rate => fig('Speed, one request', rate == null ? '?' : `~${Math.round(rate)}`, 'tokens/s', rate == null ? 'unknown' : 'estimate',
@@ -278,8 +278,15 @@ function go(name) {
   $('setup').dataset.for = name;
   $('tuning').open = name === 'explore';
   $('main').scrollTop = 0;
+  if (hello) keepFocus($('main'));  // not as the page opens
   paint();
   return LOAD[name]?.().catch(complain);
+}
+/* The button just pressed may be on a screen that is now hidden. Without this the
+   keyboard, and a screen reader, would start again from the top of the page. */
+function keepFocus(to) {
+  const at = document.activeElement;
+  if (!at || at === document.body || !at.getClientRects().length) to.focus({preventScroll: true});
 }
 
 const setup = () => Object.fromEntries(new FormData($('setup')));
@@ -477,6 +484,7 @@ async function agents(goal, title) {
   $('crew').hidden = false;
   placeBar();
   $('crew-title').textContent = title || goal;
+  $('crew-title').focus({preventScroll: true});
   put('result', h('p', {class: 'soon'}, 'Your plan appears here'));
   const cards = Object.fromEntries(hello.agents.map(a => [a.role, {...a, state: 'waiting'}]));
   const draw = () => put('agents', Object.values(cards).map(agentCard));
@@ -498,6 +506,7 @@ async function agents(goal, title) {
       if (mine !== playing) return;  // started over, or asked something else
     }
     put('result', result.ok ? planCard(result, took) : refusalCard(result));
+    $('crew-said').textContent = result.ok ? `Plan ready: ${result.name}. Not proven yet.` : `Not on this computer. ${result.plain}`;
   } catch (e) {
     if (mine === playing) startOver();
     throw e;
@@ -510,6 +519,7 @@ function startOver() {
   $('crew').hidden = true;
   placeBar();
   closePlan();
+  keepFocus($('goal'));
   paint();
 }
 
@@ -517,11 +527,11 @@ function agentCard(a) {
   const over = a.state === 'done' || a.state === 'blocked';
   const doubt = a.role === 'critic' && a.state === 'done';
   return h('li', {class: 'agent', 'data-state': a.state, 'data-role': a.role},
-    h('div', {class: 'top'}, h('span', {class: 'face'}, icon(AGENT_ICON[a.role][0])), h('div', {}, h('h3', {}, a.name), h('span', {}, SAY[a.state]))),
+    h('div', {class: 'top'}, h('span', {class: 'face'}, icon(AGENT_ICON[a.role][0])), h('div', {}, h('h2', {class: 'title'}, a.name), h('span', {}, SAY[a.state]))),
     over ? h('p', {}, both(a.plain, ticks(a.technical))) : p(a.job),
     h('div', {class: 'foot'}, a.state === 'working' ? $('ripple').content.firstElementChild.cloneNode(true) : null,
       a.state === 'blocked' ? tag(['cross', 'Refused', 'bad']) : doubt ? tag(['alert', 'Not proven', 'est']) : null,
-      over ? button('Why', () => sheet(`${a.name}: how it got there`, whyAgent(a)), 'quiet small') : null));
+      over ? h('button', {type: 'button', class: 'quiet small', 'aria-label': `Why, ${a.name}`, click: () => sheet(`${a.name}: how it got there`, whyAgent(a))}, 'Why') : null));
 }
 /* The agent's own log, each value with where it came from (ADR-0024). */
 const FACT = {computed: ['check', 'Worked out', 'good'], assumed: ['estimate', 'Assumed', 'est'], measured: KIND.measured, estimate: KIND.estimate,
@@ -538,7 +548,7 @@ function planCard(r, took) {
     return runStep();
   });
   return h('div', {class: 'card'}, h('div', {class: 'split'},
-    h('div', {}, h('div', {}, h('span', {class: 'label'}, 'Your plan'), h('h3', {}, r.name), h('span', {class: 'dim'}, both(
+    h('div', {}, h('div', {}, h('span', {class: 'label'}, 'Your plan'), h('h2', {class: 'title'}, r.name), h('span', {class: 'dim'}, both(
       `The largest model that runs well here, using ${r.engine.title}`, `${r.body.model} at ${r.body.quant}, on ${r.engine.title}, ${r.body.context.toLocaleString()} tokens, ${r.body.concurrency} at once`))),
       h('div', {class: 'figs'}, both(fig('Writes about', r.speed.words_per_sec ?? '?', 'words a second', r.speed.kind), fig('Speed, one request', rate == null ? '?' : `~${num(rate, 0)}`, 'tokens/s', r.speed.kind))),
       memoryBar(r.memory)),
@@ -552,7 +562,7 @@ function planCard(r, took) {
     h('details', {class: 'tech-only'}, h('summary', {}, 'The arithmetic'), h('pre', {tabindex: '0', 'aria-label': 'The arithmetic'}, r.arithmetic)),
     cmd(r.command), p(`The agents took ${took.toFixed(took < 10 ? 1 : 0)} ms. They are shown slower so you can follow.`, 'dim'));
 }
-const refusalCard = r => h('div', {class: 'card'}, h('div', {}, tag(['cross', 'Not on this computer', 'bad']), h('h3', {}, r.plain)), p(r.way_out),
+const refusalCard = r => h('div', {class: 'card'}, h('div', {}, tag(['cross', 'Not on this computer', 'bad']), h('h2', {class: 'title'}, r.plain)), p(r.way_out),
   h('p', {class: 'tech-only dim'}, r.why), r.commands.map(c => cmd(c, 'In a terminal', true)),
   h('div', {class: 'actions'}, button('Ask for something else', startOver), button('See what fits', () => go('explore'), 'quiet')));
 
@@ -571,7 +581,7 @@ async function explore() {
   disk = new Map(d.on_disk.map(m => [m.model, m]));
   found = {...f, small: new Set(small.feasible.map(m => m.model_id))};
   const best = f.feasible.find(m => !m.slow) || f.feasible[0];
-  put('pick', best ? h('div', {class: 'card lead-card'}, h('div', {}, h('span', {class: 'dim'}, best.slow ? 'Largest that fits here, but slow' : 'Largest that runs well here'), h('h3', {}, best.name)),
+  put('pick', best ? h('div', {class: 'card lead-card'}, h('div', {}, h('span', {class: 'dim'}, best.slow ? 'Largest that fits here, but slow' : 'Largest that runs well here'), h('h2', {class: 'title'}, best.name)),
     h('div', {class: 'figs'}, speedFig(best.tokens_per_sec_estimate), fig('Memory', num(best.total_gb), 'GB', best.architecture_verified ? null : 'estimate', `of ${num(f.hardware.usable_gb, 0)} GB for models`), fig('Precision', best.quant)),
     h('p', {}, button('See the details', press(() => openModel(best.model_id))))) : null);
   drawModels();
@@ -662,7 +672,7 @@ function drawPreview(d, body) {
   const w = d.weights, need = w.to_fetch_bytes;
   preview = d;
   const starter = (label, extra) => h('p', {}, button(label, press(() => deploy({...(body || d.choice), ...extra}))));
-  put('preview', h('div', {class: 'card lead-card'}, h('h3', {}, `${d.name} at ${d.quant}`),
+  put('preview', h('div', {class: 'card lead-card'}, h('h2', {class: 'title'}, `${d.name} at ${d.quant}`),
     h('div', {class: 'figs'}, fig('To download', need === null ? '?' : num(need / GB), 'GB', need === null ? 'unknown' : null, w.total_bytes ? `of ${gb(w.total_bytes)} in all` : null),
       fig('Free on disk', num(w.free_bytes / GB, 0), 'GB'), fig('Licence', d.license)),
     need === 0 ? [tag(['check', 'Already on this computer. Nothing to download.', 'good']), starter(`Start ${d.name}`, {})]
@@ -748,7 +758,7 @@ function paint() {
   once('running', [phase, now.error, now.endpoint, now.command, now.ready_seconds, idle && picked], () => {
     if (now.state === 'stopped' || phase === 'planning') return forecast();
     return [now.error ? note([sentence(now.error), 'Open Engine output below for its last words, or choose other settings and start again.'], 'bad') : null,
-      now.name ? h('div', {class: 'card'}, h('div', {}, tag(WORD[phase]), h('h3', {}, `${now.name} at ${now.quant}`)),
+      now.name ? h('div', {class: 'card'}, h('div', {}, tag(WORD[phase]), h('h2', {class: 'title'}, `${now.name} at ${now.quant}`)),
         up ? h('div', {class: 'figs'}, bestSpeed(), fig('Ready in', Math.round(now.ready_seconds), 's', 'measured')) : null,
         memoryBar(now.memory), up ? cmd(now.endpoint, 'Address for your own programs', true) : null, cmd(now.command),
         h('details', {}, h('summary', {}, `Details: engine ${engineName(now.engine)}`), h('div', {class: 'stack'}, p(now.engine_why, 'dim'),
@@ -792,7 +802,7 @@ function forecast() {
   if (!picked) return skeleton(1);
   const d = picked;
   if (d.error) return note([sentence(d.error), 'Change the settings above, then start it.'], 'bad');
-  return h('div', {class: 'card'}, h('div', {}, tag(d.refusal ? FIT.no : FIT.fits), h('h3', {}, `${d.name} at ${d.quant}`)),
+  return h('div', {class: 'card'}, h('div', {}, tag(d.refusal ? FIT.no : FIT.fits), h('h2', {class: 'title'}, `${d.name} at ${d.quant}`)),
     d.refusal ? note(['This will not start with these settings.', WAYS_OUT], 'bad') : h('div', {class: 'figs'}, speedFig(d.tokens_per_sec_estimate)),
     memoryBar(d.memory), h('p', {}, whyButton(d)));
 }
@@ -821,7 +831,7 @@ function measured(m) {
   const words = gap === null ? 'There is no estimate to compare with, so the gap is unknown.'
     : gap === 0 ? 'The two match.' : `${m.measured ? 'Measured' : 'This run'} is ${Math.abs(gap)}% ${gap < 0 ? 'slower' : 'faster'} than predicted.`;
   const row = (label, value, kind, bar) => h('div', {class: 'row'}, h('div', {}, h('span', {class: 'dim'}, label), h('b', {}, value), tag(KIND[kind])), bar);
-  return h('div', {class: 'card'}, h('h3', {}, words), p('In tokens a second, on five short replies.', 'dim'),
+  return h('div', {class: 'card'}, h('h2', {class: 'title'}, words), p('In tokens a second, on five short replies.', 'dim'),
     m.measured ? null : badNote([h('b', {}, 'Do not rely on this number. onpar will not record it.'), 'Quit other heavy programs, wait a minute, then measure again.',
       h('details', {}, h('summary', {}, `Why: ${m.refused.length} reason${m.refused.length > 1 ? 's' : ''}`), h('div', {class: 'stack'}, m.refused.map(t => prose(sentence(t)))))]),
     h('div', {class: 'versus'},
@@ -842,7 +852,7 @@ function trial(t) {
   const gap = Math.round((b.median_tokens_per_sec / a.median_tokens_per_sec - 1) * 100), sure = a.measured && b.measured;
   const row = (label, m, cls) => h('div', {class: 'row'}, h('div', {}, h('span', {class: 'dim'}, label), h('b', {}, num(m.median_tokens_per_sec)), tag(KIND[m.measured ? 'measured' : 'unusable'])),
     h('div', {}, meter(m.median_tokens_per_sec / top, cls), h('span', {class: 'dim'}, `First token after ${m.ttft_ms} ms`)));
-  return h('div', {class: 'card lead-card'}, h('h3', {}, gap === 0 ? `No change in speed with ${what}` : `${Math.abs(gap)}% ${gap < 0 ? 'slower' : 'faster'} with ${what}`),
+  return h('div', {class: 'card lead-card'}, h('h2', {class: 'title'}, gap === 0 ? `No change in speed with ${what}` : `${Math.abs(gap)}% ${gap < 0 ? 'slower' : 'faster'} with ${what}`),
     sure ? null : badNote('At least one side is not a usable measurement, so this difference may be noise.'),
     h('div', {class: 'versus'}, row('Before, tokens/s', a, 'was'), row('After, tokens/s', b)),
     p('Speed only. Whether the answers got better or worse is a question for Prove.', 'dim'), cmd(t.command));
@@ -963,7 +973,7 @@ async function bill() {
     h('div', {class: 'mem'}, h('strong', {class: cls === 'closed' ? 'closed-name' : ''}, name), meter(r.month_usd / top, cls), r.note ? p(r.note, 'dim') : null,
       h('details', {}, h('summary', {}, 'How this was worked out'), p(r.arithmetic, 'dim'), r.source ? p(`Price: ${r.source}`, 'dim') : null)));
   put('bill', h('div', {class: 'stack'}, h('div', {class: 'card lead-card'},
-    h('h3', {}, !best ? 'There is nothing to compare with at these settings.' : saves > 0 ? `${best.where} could cost ${usd(saves)} a month less than you pay now.`
+    h('h2', {class: 'title'}, !best ? 'There is nothing to compare with at these settings.' : saves > 0 ? `${best.where} could cost ${usd(saves)} a month less than you pay now.`
       : 'Nothing here costs less than you pay now.'), h('div', {}, tag(KIND.estimate)),
     h('div', {class: 'versus'}, row('What you pay now', d.closed, 'closed'), others.map(r => row(r.kind === 'rented' ? `Rent: ${r.where}` : r.where, r))),
     d.owned.missing ? p(d.owned.missing, 'dim') : null,
@@ -1009,7 +1019,21 @@ function changedSetup() {
   paint();
 }
 
+/* An older WebKit (macOS 14.4 and before) has no `light-dark()`, and every colour here
+   is one. Read the pairs back out of the stylesheet and set the one that applies. */
+function plainColours() {
+  if (CSS.supports('color', 'light-dark(#000,#fff)')) return;
+  const root = document.documentElement, set = document.styleSheets[0].cssRules[0].style;
+  const light = (root.dataset.theme || (matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark')) === 'light';
+  for (const name of [...set].filter(n => n.startsWith('--'))) {
+    const was = set.getPropertyValue(name), one = was.replace(/light-dark\(((?:[^(),]|\([^()]*\))+),((?:[^(),]|\([^()]*\))+)\)/g, light ? '$1' : '$2');
+    if (one !== was) root.style.setProperty(name, one);
+  }
+}
+
 async function boot() {
+  plainColours();
+  matchMedia('(prefers-color-scheme: light)').addEventListener('change', plainColours);
   $(key ? 'frame' : 'locked').hidden = false;
   if (!key) return;
   for (const b of document.querySelectorAll('[data-go]')) b.addEventListener('click', () => { complain(null); go(b.dataset.go); });
@@ -1036,7 +1060,9 @@ async function boot() {
   $('lamp').addEventListener('click', () => go('deploy'));
   $('theme').addEventListener('click', () => {
     const root = document.documentElement;
-    root.dataset.theme = root.dataset.theme === 'light' ? 'dark' : 'light';
+    const now = root.dataset.theme || (matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark');
+    root.dataset.theme = now === 'light' ? 'dark' : 'light';
+    plainColours();
   });
   $('setup').addEventListener('submit', e => e.preventDefault());
   $('setup').addEventListener('change', e => { if (e.target !== $('filter')) changedSetup(); });

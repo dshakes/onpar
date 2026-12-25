@@ -104,8 +104,8 @@ the build conversation.
   llama.cpp with progress on screen; a suggested change was tried, undone, tried
   again and kept.
 - **Not verified:** any speed from those runs. The machine was busy and onpar
-  refused to call them measurements. Also not verified: the native window,
-  Safari and WebKit, a screen reader, Linux and Windows, an interrupted download
+  refused to call them measurements. Also not verified: a person
+  using a screen reader, Safari itself, Linux and Windows, an interrupted download
   that resumes, a sharded download, and vLLM or SGLang under the app.
 
 ## How it looks and behaves
@@ -133,7 +133,8 @@ The page is plain HTML, CSS and one script, under the same policy as before.
   `POST /api/wording`. It is the one preference on disk. In plain words the command
   behind a button is folded, one press away; in technical ones it is open.
 - **A colour has one meaning**: green is open, fits or measured; violet is the closed,
-  paid model; amber is an estimate or not proven; red is refused. Dark is the default.
+  paid model; amber is an estimate or not proven; red is refused. The computer's
+  own light or dark setting applies until the switch in the corner is pressed.
 - `/api/explain` takes the precision and engine too, and returns the memory parts
   as fields, so the page never explains q8 beside a q4 start.
 
@@ -148,9 +149,11 @@ A WebKit view (WKWebView on macOS, a small test host rather than the `onpar desk
 window) drew Home, a plan, Explore with its sheet, Deploy and the theme switch. It
 showed that WebKit ignores the height of a native select, so the page draws its own.
 
-Not verified: this page inside the built `onpar desktop` window, a model started
-from WebKit, a screen reader, Windows and Linux. The page needs a browser with
-`light-dark()` (Safari 17.5, Chrome 123, Firefox 120).
+Later the same day the page ran inside the built `onpar desktop` window: a plan, a
+model started from it, and both themes. Scripts also drove it in WebKit, Firefox and
+Chromium ([results](../browser-accessibility.md)). Not verified: a person using a
+screen reader, Windows and Linux. The colours use `light-dark()` (Safari 17.5,
+Chrome 123, Firefox 120); an older browser gets them from a short script.
 
 ## The window
 
@@ -160,7 +163,8 @@ start `onpar ui --app`, show the loopback address it prints, refuse to navigate
 anywhere else, and close the server's stdin on quit. Without `swiftc` the
 bundle opens the same page in the browser, as before. Nothing is downloaded and
 nothing unsigned is shipped. Checked on 2026-12-25 on an M4 Max: the window
-opened, the server started as its child, and quitting stopped both.
+opened, the server started as its child, and quitting stopped both. With a 30 B model
+running, ending the window's process stopped the server and the engine within a second.
 
 Not verified: Intel Macs, a notarised build for people without `swiftc`, and
 Windows or Linux, which still get the browser.

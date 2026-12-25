@@ -67,7 +67,7 @@ Nobody has checked it.
 | It works on a real company's requests | [95-ga-readiness.md](95-ga-readiness.md) | not run | Never tried. This is the largest gap. |
 | AMD, Intel and Google TPU plans are right | [95-ga-readiness.md](95-ga-readiness.md) | not run | They are sized. None has been run. |
 | llm-d, vLLM-TPU and Ollama work as planned | [95-ga-readiness.md](95-ga-readiness.md) | not run | Three of the seven engines. The other four have run. |
-| The app works on Windows, Linux and with a screen reader | [95-ga-readiness.md](95-ga-readiness.md) | not run | It has run on one Mac. |
+| The app works on Windows, on Linux, and for someone using a screen reader | [95-ga-readiness.md](95-ga-readiness.md), [browser-accessibility.md](browser-accessibility.md) | not run | It has run on one Mac. Scripts have checked it in three browser engines. No person using a screen reader has. |
 | The Intel Mac package works | [95-ga-readiness.md](95-ga-readiness.md), [release.yml](../.github/workflows/release.yml) | not run | It is built on another kind of Mac and has never been run on Intel. |
 | Five of the 28 catalogue models are described correctly | [models.json](../src/onpar/models.json), [95-ga-readiness.md](95-ga-readiness.md) | not run | glm-5.2, kimi-k2.7-code, kimi-k3, deepseek-v4-pro and minimax-m3. |
 <!-- /gen:ledger -->
@@ -162,7 +162,8 @@ Most of this will matter to you more than anything above.
 - **Two kinds of NVIDIA card, for one day.** No AMD, Intel or Google TPU. No run where llm-d shares traffic between machines.
 - **Memory sums checked on few models.** Published speedups are not reproduced.
 - **No speed timed on the Mac counts yet.** onpar times a model five times and refuses the result when the replies disagree by more than 20% or the computer is busy. Every timing recorded there was refused. [Watch it happen](https://dshakes.github.io/onpar/demos/#app-run-measure).
-- **The app has run on one Mac.** Not on Windows or Linux, and not with a screen reader. It is not signed by Apple.
+- **The app has run on one Mac.** Not on Windows or Linux. It is not signed by Apple.
+- **No person has tested this with a screen reader.** Scripts checked every page and the app in the engines behind Safari, Firefox and Chrome, and read what a screen reader is given. [What they found](browser-accessibility.md). Real Safari and real phones have not been used.
 - **The job API has no TLS and no single sign-on.** Put your own in front of it.
 - **One of the three AI reviewers cannot run.** An account setting blocks it. The pull requests say so.
 - **The Intel Mac package has never run on an Intel Mac.**
@@ -173,7 +174,7 @@ Most of this will matter to you more than anything above.
 ## How it is built and checked
 
 <!-- gen:tests -->
-- **Tests.** 3,596 automated tests: 3,248 in Python and 348 in Rust. They run on every pull request. Most use made-up input. They show that the code does what its author meant, not that it suits you.
+- **Tests.** 3,615 automated tests: 3,267 in Python and 348 in Rust. They run on every pull request. Most use made-up input. They show that the code does what its author meant, not that it suits you.
 <!-- /gen:tests -->
 
 - **Review.** AI agents review each pull request. A blocking finding fails a required check. A person merges. The agents are not independent auditors, and they have missed defects.
