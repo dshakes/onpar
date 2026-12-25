@@ -4,7 +4,7 @@
    A colour has one meaning, the same as on the site: green is the open model, a model
    that fits, a measured figure and the main button; violet is the closed, paid model;
    amber is an estimate, or something not proven; red is refused or failed. Everything
-   else is grey. `accent` is the lime fill; `accent-text` is the green that can be read. */
+   else is grey. `accent` is the green fill; `accent-text` is the green that can be read. */
 :root{
   color-scheme:light dark;
   /* gen:palette */
@@ -76,7 +76,7 @@ p{text-wrap:pretty;overflow-wrap:anywhere}
    one. Still means nothing is running. While an agent or the engine works its fans turn,
    and when the work ends it blinks and nods once. Drawn by tools/brand.py, which writes
    the block below. */
-.logo{--om:2.6s;width:34px;height:34px;flex:none}
+.logo{--om:2.6s;width:44px;height:44px;flex:none}
 /* gen:mark */
 @keyframes pl-w{to{transform:rotate(360deg)}}[data-busy] .logo .pl-fan{animation:pl-w 1.1s linear infinite}
 @keyframes pl-wl{0%,46%,54%,100%{opacity:1}48%,52%{opacity:0}}[data-busy] .logo .pl-lid{animation:pl-wl 3.4s ease-in-out infinite}

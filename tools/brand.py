@@ -248,7 +248,8 @@ def scene(w: int, h: int, s: float, named: bool) -> tuple[str, str]:
 
     def fade(name: str, x0: float, x1: float, a: float, b: float) -> str:
         return (
-            f'<linearGradient id="g{name}" x1="0" x2="1"><stop stop-color="#fff" stop-opacity="{a}"/>'
+            f'<linearGradient id="g{name}" x1="0" x2="1">'
+            f'<stop stop-color="#fff" stop-opacity="{a}"/>'
             f'<stop offset="1" stop-color="#fff" stop-opacity="{b}"/></linearGradient>'
             f'<mask id="m{name}"><rect x="{x0:.0f}" width="{x1 - x0:.0f}" height="{h}" '
             f'fill="url(#g{name})"/></mask>'
@@ -467,7 +468,8 @@ def stills(cells: str, count: int) -> str:
     moments through the loop. Works per group of `count`, so a page can hold many strips."""
     return (
         f"<script>document.querySelectorAll('{cells}').forEach((d,i)=>d.getAnimations("
-        f"{{subtree:true}}).forEach(a=>{{a.pause();a.currentTime=(i%{count})*{LOOP * 1000 / count:g}"
+        f"{{subtree:true}}).forEach(a=>{{a.pause();"
+        f"a.currentTime=(i%{count})*{LOOP * 1000 / count:g}"
         "}))</script>"
     )
 
@@ -483,7 +485,9 @@ def gif(name: str, body: str, css: str, vb: tuple[float, float], w: int, h: int,
     page = (
         f"<style>{css}body{{margin:0;background:{DARK['bg']};display:grid;"
         f"grid-template-columns:repeat({cols},{w}px);grid-auto-rows:{h}px}}"
-        "div{overflow:hidden}svg{display:block}</style>" + f"<div>{one}</div>" * n + stills("div", n)
+        "div{overflow:hidden}svg{display:block}</style>"
+        + f"<div>{one}</div>" * n
+        + stills("div", n)
     )
     with tempfile.TemporaryDirectory() as tmp:
         png = pathlib.Path(tmp) / "sheet.png"
@@ -596,10 +600,31 @@ APP_NAMES = {
     "m-overhead": "weight",
     "violet-mark": "violet",
 }
-APP_TOKENS = (
-    "bg surface raised sunken line edge ink ink2 accent accent-hover on-accent accent-text wash "
-    "violet amber amber-wash red red-wash m-weights m-context m-overhead violet-mark mark-open"
-).split()
+APP_TOKENS = [
+    "bg",
+    "surface",
+    "raised",
+    "sunken",
+    "line",
+    "edge",
+    "ink",
+    "ink2",
+    "accent",
+    "accent-hover",
+    "on-accent",
+    "accent-text",
+    "wash",
+    "violet",
+    "amber",
+    "amber-wash",
+    "red",
+    "red-wash",
+    "m-weights",
+    "m-context",
+    "m-overhead",
+    "violet-mark",
+    "mark-open",
+]
 
 
 def app_tokens() -> str:

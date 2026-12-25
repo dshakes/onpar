@@ -310,7 +310,7 @@ def wall() -> str:
         )  # fmt: skip
     apps = [
         tile(f"assets/shots/app-{f}.png", 1440, 900, label, "app", cap,
-             "2026-12-25 · Apple M4 Max, 128 GB · onpar 1.8.0. Screenshot.",
+             "2026-12-25 · Apple M4 Max, 128 GB · onpar 1.8.1. Screenshot.",
              f"{REPO}/blob/main/docs/assets/app/{f}.png", "Original")
         for f, label, cap in SCREENS
     ]  # fmt: skip

@@ -139,8 +139,11 @@ def fan(cx: float, cy: float, r: float, n: int, hub: float, w: float, sweep: flo
         def at(rad: float, turn: float, t: float = t) -> Pt:
             return cx + rad * math.cos(t + turn), cy + rad * math.sin(t + turn)
 
-        p0, p1, p2, p3 = at(r, 0), at(r * 0.8, sweep * 0.55), at(r * 0.6, sweep * 0.9), at(
-            hub + w * 0.9, sweep
+        p0, p1, p2, p3 = (
+            at(r, 0),
+            at(r * 0.8, sweep * 0.55),
+            at(r * 0.6, sweep * 0.9),
+            at(hub + w * 0.9, sweep),
         )
         steps.append((r, bez(*p0, *p1, *p2, *p3, n=7), w, w * 0.55))
     first = cut(steps[0][1], w, w * 0.55)
@@ -290,8 +293,7 @@ def jar(a: str, b: str, k: str) -> str:
     s = 16.4
     # The lid stops where the glass begins, so nothing shows through the brain.
     lid = (
-        f"M{iso(-s, s, 7)}L17.4 28.05V35A14.6 8 0 0 0 46.6 35V28.05L{iso(s, -s, 7)}"
-        f"L{iso(s, s, 7)}Z"
+        f"M{iso(-s, s, 7)}L17.4 28.05V35A14.6 8 0 0 0 46.6 35V28.05L{iso(s, -s, 7)}L{iso(s, s, 7)}Z"
     )
     left = f"M{iso(-s, s, 5.2)}L{iso(s, s, 5.2)}L{iso(s, s, -3)}L{iso(-s, s, -3)}Z"
     right = f"M{iso(s, s, 5.2)}L{iso(s, -s, 5.2)}L{iso(s, -s, -3)}L{iso(s, s, -3)}Z"
@@ -346,7 +348,7 @@ def dock(a: str, b: str, k: str) -> str:
     return out + g(right + g(line(cable, k, 3), "scale(-1 1)"), "translate(35.6 26)", "dk-b")
 
 
-# --- 8. slot: a brain that is an expansion card -----------------------------------------------------
+# --- 8. slot: a brain that is an expansion card -------------------------------------------------
 
 
 def slot(a: str, b: str, k: str) -> str:
@@ -375,7 +377,7 @@ def slot(a: str, b: str, k: str) -> str:
     return out + path("M4 49.6H25.6V55H41.4V49.6H60V57A3 3 0 0 1 57 60H7A3 3 0 0 1 4 57Z", k)
 
 
-# --- the other six at 32 px and below ---------------------------------------------------------------
+# --- the other six at 32 px and below -----------------------------------------------------------
 
 
 def dimm_small(a: str, b: str, k: str) -> str:
@@ -419,7 +421,7 @@ def slot_small(a: str, b: str, k: str) -> str:
     return path(big, b) + path("M3 44H19V52H37V44H61V60H3Z", k)
 
 
-# --- motion ----------------------------------------------------------------------------------------
+# --- motion -------------------------------------------------------------------------------------
 # Every loop begins and ends on the finished mark, so a still renderer shows the logo.
 
 
@@ -510,7 +512,9 @@ def bump(name: str, origin: str, *classes: str) -> str:
 
 
 CSS = {
-    "cortex": dim("cx-p") + steps("cx-p", "cx-p", 5, "1.5s", 0.2) + bump("cx-b", "0 0", "cx-l", "cx-r"),
+    "cortex": dim("cx-p")
+    + steps("cx-p", "cx-p", 5, "1.5s", 0.2)
+    + bump("cx-b", "0 0", "cx-l", "cx-r"),
     "dimm": dim("dm-c") + steps("dm-c", "dm-c", 9, "2s", 0.22),
     "jar": dim("jr-l")
     + steps("jr-l", "jr-l", 3, "1.5s", 0.3)

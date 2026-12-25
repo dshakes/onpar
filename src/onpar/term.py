@@ -49,7 +49,8 @@ PALETTE: dict[str, str] = {
 }
 
 MARKS = {"✓": "proof", "✗": "alarm", "⚠": "estimate", "·": "muted"}
-#: A closed half and an open half with one outline: the logo, as one character.
+#: The logo has no one-character stand-in. This is the comparison it stands for instead: a
+#: closed half and an open half, one outline.
 BRAND = "◐"
 
 ANSI = re.compile(r"\x1b\[[0-9;]*[mK]")

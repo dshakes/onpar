@@ -1,4 +1,7 @@
-# Eight logo concepts
+# Eight logo concepts, round two
+
+This round was not chosen: it was abstract, and none of it showed the product. The current logo
+is from [round three](concepts3.md). These eight still work and can still be applied.
 
 ![Every concept at every size](concepts.png)
 
@@ -6,14 +9,14 @@ The sheet shows each concept at 16, 32, 128 and 512 px, on dark and light, in on
 with the name. The files are in [`concepts/`](concepts/): `NAME.svg`, `NAME-on-light.svg` and
 `NAME-animated.svg`. The drawings are code, in `tools/marks.py`.
 
-`halves` is applied now. To apply another:
+To apply one:
 
 ```bash
 python3 tools/brand.py --concept parity --raster
 ```
 
 That rewrites the logo files, the banner, the GIF, the social card, the app's mark and the
-captures. It needs Google Chrome and ffmpeg. `python3 tools/brand.py --sheet` redraws the sheet.
+captures. It needs Google Chrome and ffmpeg. `python3 tools/brand.py --sheet` redraws the sheets.
 
 ## Ranking
 

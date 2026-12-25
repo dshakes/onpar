@@ -35,7 +35,8 @@ def to_hex(c: Lch) -> str:
     out = "#"
     for v in _linear((lum, chroma, hue)):
         v = min(1.0, max(0.0, v))
-        out += f"{round(255 * (12.92 * v if v <= 0.0031308 else 1.055 * v ** (1 / 2.4) - 0.055)):02X}"
+        v = 12.92 * v if v <= 0.0031308 else 1.055 * v ** (1 / 2.4) - 0.055
+        out += f"{round(255 * v):02X}"
     return out
 
 
@@ -138,22 +139,40 @@ PALETTES = {
             "Patina",
             "A circuit board: a dark solder-mask ground, copper that has weathered to "
             "verdigris, and bare copper where nothing is proven yet.",
-            hue=192, tint=0.013, open=172, paid=296, estimate=62, refused=28,
-            strength=(0.088, 0.088), paper=165,
+            hue=192,
+            tint=0.013,
+            open=172,
+            paid=296,
+            estimate=62,
+            refused=28,
+            strength=(0.088, 0.088),
+            paper=165,
         ),
         Palette(
             "kiln",
             "Kiln",
             "Fired clay and glaze: warm umber greys, a celadon green, plum and ochre.",
-            hue=62, tint=0.011, open=134, paid=330, estimate=78, refused=33,
-            strength=(0.078, 0.082), paper=80,
+            hue=62,
+            tint=0.011,
+            open=134,
+            paid=330,
+            estimate=78,
+            refused=33,
+            strength=(0.078, 0.082),
+            paper=80,
         ),
         Palette(
             "ledger",
             "Ledger",
             "Ink on bond paper: blue-black greys, a banknote green, a stamp's violet.",
-            hue=262, tint=0.021, open=152, paid=285, estimate=88, refused=16,
-            strength=(0.096, 0.100), paper=250,
+            hue=262,
+            tint=0.021,
+            open=152,
+            paid=285,
+            estimate=88,
+            refused=16,
+            strength=(0.096, 0.100),
+            paper=250,
         ),
     )
 }
