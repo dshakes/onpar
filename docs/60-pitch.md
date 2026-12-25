@@ -129,7 +129,7 @@ Pricing anchors to spend migrated, not seats. The north-star metric is dollars o
 
 ## Status
 
-**Beta, built in the open.** Version 1.6.0. 3515 tests (3167 Python, 348 Rust). 31 ADRs. All three distributions are on PyPI (registry check at 1.6.0, see GA readiness). See [GA readiness](95-ga-readiness.md) for the ranked blockers.
+**Beta, built in the open.** Version 1.6.0. 3515 tests (3167 Python, 348 Rust). 32 ADRs. All three distributions are on PyPI (registry check at 1.6.0, see GA readiness). See [GA readiness](95-ga-readiness.md) for the ranked blockers.
 
 Nothing in the repo records a run on a datacenter GPU or on a real cluster.
 

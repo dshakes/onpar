@@ -134,6 +134,11 @@ TPU_ACCELERATOR_LABEL = "cloud.google.com/gke-tpu-accelerator"
 #: GKE's TPU topology label, e.g. `2x4` — the chip count is its product.
 TPU_TOPOLOGY_LABEL = "cloud.google.com/gke-tpu-topology"
 
+#: The one taint a generated pod tolerates, per node kind: the accelerator's own
+#: (`reconcile.deployment_for` emits the toleration). Any other `NoSchedule` or
+#: `NoExecute` taint keeps the pod off the node.
+TOLERATED_TAINT = {"nvidia": "nvidia.com/gpu", "tpu": "google.com/tpu"}
+
 #: Above this, the memory label is bytes rather than MiB.
 #:
 #: A billion MiB is a petabyte of GPU memory. Nothing has that, and nothing will
@@ -169,6 +174,9 @@ class Node:
     cpus: int = 0
     #: Why this node cannot be sized, when it cannot.
     unknown: str = ""
+    #: Why the scheduler would not place the pod here (cordoned, NotReady,
+    #: tainted), whether or not the node can be sized.
+    blocked: str = ""
     #: A caveat about a node that *was* sized — chiefly that its memory label
     #: had to be reinterpreted. Distinct from `unknown`: this node is usable,
     #: but somebody should know why the number looks like it does.
@@ -191,8 +199,12 @@ class Node:
 
     @property
     def schedulable(self) -> bool:
-        """Whether the solver can size against this node at all."""
-        return not self.unknown and (self.device_bytes is not None or self.kind == "cpu")
+        """Whether a pod can be scheduled here and the solver can size for it."""
+        return (
+            not self.unknown
+            and not self.blocked
+            and (self.device_bytes is not None or self.kind == "cpu")
+        )
 
     def to_hardware(self) -> Hardware | None:
         """As a `Hardware` the solver accepts, or None when unsizable.
@@ -588,6 +600,30 @@ def _tpu(labels: dict[str, str], devices: int) -> tuple[int | None, float | None
     )
 
 
+def _blocked(item: dict, kind: str) -> str:
+    """Why a `kind` pod cannot be scheduled on this node, or "" if it can.
+
+    A node that reports no `Ready` condition at all is not judged on it: the API
+    server always sends one, so only a hand-written payload lacks it.
+    """
+    spec = item.get("spec") or {}
+    why = ["cordoned"] if spec.get("unschedulable") is True else []
+    conditions = (item.get("status") or {}).get("conditions") or []
+    if any(c.get("type") == "Ready" and c.get("status") != "True" for c in conditions):
+        why.append("NotReady")
+    # A cordoned or NotReady node also carries `node.kubernetes.io/*` taints
+    # saying so; do not name the same fact twice.
+    named = bool(why)
+    why += [
+        f"taint {t.get('key')}:{t.get('effect')}"
+        for t in spec.get("taints") or []
+        if t.get("effect") in ("NoSchedule", "NoExecute")
+        and t.get("key") != TOLERATED_TAINT.get(kind)
+        and not (named and str(t.get("key")).startswith("node.kubernetes.io/"))
+    ]
+    return f"not schedulable: {', '.join(why)}" if why else ""
+
+
 def from_json(payload: dict | str) -> list[Node]:
     """Parse `kubectl get nodes -o json` output.
 
@@ -626,6 +662,7 @@ def from_json(payload: dict | str) -> list[Node]:
                 Node(
                     name=name,
                     kind="nvidia",
+                    blocked=_blocked(item, "nvidia"),
                     host_bytes=host_bytes,
                     cpus=cpus,
                     labels=labels,
@@ -639,6 +676,7 @@ def from_json(payload: dict | str) -> list[Node]:
                 Node(
                     name=name,
                     kind="tpu",
+                    blocked=_blocked(item, "tpu"),
                     resource="google.com/tpu",
                     devices=chips,
                     device_bytes=device_bytes,
@@ -664,6 +702,7 @@ def from_json(payload: dict | str) -> list[Node]:
                 Node(
                     name=name,
                     kind="nvidia",
+                    blocked=_blocked(item, "nvidia"),
                     host_bytes=host_bytes,
                     cpus=cpus,
                     labels=labels,
@@ -682,6 +721,7 @@ def from_json(payload: dict | str) -> list[Node]:
                 Node(
                     name=name,
                     kind="cpu",
+                    blocked=_blocked(item, "cpu"),
                     host_bytes=host_bytes,
                     cpus=cpus,
                     labels=labels,

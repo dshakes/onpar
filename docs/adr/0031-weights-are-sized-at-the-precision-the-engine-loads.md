@@ -78,10 +78,12 @@ weights + KV + overhead, so it rises with the weights.
   MLX precision.
 - A test asserts the refusal for a model whose 16-bit weights exceed the device
   names both ways out.
-- **Not verified:** any pre-quantised repo on vLLM, gpt-oss included (its
-  size is counted from bits per weight and reads about 2 GB under the Hub's
-  figure for the 20B); AMD and TPU hardware;
-  multi-GPU.
+- **Measured, gpt-oss-20b (2026-12-25, L4):** vLLM loaded 13.8 GiB where bits
+  per weight planned 10.9. The catalogue's `checkpoint_gb` now carries that
+  measured load (14.8e9 bytes; the Hub's file total is 13.76e9) and is the
+  floor for engines that load the checkpoint as published.
+- **Not verified:** any other pre-quantised repo on vLLM; gpt-oss-120b; AMD and
+  TPU hardware.
 
 ## References
 

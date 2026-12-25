@@ -375,10 +375,10 @@ def cmd_fit(args: argparse.Namespace) -> int:
     # CLAUDE.md is that roofline projections say they are roofline projections,
     # and two surfaces out of three obeyed it.
     #
-    # It matters more than a label usually would: BANDWIDTH_EFFICIENCY, which
-    # scales every figure in that column, has never been checked against a
-    # measurement (#222). A number nobody has validated should not be the one
-    # number on the page with no qualifier.
+    # It matters more than a label usually would: the bandwidth efficiency that
+    # scales every figure in that column has barely been measured (#222: two
+    # NVIDIA recordings, nothing else). A number nobody has validated should not
+    # be the one number on the page with no qualifier.
     print(
         "\n  ~tok/s is a memory-bandwidth roofline, not a measurement — `onpar measure` measures."
     )

@@ -1,0 +1,30 @@
+
+  engine   vllm
+           no structural reason to prefer another stack. PagedAttention is the best-supported default, and the widest set of models works on it.
+  node     ip-192-168-48-206.ec2.internal (NVIDIA-L4)
+
+  settings
+    context_length     32768
+      32,768 tokens, as required. Larger costs KV memory for context nobody sends; smaller truncates r
+    max_concurrent     32
+      interactive: headroom for bursts without letting a full batch stretch the gap between tokens pas
+    prefill_chunk      2048
+      chunked prefill at 2048 tokens: without it, one 32,768-token prompt occupies a full step and eve
+    prefix_reuse       False
+      only 0% of prompt tokens repeat — below 15% the block bookkeeping costs more than the hits retur
+    speculative        eagle3
+      concurrency 8 leaves compute idle between tokens, which is exactly what drafting spends. Expect 
+    memory_fraction    0.43
+      weights + KV + overhead is 7.3 GiB of 20.7 GiB usable per device, plus a 8% margin for activatio
+    tensor_parallel    4
+      the model does not fit on one device, so all 4 are needed. Expect well under 4× the single-devic
+    thinking           False
+      qwen3.5-9b's chat template thinks before answering by default, and a short max_tokens is spent o
+
+  gaps
+    · speculative: eagle3 needs a trained draft checkpoint and none was named; a draft model cannot be inf
+
+  Planned=True  Planned: largest usable accelerator memory among 1 candidate node(s)
+
+  Ready=False  Pending: no replica is available yet
+

@@ -56,7 +56,7 @@ def cmd_nodes(args) -> int:
     print(f"  {'-' * 78}")
     for n in nodes:
         per = f"{n.device_bytes / 1024**3:.0f} GiB" if n.device_bytes else "—"
-        note = n.unknown or n.note or ""
+        note = n.blocked or n.unknown or n.note or ""
         print(f"  {n.name[:27]:<28}{n.kind:<9}{n.devices:>8}{per:>12}  {note[:34]}")
     unsized = [n for n in nodes if n.unknown]
     if unsized:

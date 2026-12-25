@@ -1881,15 +1881,16 @@ def test_the_teaching_table_agrees_with_the_roofline_it_teaches():
 
     The fit rows on the same page were already checked against a real solve;
     this table was prose, so nothing looked at it. Both numbers are pinned
-    here: the ceiling is division, the real figure carries
-    BANDWIDTH_EFFICIENCY, and the page must state both.
+    here: the ceiling is division, the planned figure carries the hardware's
+    `bandwidth_efficiency`, and the page must state both.
     """
-    from onpar.fit import BANDWIDTH_EFFICIENCY
+    from onpar.fit import bandwidth_efficiency
 
     text = PAGE.read_text()
     model_gb = 30.0
     rows = re.findall(
-        r"([\d,]+) GB/s</td>\s*<td>[^<]*?~([\d.]+) tok/s ceiling, ~([\d.]+) real",
+        r"<td>([^<]*)</td><td>~?([\d,]+) GB/s</td>\s*<td>[^<]*?~([\d.]+) tok/s ceiling, "
+        r"~([\d.]+) planned",
         text,
     )
     assert len(rows) == 3, (
@@ -1898,11 +1899,12 @@ def test_the_teaching_table_agrees_with_the_roofline_it_teaches():
         f"than it failing"
     )
     wrong = []
-    for bw_s, ceiling_s, real_s in rows:
+    for hw, bw_s, ceiling_s, real_s in rows:
+        kind = "nvidia" if "NVIDIA" in hw else "other"
         bw = float(bw_s.replace(",", ""))
         ceiling, real = float(ceiling_s), float(real_s)
         want_ceiling = bw / model_gb
-        want_real = bw * BANDWIDTH_EFFICIENCY / model_gb
+        want_real = bw * bandwidth_efficiency(kind) / model_gb
         if abs(ceiling - want_ceiling) > max(1.0, want_ceiling * 0.05):
             wrong.append(f"{bw:g} GB/s ceiling: page {ceiling} vs {want_ceiling:.1f}")
         if abs(real - want_real) > max(1.0, want_real * 0.05):

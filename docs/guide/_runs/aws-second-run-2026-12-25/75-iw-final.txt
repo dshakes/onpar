@@ -1,0 +1,3 @@
+NAME      MODEL                ENGINE   PHASE    NODE                                         READY   AGE
+nine-x4   Qwen/Qwen3.5-9B      vllm     shadow   ip-192-168-48-206.ec2.internal (NVIDIA-L4)   False   11m
+oss-l4    openai/gpt-oss-20b   vllm     shadow   ip-192-168-6-220.ec2.internal (NVIDIA-L4)    True    34m
