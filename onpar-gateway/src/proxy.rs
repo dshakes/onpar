@@ -26,8 +26,9 @@ use parking_lot::Mutex;
 
 use crate::capture::normalize;
 use crate::capture::store::{self, Capture, CaptureStore, ToolCall};
+use crate::health::HealthWindow;
 use crate::meter::{Meter, Metered};
-use crate::router::Router;
+use crate::router::{Phase, Router};
 use crate::sse::{Decoder, Event};
 
 /// Per-process random prefix for generated request IDs.
@@ -143,6 +144,11 @@ pub struct AppState {
     /// Total time one mirror may take, connect to last byte.
     mirror_timeout: Duration,
     capture: Option<Arc<CaptureStore>>,
+    /// Rolling health window, reset on every phase change (ADR-0030).
+    pub health: Mutex<HealthWindow>,
+    /// Whether the gateway rolls back automatically on its own health signals.
+    /// On whenever a candidate is configured; `--no-auto-rollback` turns it off.
+    pub auto_rollback: bool,
 }
 
 /// Mirrors allowed in flight at once before new ones are shed.
@@ -205,6 +211,16 @@ pub struct MirrorRecord {
 impl AppState {
     /// New state with a default record cap.
     pub fn new(router: Router, client: reqwest::Client) -> Self {
+        let initial_source = if router
+            .phases()
+            .iter()
+            .any(|(_, p)| p.candidate_percent() > 0)
+        {
+            "served"
+        } else {
+            "mirrored"
+        };
+        let candidate_name = router.route_for(None).candidate.name.clone();
         Self {
             router: parking_lot::RwLock::new(router),
             client,
@@ -218,6 +234,8 @@ impl AppState {
             mirror_slots: Arc::new(tokio::sync::Semaphore::new(MAX_MIRRORS_IN_FLIGHT)),
             mirror_timeout: DEFAULT_MIRROR_TIMEOUT,
             capture: None,
+            health: Mutex::new(HealthWindow::new(candidate_name, initial_source)),
+            auto_rollback: false,
         }
     }
 
@@ -271,6 +289,93 @@ impl AppState {
         self.capture.is_some()
     }
 
+    /// Reset the health window to a fresh state reflecting the current phase.
+    ///
+    /// Called after every phase change (manual or automatic) so stale errors
+    /// from before the change cannot re-trip the rollback.
+    pub fn reset_health_window(&self) {
+        let (candidate_name, source) = {
+            let r = self.router.read();
+            let name = r.route_for(None).candidate.name.clone();
+            let src = if r.phases().iter().any(|(_, p)| p.candidate_percent() > 0) {
+                "served"
+            } else {
+                "mirrored"
+            };
+            (name, src)
+        };
+        *self.health.lock() = HealthWindow::new(candidate_name, source);
+    }
+
+    /// Apply an automatic rollback: every route in `Canary` or `Cut` moves to
+    /// `Shadow`. Records one `Transition` per changed route with `automatic: true`.
+    ///
+    /// Idempotent: a concurrent rollback drains the Canary/Cut set first, leaving
+    /// nothing for the second caller to do.
+    fn apply_auto_rollback(&self, reason: String) {
+        // An unhealthy `split` route trips this on every request and has nothing
+        // to roll back. Look under the read lock before taking the write lock.
+        if !self
+            .router
+            .read()
+            .phases()
+            .iter()
+            .any(|(_, p)| matches!(p, Phase::Canary { .. } | Phase::Cut))
+        {
+            return;
+        }
+        // 1. Find and change routes under the router write lock.
+        let changed: Vec<(Option<String>, Phase)> = {
+            let mut router = self.router.write();
+            let to_change: Vec<_> = router
+                .phases()
+                .into_iter()
+                .filter(|(_, p)| matches!(p, Phase::Canary { .. } | Phase::Cut))
+                .collect();
+            for (cluster, _) in &to_change {
+                router.set_phase(cluster.as_deref(), Phase::Shadow);
+            }
+            to_change
+        };
+
+        if changed.is_empty() {
+            // Concurrent rollback already handled it.
+            return;
+        }
+
+        // 2. Reset the health window for the new shadow phase.
+        self.reset_health_window();
+
+        // 3. Record one transition per changed route.
+        let now = std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .map(|d| d.as_secs())
+            .unwrap_or(0);
+        let mut tl = self.transitions.lock();
+        for (cluster, from) in changed {
+            let from_pct = from.candidate_percent();
+            tracing::warn!(
+                cluster = cluster.as_deref().unwrap_or("default"),
+                from = from_pct,
+                to = 0_u8,
+                automatic = true,
+                reason = %reason,
+                "automatic rollback"
+            );
+            tl.push(crate::control::Transition {
+                cluster,
+                from_percent: from_pct,
+                to_percent: Phase::Shadow.candidate_percent(),
+                from,
+                to: Phase::Shadow,
+                reason: reason.clone(),
+                confirmed: false,
+                automatic: true,
+                at: now,
+            });
+        }
+    }
+
     /// Write one exchange off the request path.
     fn capture(&self, c: Capture) {
         let Some(store) = self.capture.clone() else {
@@ -286,21 +391,69 @@ impl AppState {
     }
 
     /// Append a request record to the in-memory ring buffer, evicting the oldest if full.
+    ///
+    /// Also updates the health window and, when `auto_rollback` is enabled, triggers
+    /// an automatic rollback if the candidate's error rate or latency crosses the
+    /// gate thresholds (ADR-0030, decision 2).
     pub fn record(&self, r: Record) {
-        let mut g = self.records.lock();
-        if g.len() >= self.max_records {
-            g.remove(0);
+        let rollback_reason =
+            self.note_health(&r.backend, r.failed_over, r.duration_ms, r.status >= 500);
+
+        {
+            let mut g = self.records.lock();
+            if g.len() >= self.max_records {
+                g.remove(0);
+            }
+            tracing::info!(
+                backend = %r.backend,
+                model = %r.model,
+                status = r.status,
+                duration_ms = r.duration_ms,
+                reported = r.metered.is_reported(),
+                tokens = r.metered.usage().map_or(0, |u| u.total()),
+                "request complete"
+            );
+            g.push(r);
         }
-        tracing::info!(
-            backend = %r.backend,
-            model = %r.model,
-            status = r.status,
-            duration_ms = r.duration_ms,
-            reported = r.metered.is_reported(),
-            tokens = r.metered.usage().map_or(0, |u| u.total()),
-            "request complete"
-        );
-        g.push(r);
+
+        if let Some(reason) = rollback_reason {
+            self.apply_auto_rollback(reason);
+        }
+    }
+
+    /// Count one served request toward health and say whether it trips a rollback.
+    ///
+    /// Lock ordering: health only. The caller applies the rollback after this
+    /// returns, so the health and router locks are never held together.
+    fn note_health(
+        &self,
+        backend: &str,
+        failed_over: bool,
+        duration_ms: u64,
+        is_error: bool,
+    ) -> Option<String> {
+        let mut h = self.health.lock();
+        if h.source != "served" {
+            return None;
+        }
+        // The router only ever falls back from the candidate to the incumbent,
+        // so a failed-over request is a candidate failure the incumbent rescued.
+        if failed_over || backend == h.candidate_name {
+            h.candidate.add(duration_ms, failed_over || is_error);
+            (self.auto_rollback && h.should_rollback()).then(|| h.rollback_reason())
+        } else {
+            h.incumbent.add(duration_ms, is_error);
+            None
+        }
+    }
+
+    /// Count a request that got no response at all: the backend refused the
+    /// connection, timed out, or dropped the body. It never becomes a `Record`,
+    /// and a dead candidate is the case a rollback most has to catch.
+    pub fn note_upstream_failure(&self, backend: &str, duration_ms: u64) {
+        if let Some(reason) = self.note_health(backend, false, duration_ms, true) {
+            self.apply_auto_rollback(reason);
+        }
     }
 
     /// Snapshot of retained records.
@@ -309,19 +462,37 @@ impl AppState {
     }
 
     /// Record a completed mirror, dropping the oldest once the cap is reached.
+    ///
+    /// Updates the health window in mirrored mode (Shadow phase). A shed mirror
+    /// (`error == "shed"`) increments the shed counter and is not an error.
     pub fn record_mirror(&self, m: MirrorRecord) {
-        let mut g = self.mirrors.lock();
-        if g.len() >= self.max_records {
-            g.remove(0);
+        // Health update — no rollback trigger in mirrored mode.
+        {
+            let mut h = self.health.lock();
+            if h.source == "mirrored" {
+                if m.error.as_deref() == Some("shed") {
+                    h.shed += 1;
+                } else {
+                    let is_error = m.error.is_some() || m.status.is_none_or(|s| s >= 500);
+                    h.candidate.add(m.duration_ms, is_error);
+                }
+            }
         }
-        tracing::info!(
-            backend = %m.backend,
-            status = m.status.unwrap_or(0),
-            duration_ms = m.duration_ms,
-            error = m.error.as_deref().unwrap_or(""),
-            "mirror complete"
-        );
-        g.push(m);
+
+        {
+            let mut g = self.mirrors.lock();
+            if g.len() >= self.max_records {
+                g.remove(0);
+            }
+            tracing::info!(
+                backend = %m.backend,
+                status = m.status.unwrap_or(0),
+                duration_ms = m.duration_ms,
+                error = m.error.as_deref().unwrap_or(""),
+                "mirror complete"
+            );
+            g.push(m);
+        }
     }
 
     /// Snapshot of retained mirror outcomes.
@@ -435,6 +606,7 @@ pub fn app(state: Arc<AppState>) -> AxumRouter {
             get(crate::control::get_phase).post(crate::control::set_phase),
         )
         .route("/control/history", get(crate::control::history))
+        .route("/control/health", get(crate::control::get_health))
         .route("/metrics/engine", get(engine_telemetry))
         .route("/", get(console))
         .layer(axum::middleware::from_fn_with_state(
@@ -662,7 +834,10 @@ async fn handle_route(
                 )
                 .await?
             }
-            None => return Err(primary_err),
+            None => {
+                st.note_upstream_failure(&decision.serve.name, elapsed_ms(started));
+                return Err(primary_err);
+            }
         },
     };
     let status = upstream.status();
@@ -728,9 +903,14 @@ async fn handle_route(
     };
 
     if !streaming {
-        let bytes = upstream.bytes().await.map_err(|e| ProxyError::Upstream {
-            backend: decision.serve.name.clone(),
-            source: e,
+        let bytes = upstream.bytes().await.map_err(|e| {
+            if !failed_over {
+                st.note_upstream_failure(&decision.serve.name, elapsed_ms(started));
+            }
+            ProxyError::Upstream {
+                backend: decision.serve.name.clone(),
+                source: e,
+            }
         })?;
         let mut meter = Meter::new();
         meter.observe_body(&bytes);

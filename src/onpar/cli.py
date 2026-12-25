@@ -1205,6 +1205,8 @@ def cmd_migrate(args: argparse.Namespace) -> int:
             "--require-non-inferior needs --incumbent-endpoint: the candidate is "
             "compared against the incumbent's own re-run, and nothing else re-asks it"
         )
+    if args.gateway is not None and not args.gateway.startswith(("http://", "https://")):
+        raise UsageError(f"--gateway must be an http:// or https:// URL, got {args.gateway!r}")
     if not core.available():
         _say(args, f"\n  {core.why_unavailable()}\n", to_err=True)
         return 1
@@ -1218,6 +1220,27 @@ def cmd_migrate(args: argparse.Namespace) -> int:
 
     rows = core.read_captures(str(log), key.read_bytes())
     st = migrate.load_state(path, args.candidate)
+    health = None
+    if args.gateway is not None:
+        from .gateway_read import read_gateway
+
+        try:
+            seen = read_gateway(args.gateway)
+        except ValueError as e:
+            _say(args, f"\n  {term.printable(str(e))}\n", to_err=True)
+            return 1
+        st.stage_phase, st.stage_percent = seen.stage.phase, seen.stage.percent
+        health = seen.health
+        cand_p95, base_p95 = (
+            "unmeasured" if v is None else f"{v}ms"
+            for v in (health.candidate_p95_ms, health.baseline_p95_ms)
+        )
+        print(
+            f"\n  From the gateway: {seen.stage.render()}; candidate {health.requests} requests, "
+            f"{health.errors} errors, p95 {cand_p95}; incumbent {health.baseline_requests} "
+            f"requests, {health.baseline_errors} errors, p95 {base_p95}; automatic rollback "
+            f"{'on' if seen.auto_rollback else 'off'}."
+        )
     # Filled by `prove_it`, read by the gate. Empty when nothing could be
     # paired, which the gate reads as not proven (ADR-0028).
     gaps: dict[str, object] = {}
@@ -1268,6 +1291,7 @@ def cmd_migrate(args: argparse.Namespace) -> int:
         min_per_cluster=args.min_per_cluster,
         floor=(lambda: gaps) if args.require_non_inferior else None,
         margin=args.margin,
+        health=health,
     )
     migrate.save_state(st, path)
     print(migrate.render(st, run, decision))
@@ -3349,6 +3373,10 @@ def build_parser() -> argparse.ArgumentParser:
     mg.add_argument("--capture", help="capture log (default: ~/.onpar/captures.log)")
     mg.add_argument("--key", help="capture key (default: ~/.onpar/capture.key)")
     mg.add_argument("--state", help="migration state file (default: ~/.onpar/migration.json)")
+    mg.add_argument(
+        "--gateway",
+        help="gateway base URL; take the stage and health from it instead of the state file",
+    )
     mg.add_argument("--budget", type=int, default=200, help="total eval items to sample per pass")
     mg.add_argument(
         "--min-per-cluster",

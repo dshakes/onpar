@@ -459,7 +459,7 @@
   </div>
 
   <div class="stats">
-    <div class="stat"><div class="n grad">3215</div><div class="l">tests · 2888 Python, 327 Rust</div></div>
+    <div class="stat"><div class="n grad">3261</div><div class="l">tests · 2913 Python, 348 Rust</div></div>
     <div class="stat"><div class="n">0</div><div class="l">bytes of telemetry, egress or accounts</div></div>
     <div class="stat"><div class="n">24</div><div class="l">diagrams, generated and palette-validated</div></div>
     <div class="stat"><div class="n">7</div><div class="l">engines, native config for each</div></div>
@@ -793,7 +793,7 @@
     <li><code>observe</code> has never been pointed at production traffic.</li>
     <li>KV sizing was checked against llama.cpp only, one request at a time.</li>
     <li>Throughput is a roofline estimate until you measure it.</li>
-    <li>Moving traffic is by hand: <code>onpar migrate</code> proposes, and you apply each step, a rollback included. Nothing rolls back on its own.</li>
+    <li>Advancing traffic is by hand. The gateway rolls back by itself when the candidate fails, and that has only been tested against stub servers.</li>
     <li>Five of the 28 catalogue models have an unverified architecture.</li>
     <li>No published speedup is reproduced.</li>
     <li>Fractional GPU sizing has not run on a cluster. The job API has not run behind a real proxy.</li>

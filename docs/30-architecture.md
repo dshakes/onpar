@@ -245,14 +245,14 @@ Both are off by default, and both can only hold traffic or stop spending. Neithe
 capture (3 API shapes) → redact → encrypt → distill (or distill --import) → eval set
   → prove: step replay · session replay · judge → Wilson interval · κ · receipt (v3, content-addressed, local)
   → onpar label (blind human grades the judge) → measured agreement on the receipt
-  → onpar migrate: a proposal to advance, hold or roll back. A person moves traffic
+  → onpar migrate: a proposal to advance, hold or roll back. A person advances; the gateway rolls back by itself
 ```
 
 The ladder is shadow, canary 5%, 25%, 50%, then cut.
 
 A whole-session replay answers tool calls from the recording. A call the recording cannot answer stops the session as a miss. It never reaches a live tool. Receipts re-verify with `onpar receipt`, and `onpar guard` says whether one still holds.
 
-Two limits of the shadow stage today. The gateway mirrors requests to the candidate and meters them, but it does not keep or score the candidate's replies. `onpar prove` and `onpar migrate` score replies collected for the captured requests. `onpar migrate` also collects no live health signal, so the gate will not advance past a live stage from the CLI loop.
+One limit of the shadow stage today. The gateway mirrors requests to the candidate and meters them, but it does not keep or score the candidate's replies. `onpar prove` and `onpar migrate` score replies collected for the captured requests. With `--gateway`, `onpar migrate` reads the stage and the health numbers from the gateway, and the gateway returns traffic to the incumbent by itself when the candidate fails ([ADR-0030](adr/0030-the-gateway-rolls-back-on-its-own-health-and-nothing-else.md)). That rollback is tested against stub servers, not production.
 
 ---
 

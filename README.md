@@ -12,7 +12,7 @@
 It is for an engineering team that pays for a closed model and needs evidence before it leaves.
 
 [![status](https://img.shields.io/badge/status-beta-22d3ee?style=flat-square)](docs/50-roadmap.md)
-[![tests](https://img.shields.io/badge/tests-3215-34d399?style=flat-square)](#verification)
+[![tests](https://img.shields.io/badge/tests-3261-34d399?style=flat-square)](#verification)
 [![license](https://img.shields.io/badge/license-Apache--2.0-a78bfa?style=flat-square)](LICENSE)
 [![docs](https://img.shields.io/badge/docs-read-fbbf24?style=flat-square)](https://dshakes.github.io/onpar/docs/)
 
@@ -212,7 +212,7 @@ uvx --from onpar==1.6.0 onpar fit   # exactly this build
 
 - **No datacenter GPU.** Nothing here records a run of onpar on one. Recorded runs are on Apple silicon.
 - **No real cluster.** The repo records no run on one. A CI job runs the operator against a throwaway `kind` cluster with a hand-labelled fake 8x H100 node, where pods never schedule. MIG, time-slicing and HAMi sizing have not run on a cluster ([ADR-0027](docs/adr/0027-fractional-gpus-are-sized-by-the-request.md)).
-- **Moving traffic is by hand.** `onpar migrate` proposes; you post each change to the gateway, a rollback included. Nothing rolls back on its own, the mirrored replies in shadow are timed but not scored, and `migrate` holds on a live stage because it feeds the gate no health numbers yet.
+- **Advancing is by hand, and the rollback has not met production.** `onpar migrate --gateway URL` reads the stage and health and proposes; you post each advance. The gateway returns traffic to the incumbent by itself when the candidate fails ([ADR-0030](docs/adr/0030-the-gateway-rolls-back-on-its-own-health-and-nothing-else.md)); that is tested against stub servers only. Mirrored replies in shadow are timed, not scored.
 - **No real traffic.** `observe` has never been pointed at production traffic. This is why the badge says beta ([GA readiness](docs/95-ga-readiness.md)).
 - **KV sizing is checked on one engine.** llama.cpp, one request at a time. vLLM, SGLang and MLX allocations are unchecked, as are Gemma 4 26B and 31B ([ADR-0025](docs/adr/0025-kv-grows-only-in-full-attention-layers.md)).
 - **Throughput is a roofline estimate** unless you run `onpar measure`.
@@ -233,12 +233,12 @@ For agents, `onpar-mcp` serves eleven read-only tools, and none can move product
 ## Verification
 
 ```bash
-cargo test --all                                   # 327 Rust
+cargo test --all                                   # 348 Rust
 cargo clippy --all-targets -- -D warnings
-uv run --with pytest --with pyyaml --python 3.13 pytest -q   # 2888 Python
+uv run --with pytest --with pyyaml --python 3.13 pytest -q   # 2913 Python
 ```
 
-**3215 tests.** 2888 Python, 327 Rust. Depth: [field guide](docs/05-field-guide.md#verification-in-depth).
+**3261 tests.** 2913 Python, 348 Rust. Depth: [field guide](docs/05-field-guide.md#verification-in-depth).
 
 ## Docs
 
@@ -258,7 +258,7 @@ The guide follows the loop: [start here](docs/guide/start/10-install.md), [the s
 | [80 — Plan](docs/80-implementation-plan.md) | M0–M10, acceptance criteria, risk gates. |
 | [90 — CI gating](docs/90-ci-gating.md) | Gate a deploy on a proof that still holds. |
 | [95 — GA readiness](docs/95-ga-readiness.md) | What blocks GA, ranked, assessed by running the published packages. |
-| [ADRs](docs/adr/) | 29 decisions, including the two later reversed. |
+| [ADRs](docs/adr/) | 30 decisions, including the two later reversed. |
 
 Where onpar sits against Kitaru, Langfuse, Braintrust, promptfoo and LiteLLM, dated 31 Oct 2026, is in the [landscape review](docs/10-landscape.md). Conventions and invariants are in [`CLAUDE.md`](CLAUDE.md). Licence: Apache-2.0, see [LICENSE](LICENSE).
 

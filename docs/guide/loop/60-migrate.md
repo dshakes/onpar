@@ -33,10 +33,13 @@ And where the migration stands, across every pass so far:
 The two directions follow different rules, because they cost different amounts
 when they are wrong.
 
-- **Rollback is the easy direction.** The control surface accepts any change that
-  lowers or keeps the candidate's share without a human confirmation. Nothing
-  applies one for you today: the gateway does not change its own phase, and
-  `migrate` only reports `ROLL_BACK`. You or your own automation send it.
+- **Rollback is the easy direction.** The gateway applies it by itself. Over the
+  candidate's most recent requests, an error rate more than 2 points above the
+  incumbent's, or a p95 more than twice the incumbent's, sends every canary or
+  cut route back to shadow and records why. It needs 20 candidate requests
+  first. `--no-auto-rollback` on the gateway turns it off. The control surface
+  also accepts any change that lowers the candidate's share without a human
+  confirmation ([ADR-0030](../../adr/0030-the-gateway-rolls-back-on-its-own-health-and-nothing-else.md)).
 - **Advancing needs a human.** The control surface refuses any increase in the
   candidate's share unless the request says a human confirmed it, and every
   change needs the admin token: `ONPAR_ADMIN_TOKEN` if you set one, otherwise
@@ -55,9 +58,10 @@ when they are wrong.
   which keeps the chance of a false advance at 5% across the whole migration.
   Each pass prints the look it is on and the z it had to clear. Rollback is not
   held to this. See [ADR-0021](../../adr/0021-an-advance-pays-for-every-look.md).
-- **Health beats quality.** In the gate, a candidate that errors or crawls reads
-  as a rollback before its grades are read. `onpar migrate` does not yet feed
-  the gate any health numbers, so on a live stage it holds and says why.
+- **Health beats quality.** A candidate that errors or crawls reads as a rollback
+  before its grades are read. Pass `--gateway http://127.0.0.1:8787` and
+  `onpar migrate` takes the stage and the health numbers from the gateway.
+  Without it, a live stage holds for want of a health signal.
 - **Startup cannot move traffic.** The gateway refuses a share above zero on its
   command line. A candidate starts in shadow, and escalation goes through the
   control surface, which records a reason.

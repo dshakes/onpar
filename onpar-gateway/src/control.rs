@@ -73,7 +73,7 @@ pub struct PhaseChange {
 }
 
 /// One applied change, kept so "who moved traffic, and why" has an answer.
-#[derive(Debug, Clone, serde::Serialize)]
+#[derive(Debug, Clone, serde::Serialize, serde::Deserialize)]
 pub struct Transition {
     /// Cluster affected, or `None` for the default route.
     pub cluster: Option<String>,
@@ -89,6 +89,10 @@ pub struct Transition {
     pub reason: String,
     /// Whether the caller claimed human confirmation.
     pub confirmed: bool,
+    /// Whether this transition was applied automatically by the gateway's own
+    /// health gate, as opposed to a human posting to `/control/phase`.
+    #[serde(default)]
+    pub automatic: bool,
     /// Unix seconds. Wall clock, because this is read alongside external logs.
     pub at: u64,
 }
@@ -335,6 +339,10 @@ pub async fn set_phase(
     router.set_phase(change.cluster.as_deref(), change.phase.clone());
     drop(router);
 
+    // Reset the health window so errors from before this phase change cannot
+    // re-trip the rollback after a human advances again (ADR-0030).
+    st.reset_health_window();
+
     let t = Transition {
         cluster: change.cluster,
         from,
@@ -343,6 +351,7 @@ pub async fn set_phase(
         to_percent: to_pct,
         reason: change.reason,
         confirmed: change.confirmed,
+        automatic: false,
         at: std::time::SystemTime::now()
             .duration_since(std::time::UNIX_EPOCH)
             .map(|d| d.as_secs())
@@ -367,6 +376,62 @@ pub async fn history(State(st): State<Arc<AppState>>) -> Json<Vec<Transition>> {
     Json(st.transitions())
 }
 
+/// Health of the candidate (and incumbent) since the last phase change.
+///
+/// No token required — same access level as `GET /control/phase`.
+/// The JSON contract is specified in ADR-0030 and must not change without
+/// updating the Python client in `src/onpar/migrate.py`.
+pub async fn get_health(State(st): State<Arc<AppState>>) -> Json<serde_json::Value> {
+    use crate::health::{ERROR_RATE_MARGIN, LATENCY_REGRESSION_RATIO, MIN_HEALTH_SAMPLES};
+
+    // Determine source from the current router state (not from the window, so
+    // the field reflects the live phase even if the window was just reset).
+    let source = {
+        let r = st.router.read();
+        if r.phases().iter().any(|(_, p)| p.candidate_percent() > 0) {
+            "served"
+        } else {
+            "mirrored"
+        }
+    };
+
+    let (since, cand_req, cand_err, cand_p95, shed, inc_req, inc_err, inc_p95) = {
+        let h = st.health.lock();
+        (
+            h.since_unix,
+            h.candidate.requests(),
+            h.candidate.errors(),
+            h.candidate.p95_ms(),
+            h.shed,
+            h.incumbent.requests(),
+            h.incumbent.errors(),
+            h.incumbent.p95_ms(),
+        )
+    };
+
+    Json(serde_json::json!({
+        "since": since,
+        "source": source,
+        "candidate": {
+            "requests": cand_req,
+            "errors":   cand_err,
+            "p95_ms":   cand_p95,
+            "shed":     shed
+        },
+        "incumbent": {
+            "requests": inc_req,
+            "errors":   inc_err,
+            "p95_ms":   inc_p95
+        },
+        "auto_rollback": st.auto_rollback,
+        "thresholds": {
+            "min_samples":               MIN_HEALTH_SAMPLES,
+            "error_rate_margin":         ERROR_RATE_MARGIN,
+            "latency_regression_ratio":  LATENCY_REGRESSION_RATIO
+        }
+    }))
+}
+
 #[cfg(test)]
 #[allow(clippy::unwrap_used, clippy::panic, clippy::indexing_slicing)]
 mod tests {
@@ -385,6 +450,7 @@ mod tests {
             to,
             reason: "t".into(),
             confirmed: false,
+            automatic: false,
             at: 0,
         };
         assert!(t(Phase::Canary { percent: 5 }, Phase::Canary { percent: 50 }).escalation());
