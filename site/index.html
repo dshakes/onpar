@@ -454,7 +454,7 @@ Movable: 20% of captured traffic</pre>
   <div class="note"><h3>What the GPU run got wrong</h3>
     <p>onpar planned 9.0 GB of weights. vLLM loaded 17.6, because that model is published at 16 bits and onpar had counted 8.
       The server had room for 4.9 full-length requests, not the 8 planned. The fix is on <code>main</code>, not in 1.6.0,
-      and has been checked against the recording but not by a second GPU run.</p></div>
+      and a second run the same day checked it on three GPU shapes: room for 15.0 full-length requests on the L40S and 13.3 across four L4s, and a refusal on a single L4 before anything started. That run found three more mistakes, also fixed on <code>main</code>: speed planned a third too low on NVIDIA (30 tok/s planned, 44.5 measured), gpt-oss weights planned 3 GiB under what loads, and a cordoned node counted as available. <a href="https://github.com/dshakes/onpar/tree/main/docs/guide/_runs/aws-second-run-2026-12-25/">Second recording</a></p></div>
 </div></section>
 
 <section id="hardware"><div class="wrap">
@@ -507,7 +507,7 @@ Movable: 20% of captured traffic</pre>
     <a href="docs/95-ga-readiness/">GA readiness</a> ranks them.</p>
   <ul class="limits">
     <li><b>No production traffic.</b> The capture gateway has never carried real users' requests.</li>
-    <li><b>One datacenter GPU, on one day.</b> No second GPU model, no multi-GPU, no AMD, Intel or TPU, and one GPU node on Kubernetes.</li>
+    <li><b>Two NVIDIA GPU models, on one day.</b> An L40S, an L4 and a four-L4 node on one cluster. No AMD, Intel or TPU hardware, no llm-d routing, no two replicas across nodes. The last three fixes have not been re-run on a GPU.</li>
     <li><b>Rollback has met only stub servers.</b> On <code>main</code> the gateway rolls back by itself when the open model fails. In 1.6.0 a person does it.</li>
     <li><b>Speeds are estimates</b> until you run <code>onpar measure</code>. No published speedup has been reproduced.</li>
     <li><b>Conversation memory</b> is checked on llama.cpp and, for one model, SGLang. vLLM and MLX are unchecked.</li>
@@ -544,7 +544,7 @@ Movable: 20% of captured traffic</pre>
 
 <footer>
   <div class="wrap"><div class="facts">
-    <div><div class="n grad">3384</div><div class="l">tests · 3036 Python, 348 Rust</div></div>
+    <div><div class="n grad">3399</div><div class="l">tests · 3051 Python, 348 Rust</div></div>
     <div><div class="n">28</div><div class="l">models in the catalogue, 23 with confirmed specifications</div></div>
     <div><div class="n">7</div><div class="l">engines, each with its own native command</div></div>
     <div><div class="n">24</div><div class="l">diagrams in the docs, drawn by code</div></div>

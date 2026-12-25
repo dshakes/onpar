@@ -18,7 +18,7 @@ That needs [uv](https://docs.astral.sh/uv/) and nothing else. It prints a table 
 **Checked on a real GPU:** on an NVIDIA L40S, vLLM started from the command onpar printed, unchanged, and held 1,006 output tokens per second across 32 streams ([recording](docs/guide/_runs/aws-l40s-2026-12-25/)).
 
 [![status](https://img.shields.io/badge/status-beta-22d3ee?style=flat-square)](#status-beta-and-what-is-not-verified)
-[![tests](https://img.shields.io/badge/tests-3384-34d399?style=flat-square)](#development)
+[![tests](https://img.shields.io/badge/tests-3399-34d399?style=flat-square)](#development)
 [![license](https://img.shields.io/badge/license-Apache--2.0-a78bfa?style=flat-square)](LICENSE)
 &nbsp; [Website](https://dshakes.github.io/onpar/) · [Docs](https://dshakes.github.io/onpar/docs/) · [Install](#install)
 
@@ -129,7 +129,7 @@ $ onpar prove evalset.json --candidate-endpoint http://127.0.0.1:8000/v1 \
 | Conversation memory | five allocations match to the MiB, after the run corrected two | llama.cpp, M4 Max ([ADR-0025](docs/adr/0025-kv-grows-only-in-full-attention-layers.md)) |
 | Capture gateway | +0.07 ms at p95, against a 15 ms budget | loopback, a lower bound ([test](onpar-gateway/tests/latency.rs)) |
 
-**The GPU run also found a mistake.** onpar planned 9.0 GB of weights and vLLM loaded 17.6, because that model is published at 16 bits and onpar had counted 8. The server had room for 4.9 full-length requests, not the 8 planned. The fix is on `main` and is checked against the recording, not yet by a second run.
+**The GPU run also found a mistake.** onpar planned 9.0 GB of weights and vLLM loaded 17.6, because that model is published at 16 bits and onpar had counted 8. The server had room for 4.9 full-length requests, not the 8 planned. The fix is on `main`. A second run the same day checked it on three GPU shapes: the same plan now leaves room for 15.0 full-length requests on the L40S and 13.3 across four L4s, and the same model is refused on a single L4 before anything is started ([recording](docs/guide/_runs/aws-second-run-2026-12-25/)). That run found three more mistakes, also fixed on `main`: speed was planned about a third too low on NVIDIA (30 tok/s planned, 44.5 measured), gpt-oss weights were planned 3 GiB under what loads, and a cordoned node was counted as available.
 
 ## Hardware and engines
 
@@ -164,7 +164,7 @@ None of the products in our [dated review](docs/10-landscape.md) (23 December 20
 ## Status: beta, and what is not verified
 
 - **No production traffic.** The capture gateway has never carried real users' requests. The rollback has met only stub servers.
-- **One datacenter GPU, on one day.** The cluster run used that one GPU node. No second GPU model, no multi-GPU, no AMD, Intel or TPU, no llm-d routing, no shared-GPU sizing on a cluster.
+- **Two NVIDIA GPU models, on one day.** An L40S, an L4 and a four-L4 node, one model per node, on one Kubernetes cluster. No AMD, Intel or TPU hardware, no llm-d routing, no two replicas across nodes, no MIG or HAMi sizing on a cluster. The last three fixes have not themselves been re-run on a GPU.
 - **Speeds are estimates** until you run `onpar measure`. onpar has reproduced none of the published speedups that `advise` lists.
 - **Conversation memory** is checked on llama.cpp for one request at a time, and on SGLang for one model. vLLM and MLX are unchecked.
 - **Five of the 28 models** have unconfirmed specifications: `glm-5.2`, `kimi-k2.7-code`, `kimi-k3`, `deepseek-v4-pro` and `minimax-m3`.
@@ -214,7 +214,7 @@ Unpinned commands fetch the newest release — currently **1.6.0**. `npx onpar-c
 ```bash
 cargo test --all                                   # 348 Rust
 cargo clippy --all-targets -- -D warnings
-uv run --with pytest --with pyyaml --python 3.13 pytest -q   # 3036 Python
+uv run --with pytest --with pyyaml --python 3.13 pytest -q   # 3051 Python
 ```
 
-**3384 tests.** 3036 Python, 348 Rust. Read [`CLAUDE.md`](CLAUDE.md) before you contribute: it holds the conventions and the rules that must not break. Report a vulnerability privately, as [SECURITY.md](SECURITY.md) describes. Licence: [Apache-2.0](LICENSE).
+**3399 tests.** 3051 Python, 348 Rust. Read [`CLAUDE.md`](CLAUDE.md) before you contribute: it holds the conventions and the rules that must not break. Report a vulnerability privately, as [SECURITY.md](SECURITY.md) describes. Licence: [Apache-2.0](LICENSE).
