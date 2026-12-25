@@ -10,7 +10,7 @@ onpar crew "a support chat assistant for 40 people"
 
 <img src="docs/assets/crew-live.svg" alt="Four agents work through one goal in turn: Profiler, Scout, Tuner, Critic. Each shows the result onpar printed for an Apple M4 Max." width="100%">
 
-[**Try it in your browser**](https://dshakes.github.io/onpar/) · [Learn how it works](https://dshakes.github.io/onpar/learn/) · [Docs](https://dshakes.github.io/onpar/docs/) · [![status](https://img.shields.io/badge/status-beta-C8F53C?style=flat-square)](#what-is-not-proven) [![tests](https://img.shields.io/badge/tests-3819-3B6E00?style=flat-square)](#details)
+[**Try it in your browser**](https://dshakes.github.io/onpar/) · [Learn how it works](https://dshakes.github.io/onpar/learn/) · [Docs](https://dshakes.github.io/onpar/docs/) · [![status](https://img.shields.io/badge/status-beta-0B6A55?style=flat-square)](#what-is-not-proven) [![tests](https://img.shields.io/badge/tests-3819-0B6A55?style=flat-square)](#details)
 
 <table><tr>
 <td width="33%"><a href="https://dshakes.github.io/onpar/demos/#start"><img src="site/assets/demos/start.gif" alt="Typing onpar and choosing a chat assistant. Four agents plan it and say what is not proven."></a><br>Ask, get a plan</td>
@@ -59,11 +59,11 @@ You need Python 3.11 or newer. Sizing is one package with no dependencies. Captu
 ```bash
 pip install onpar onpar-gateway onpar-core     # adds observe, distill and prove
 brew install dshakes/tap/onpar                 # macOS
-npx onpar-cli@1.8.1 fit                        # through npm
-uvx --from onpar==1.8.1 onpar fit              # one exact build
+npx onpar-cli@1.9.0 fit                        # through npm
+uvx --from onpar==1.9.0 onpar fit              # one exact build
 ```
 
-Unpinned commands fetch the newest release — currently **1.8.1**. `npx onpar-cli@1.8.1` runs `onpar` 1.8.1 and nothing else. Receipts written through 0.1.4 carry the wrong version. Fixed in 0.1.5, so a receipt now names the build that produced it.
+Unpinned commands fetch the newest release — currently **1.9.0**. `npx onpar-cli@1.9.0` runs `onpar` 1.9.0 and nothing else. Receipts written through 0.1.4 carry the wrong version. Fixed in 0.1.5, so a receipt now names the build that produced it.
 
 | Then run | You get |
 |---|---|

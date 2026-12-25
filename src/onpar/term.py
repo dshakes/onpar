@@ -37,17 +37,20 @@ from typing import TextIO
 #: ponytail: no 256-colour fallback; add one if a user reports a terminal without
 #: truecolor.
 PALETTE: dict[str, str] = {
-    "incumbent": "#8b78f0",
-    "candidate": "#649a00",
-    "proof": "#649a00",
-    "estimate": "#c07a00",
-    "alarm": "#e5493a",
-    "muted": "#80857b",
-    "ink2": "#80857b",
+    # gen:palette
+    "incumbent": "#8d7bbc",
+    "candidate": "#3b997f",
+    "proof": "#3b997f",
+    "estimate": "#b17a47",
+    "alarm": "#c96458",
+    "muted": "#778382",
+    "ink2": "#778382",
+    # /gen:palette
 }
 
 MARKS = {"✓": "proof", "✗": "alarm", "⚠": "estimate", "·": "muted"}
-#: A closed half and an open half with one outline: the logo, as one character.
+#: The logo has no one-character stand-in. This is the comparison it stands for instead: a
+#: closed half and an open half, one outline.
 BRAND = "◐"
 
 ANSI = re.compile(r"\x1b\[[0-9;]*[mK]")

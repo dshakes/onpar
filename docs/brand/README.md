@@ -2,25 +2,24 @@
 
 ![onpar](../assets/brand/logo-banner.svg)
 
-One disc, two halves. The left is solid: the closed model you pay for, with nothing to see
-inside. The right is written token by token: the open model. It is finished when it matches the
-other side's outline. That is what "on par" looks like.
-
-Four lines, for the four agents. Seven tokens, for the seven steps.
+A graphics card with a mind: an open model living on hardware you own. One eye is violet for the
+model you pay for, one is green for the open one, and they are the same size and level: on par.
 
 Everything here is generated. Change the script and run it again. Do not edit a file by hand.
 
 ```bash
-python3 tools/brand.py --raster --contrast   # logo, tokens.css, logo.gif, contrast table
+python3 tools/brand.py --raster --contrast   # logo, colours, GIFs, social card, contrast table
 python3 tools/illustrations.py               # the drawings below
 python3 tools/diagrams.py                    # the diagrams and the social card
 ```
 
-To change the logo, name another of the [eight concepts](concepts.md). One command applies it
-to every file, the site and the app:
+To change the logo, name any concept from [round three](concepts3.md) or [round two](concepts.md).
+To change the colours, name one of the [three palettes](palettes.md). One command applies it to
+every file, the site and the app:
 
 ```bash
-python3 tools/brand.py --concept parity --raster
+python3 tools/brand.py --concept cortex --raster
+python3 tools/brand.py --palette ledger --raster
 ```
 
 `--raster` needs Google Chrome and ffmpeg. The rest needs only Python.
@@ -30,7 +29,8 @@ python3 tools/brand.py --concept parity --raster
 | File, in `docs/assets/brand/` | Use |
 |---|---|
 | `logo-banner.svg` | the README header, animated |
-| `logo-animated.svg`, `-on-dark` | the mark with the name, the open half being written on a loop |
+| `logo-hero.svg`, `logo-hero.gif` | the large animated one: requests go in, tokens come out |
+| `logo-animated.svg`, `-on-dark` | the mark with the name; it looks about, blinks and nods |
 | `mark-animated.svg` | the mark alone, animated, for dark pages; `mark-animated-on-light.svg` for light |
 | `logo.gif` | where an SVG is not accepted |
 | `mark.svg`, `-on-dark`, `-mono-black`, `-mono-white` | the still mark |
@@ -41,21 +41,55 @@ python3 tools/brand.py --concept parity --raster
 A reader who asks for reduced motion gets the finished mark, still. The GIF cannot do that, so
 prefer the SVG.
 
-Leave a quarter of its width clear around the mark. Do not recolour it, tilt it or set it on
-a photograph.
+Leave a quarter of its width clear around the mark. Do not recolour it, tilt it, flip it or set
+it on a photograph. Do not give it a mouth, arms or speech: it is a graphics card. From 64 px up use
+`mark.svg`. Below that use `favicon.svg` or the lockup, which are drawn for small sizes.
+
+In the app the mark is also the status light:
+
+| State | It |
+|---|---|
+| nothing happening | is still |
+| working | spins its fans, and the connector lights in turn |
+| just finished | closes its eyes, smiles and nods, once |
+
+With reduced motion it is still in every state, and the words beside it say the same thing.
+
+There is no single character that looks like the mark, so the terminal keeps `◐`: a closed half
+and an open half with one outline, which is the comparison the product makes.
+
+## How we depict the product
+
+**Logo.** The product in one figure. The card is your hardware, the brain is the open model that
+now lives on it, and the two eyes are the comparison: paid and open, the same size.
+
+**Landing scene.** The same story with the lid off. Requests come in as grey blocks, two graphics
+cards sit on a board, the memory cells beside them fill as the model takes up room, and green tokens leave. The
+figures on it are from a recorded run, not a drawing.
+
+**Agents.** Four jobs, not four characters: the Profiler listens, the Scout searches, the
+Tuner sets the controls, the Critic checks. Each is a small picture of its tool. They stand in the order they
+work, and only the one working is lit. The Critic can say no, so it can turn amber.
+
+**Illustrations.** Real objects, generic versions: cards, chips, racks, laptops, memory, tokens. Green
+fill always means memory in use or the open model. A bar never fills by a made-up amount when a
+measured or computed one exists.
 
 ## Colour means something
 
+These are the colours of `patina`, the palette in use.
+
 | Token | Dark | Light | Means |
 |---|---|---|---|
-| `--accent-text` | `#C8F53C` | `#3B6E00` | the open model, or something proven |
-| `--mark-open` | `#C8F53C` | `#5C9A00` | the open half of the logo, and large shapes; not for text |
-| `--violet` | `#9D8CFF` | `#5B45E0` | the closed model you pay for |
-| `--amber` | `#FFB547` | `#9A5B00` | an estimate, not measured |
-| `--red` | `#FF6B5E` | `#C4321F` | refused or failed |
+| `--accent-text` | `#7CCDB4` | `#0B6A55` | the open model, or something proven |
+| `--mark-open` | `#76CFB4` | `#1F8068` | the open model in the logo, and large shapes; not for text |
+| `--violet` | `#B9A8E9` | `#604F89` | the closed model you pay for |
+| `--amber` | `#E4AE80` | `#7E4E20` | an estimate, not measured |
+| `--red` | `#EB9287` | `#8E3F36` | refused or failed |
 
 Do not use one of these for decoration. A colour never carries the meaning alone: a word
-or a shape says it too. `--contrast` prints every pair and stops if one is below 4.5 to 1.
+or a shape says it too. `--contrast` prints every pair and stops if text
+is below 4.5 to 1 or a control or large shape is below 3 to 1.
 
 Dark is the default. A saved choice wins over the system setting. The older names, such as
 `--candidate` and `--incumbent`, point at the same colours so older pages keep working.

@@ -1,7 +1,7 @@
 /* The demos and trust pages. Colours, type and spacing come from assets/brand/tokens.css. */
 *{box-sizing:border-box}
 html{scroll-behavior:smooth;scroll-padding-top:88px}
-body{margin:0;background:var(--bg,#0B0C0E);color:var(--ink,#F2F3EE);font:400 17px/1.6 var(--font-sans,system-ui,sans-serif);-webkit-font-smoothing:antialiased}
+body{margin:0;background:var(--bg);color:var(--ink);font:400 17px/1.6 var(--font-sans,system-ui,sans-serif);-webkit-font-smoothing:antialiased}
 .wrap{width:min(1180px,100% - 48px);margin-inline:auto}
 a{color:inherit;text-decoration-color:var(--line-strong);text-underline-offset:3px}
 a:hover{text-decoration-color:currentColor}

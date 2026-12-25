@@ -8,21 +8,30 @@
 @font-face{font-family:'Geist Mono';src:url('../fonts/GeistMono-Variable.woff2') format('woff2');font-weight:100 900;font-style:normal;font-display:swap}
 :root{
   color-scheme:dark;
-  --bg:#0B0C0E;
-  --surface:#131518;
-  --raised:#1A1D21;
-  --line:#26292E;
-  --line-strong:#3B4047;
-  --ink:#F2F3EE;
-  --ink2:#A0A69B;
-  --accent:#C8F53C;
-  --on-accent:#0B0C0E;
-  --accent-text:#C8F53C;
-  --accent-wash:#1C2210;
-  --violet:#9D8CFF;
-  --mark-open:#C8F53C;
-  --amber:#FFB547;
-  --red:#FF6B5E;
+  --bg:#081110;
+  --surface:#0F1919;
+  --raised:#172222;
+  --sunken:#050D0D;
+  --line:#243130;
+  --line-strong:#3E4C4B;
+  --edge:#697877;
+  --ink:#E6EDEC;
+  --ink2:#A0ACAB;
+  --weight:#6B7877;
+  --weight-lit:#D8E0DF;
+  --accent:#7CCDB4;
+  --accent-hover:#8BDCC2;
+  --on-accent:#081110;
+  --accent-text:#7CCDB4;
+  --accent-wash:#142721;
+  --mark-open:#76CFB4;
+  --context:#548A79;
+  --violet:#B9A8E9;
+  --amber:#E4AE80;
+  --amber-wash:#2D2015;
+  --red:#EB9287;
+  --red-wash:#2F1E1B;
+  --on-red:#081110;
   --font-sans:Geist,ui-sans-serif,-apple-system,'Segoe UI',system-ui,sans-serif;
   --font-mono:'Geist Mono',ui-monospace,'SF Mono',Menlo,monospace;
   --fs-2xs:11px;
@@ -71,44 +80,90 @@
 }
 :root[data-theme='light']{
   color-scheme:light;
-  --bg:#F7F7F2;
-  --surface:#FFFFFF;
-  --raised:#EFEFE8;
-  --line:#E2E3DA;
-  --line-strong:#C3C5B9;
-  --ink:#0E100C;
-  --ink2:#565B50;
-  --accent:#C8F53C;
-  --on-accent:#0E100C;
-  --accent-text:#3B6E00;
-  --accent-wash:#EEF8D0;
-  --violet:#5B45E0;
-  --mark-open:#5C9A00;
-  --amber:#9A5B00;
-  --red:#C4321F;
+  --bg:#F0F6F3;
+  --surface:#FBFDFC;
+  --raised:#E6EDE9;
+  --sunken:#EAF1EE;
+  --line:#D4DDD9;
+  --line-strong:#B4BFBA;
+  --edge:#78837E;
+  --ink:#131C18;
+  --ink2:#4D5853;
+  --weight:#828C87;
+  --weight-lit:#2C3531;
+  --accent:#0B6A55;
+  --accent-hover:#045B48;
+  --on-accent:#FBFDFC;
+  --accent-text:#0B6A55;
+  --accent-wash:#D7EEE6;
+  --mark-open:#1F8068;
+  --context:#5D9382;
+  --violet:#604F89;
+  --amber:#7E4E20;
+  --amber-wash:#F5E4D6;
+  --red:#8E3F36;
+  --red-wash:#F9E2DE;
+  --on-red:#FBFDFC;
 }
 @media (prefers-color-scheme:light){
   :root:not([data-theme='dark']){
     color-scheme:light;
-    --bg:#F7F7F2;
-    --surface:#FFFFFF;
-    --raised:#EFEFE8;
-    --line:#E2E3DA;
-    --line-strong:#C3C5B9;
-    --ink:#0E100C;
-    --ink2:#565B50;
-    --accent:#C8F53C;
-    --on-accent:#0E100C;
-    --accent-text:#3B6E00;
-    --accent-wash:#EEF8D0;
-    --violet:#5B45E0;
-    --mark-open:#5C9A00;
-    --amber:#9A5B00;
-    --red:#C4321F;
+    --bg:#F0F6F3;
+    --surface:#FBFDFC;
+    --raised:#E6EDE9;
+    --sunken:#EAF1EE;
+    --line:#D4DDD9;
+    --line-strong:#B4BFBA;
+    --edge:#78837E;
+    --ink:#131C18;
+    --ink2:#4D5853;
+    --weight:#828C87;
+    --weight-lit:#2C3531;
+    --accent:#0B6A55;
+    --accent-hover:#045B48;
+    --on-accent:#FBFDFC;
+    --accent-text:#0B6A55;
+    --accent-wash:#D7EEE6;
+    --mark-open:#1F8068;
+    --context:#5D9382;
+    --violet:#604F89;
+    --amber:#7E4E20;
+    --amber-wash:#F5E4D6;
+    --red:#8E3F36;
+    --red-wash:#F9E2DE;
+    --on-red:#FBFDFC;
   }
 }
 @media (prefers-reduced-motion:reduce){
   :root{--dur-fast:0ms;--dur-base:0ms;--dur-slow:0ms}
+}
+/* A panel that stays dark in both themes, such as a terminal. */
+.on-dark{
+  color-scheme:dark;
+  --bg:#081110;
+  --surface:#0F1919;
+  --raised:#172222;
+  --sunken:#050D0D;
+  --line:#243130;
+  --line-strong:#3E4C4B;
+  --edge:#697877;
+  --ink:#E6EDEC;
+  --ink2:#A0ACAB;
+  --weight:#6B7877;
+  --weight-lit:#D8E0DF;
+  --accent:#7CCDB4;
+  --accent-hover:#8BDCC2;
+  --on-accent:#081110;
+  --accent-text:#7CCDB4;
+  --accent-wash:#142721;
+  --mark-open:#76CFB4;
+  --context:#548A79;
+  --violet:#B9A8E9;
+  --amber:#E4AE80;
+  --amber-wash:#2D2015;
+  --red:#EB9287;
+  --red-wash:#2F1E1B;
+  --on-red:#081110;
 }
 /* Brand images come in a dark and a light colourway; show the one that
    matches the theme by the same rule the tokens follow. */
