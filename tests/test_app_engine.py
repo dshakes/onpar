@@ -73,7 +73,14 @@ class H(BaseHTTPRequestHandler):
             + b"\\n\\ndata: [DONE]\\n\\n")
     def log_message(self, *a): pass
 port = int(sys.argv[sys.argv.index("--port") + 1])
-ThreadingHTTPServer(("127.0.0.1", port), H).serve_forever()
+class S(ThreadingHTTPServer):
+    def server_bind(self):
+        # HTTPServer.server_bind looks its own address up in DNS, which takes
+        # tens of seconds on some CI machines; a real engine does not do that.
+        import socketserver
+        socketserver.TCPServer.server_bind(self)
+        self.server_name, self.server_port = "fake", self.server_address[1]
+S(("127.0.0.1", port), H).serve_forever()
 """
 
 

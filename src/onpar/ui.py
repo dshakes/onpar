@@ -26,6 +26,7 @@ import hmac
 import json
 import os
 import secrets
+import socketserver
 import signal
 import sys
 import threading
@@ -261,6 +262,15 @@ class Workbench(ThreadingHTTPServer):
     """The page's server: loopback only, one random token per launch."""
 
     daemon_threads = True
+
+    def server_bind(self) -> None:
+        # `HTTPServer.server_bind` resolves its own address with `getfqdn`,
+        # a reverse DNS lookup that takes tens of seconds on some machines and
+        # is the one network call this server would otherwise make at start.
+        # The name is never used: the address is always loopback.
+        socketserver.TCPServer.server_bind(self)
+        self.server_name = "127.0.0.1"
+        self.server_port = self.server_address[1]
 
     def __init__(self, port: int = 0, session: app.Session | None = None) -> None:
         super().__init__(("127.0.0.1", port), Handler)
