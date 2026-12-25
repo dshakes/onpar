@@ -4,19 +4,22 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Learn how AI models run | onpar</title>
-<meta name="description" content="Twelve short lessons on how language models run on real hardware. Each one is a machine you operate: fill a GPU’s memory, watch tokens stream, share a card, move traffic and roll it back.">
+<meta name="description" content="Sixteen short lessons on how language models run on real hardware. Each one is a machine you operate: fill a GPU’s memory, watch tokens stream, share a card, move traffic and roll it back.">
 <meta property="og:title" content="Learn how AI models run">
-<meta property="og:description" content="Twelve short lessons. Each one is a machine you operate.">
+<meta property="og:description" content="Sixteen short lessons. Each one is a machine you operate.">
 <meta property="og:url" content="https://dshakes.github.io/onpar/learn/">
 <link rel="icon" href="../assets/brand/favicon.svg" type="image/svg+xml">
 <script>
 (() => {
-  const root = document.documentElement, KEY = 'onpar-theme';
-  try { root.dataset.theme = localStorage.getItem(KEY) || 'dark'; } catch {}
+  const root = document.documentElement, KEY = 'onpar-theme', light = matchMedia('(prefers-color-scheme: light)');
+  let saved = null; try { saved = localStorage.getItem(KEY); } catch {}
+  const follow = () => { if (!saved) root.dataset.theme = light.matches ? 'light' : 'dark'; };
+  if (saved) root.dataset.theme = saved;
+  follow(); light.addEventListener('change', follow);
   document.addEventListener('click', (e) => {
     if (!e.target.closest('#theme')) return;
-    root.dataset.theme = root.dataset.theme === 'light' ? 'dark' : 'light';
-    try { localStorage.setItem(KEY, root.dataset.theme); } catch {}
+    saved = root.dataset.theme = root.dataset.theme === 'light' ? 'dark' : 'light';
+    try { localStorage.setItem(KEY, saved); } catch {}
   });
 })();
 </script>
@@ -30,7 +33,7 @@
   <pattern id="hatch" width="5" height="5" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><path d="M0 0v5" class="hatchline"/></pattern>
 </defs></svg>
 <header class="top">
-  <a class="logo" href="../" aria-label="onpar home"><img class="for-dark" src="../assets/brand/logo-animated-on-dark.svg" alt="onpar" height="30"><img class="for-light" src="../assets/brand/logo-animated.svg" alt="onpar" height="30"></a>
+  <a class="logo" href="../" aria-label="onpar home"><picture><source media="(prefers-reduced-motion: reduce)" srcset="../assets/brand/lockup-horizontal-on-dark.svg"><img class="for-dark" src="../assets/brand/logo-animated-on-dark.svg" alt="onpar" height="30"></picture><picture><source media="(prefers-reduced-motion: reduce)" srcset="../assets/brand/lockup-horizontal.svg"><img class="for-light" src="../assets/brand/logo-animated.svg" alt="onpar" height="30"></picture></a>
   <nav aria-label="Site"><a href="#" id="maplink">Course map</a><a href="../lab/">Reference</a><a href="../docs/">Docs</a></nav>
   <fieldset class="seg mode"><legend class="vh">Explain it in</legend>
     <label><input type="radio" name="mode" value="plain" checked><span>Plain</span></label>

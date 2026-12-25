@@ -193,6 +193,21 @@ LEARN_GOALS = (
     ("a private chat assistant for one person", "m1-16"),
     ("a coding assistant for 200 engineers with 128k context", "m1-16"),
 )
+#: Lesson 13: how far below the bar, in points, and how many captured answers.
+TRAIN_GAPS = (2, 5, 8, 12, 15, 20, 30, 35, 40, 50)
+TRAIN_HAVE = (0, 50, 150, 200, 1000, 5000)
+#: Lesson 15: three kinds of accelerator, and the plain processor.
+CHIP_MACHINES = (
+    "tpu-v5e-8",
+    "tpu-v6e-8",
+    "tpu-v5p-4",
+    "h100",
+    "mi300x",
+    "m4-max-128",
+    "cpu-64",
+)
+CHIP_MODELS = ("llama-3.1-8b", "llama-3.3-70b", "deepseek-v3")
+CHIP_CONTEXT = 32_768
 ENGINE_MACHINES = ("m4-max-128", "h100", "mi300x", "rx-7900-xtx", "cpu-64", "tpu-v5e-8")
 
 _L40S, _EKS = "aws-l40s-2026-12-25", "aws-second-run-2026-12-25"
@@ -316,6 +331,37 @@ CAPTURES: dict[str, list[tuple[str, str, str, str, str | None]]] = {
         (_MAC, "receipt.txt", "Migration receipt", "Movable:", None),
         (_MAC, "migrate.txt", "migration to", "currently shadow", None),
     ],
+    "training": [
+        (
+            "onpar.posttrain, on made-up scores: it advises, it never trains",
+            "learn-posttrain.txt",
+            "made-up scores",
+            "source: captured traffic",
+            None,
+        )
+    ],
+    "adapters": [
+        (
+            "onpar.plan, on a made-up fleet: the flags vLLM is given",
+            "learn-lora.txt",
+            "made-up fleet",
+            "--enable-lora",
+            None,
+        )
+    ],
+    "accelerators": [
+        (
+            "One 70B model against every chip in the list",
+            "where-70b.txt",
+            "hardware  ",
+            "- slow",
+            None,
+        ),
+        ("The same run, further down", "where-70b.txt", "WILL NOT RUN", "TPU v5e", None),
+    ],
+    "kernels": [
+        (_MAC, "kernel.txt", "wrote fused-rmsnorm/pyproject.toml", "4. measure throughput", None),
+    ],
 }
 
 
@@ -371,6 +417,107 @@ def _load_levels() -> list[dict]:
     return rows
 
 
+def _train_advice() -> dict:
+    """`posttrain.recommend` over the lesson's two sliders: what it says to do, and why.
+
+    10,000 made-up answers a cell, so each gap is a proven one; the answer depends only
+    on the gap and on how many real answers were captured.
+    """
+    from onpar.posttrain import MIN_EXAMPLES_PER_CLUSTER, PLAUSIBLE_GAP, recommend
+    from onpar.prove import gate
+    from onpar.prove.equivalence import CandidateReport, ClusterScore
+    from onpar.prove.receipt import issue
+    from onpar.prove.stats import wilson
+
+    grid = {}
+    for gap in TRAIN_GAPS:
+        right = round((gate.DEFAULT_EQUIVALENCE_BAR - gap / 100) * 10_000)
+        score = ClusterScore("work", "work", 1.0, wilson(right, 10_000), 0)
+        receipt = issue(
+            CandidateReport("open", (score,)), incumbent="paid", issued="", eval_set="0" * 64
+        )
+        for have in TRAIN_HAVE:
+            rec = recommend(receipt, {"work": have})
+            if len(rec.recipes) + len(rec.stay) != 1:
+                raise ValueError(f"no single answer for gap {gap}, {have} examples: {rec}")
+            grid[f"{gap}/{have}"] = (
+                str(rec.recipes[0].method) if rec.recipes else "stay",
+                rec.recipes[0].steps[0] if rec.recipes else rec.stay[0][1],
+            )
+    return {
+        "gaps": TRAIN_GAPS,
+        "have": TRAIN_HAVE,
+        "grid": grid,
+        "floor": MIN_EXAMPLES_PER_CLUSTER,
+        "plausible": round(100 * PLAUSIBLE_GAP),
+    }
+
+
+def _lora_plans() -> dict:
+    """What the planner caps a batch at, for 1 to 8 adapters and 1 to 8 requests at once."""
+    from onpar import plan
+    from onpar.engines import VLLM_LORA_RANKS, LoraFleet, Setting
+    from onpar.hardware_catalog import get
+
+    def cap(adapters: int, users: int) -> int:
+        fleet = LoraFleet(tuple((f"a{i}", f"/a{i}") for i in range(adapters)))
+        req = plan.Requirements(plan.Workload.INTERACTIVE, users, lora=fleet)
+        return (
+            plan.plan(get("h100").to_hardware(), req).get(Setting.LORA_FLEET).value.max_concurrent
+        )
+
+    return {
+        "ranks": VLLM_LORA_RANKS,
+        "loads_at": {r: LoraFleet(max_rank=r).vllm_rank() for r in (4, 8, 16, 20, 32, 48, 64)},
+        "cap": [[cap(a, u) for u in range(1, 9)] for a in range(1, 9)],
+    }
+
+
+def _chips() -> dict:
+    """Where `onpar where` puts three models, on one host of each kind."""
+    from onpar import catalog, plan
+    from onpar import fit as F
+    from onpar.hardware_catalog import get
+
+    fits = {}
+    for mid in CHIP_MODELS:
+        spots = {p.profile_id: p for p in F.where(catalog.get(mid), CHIP_CONTEXT, 1)}
+        for hid in CHIP_MACHINES:
+            p = spots[hid]
+            fits[f"{hid}/{mid}"] = {
+                "ok": p.feasible,
+                "engine": str(p.fit.engine) if p.fit else "",
+                "quant": p.fit.quant if p.fit else "",
+                "need": round(p.fit.total_bytes / GB, 1) if p.fit else None,
+                "reason": p.reason or "",
+            }
+    return {
+        "context": CHIP_CONTEXT,
+        "models": [
+            {
+                "id": m,
+                "name": catalog.get(m).name,
+                "fp16": round(catalog.get(m).weight_bytes("fp16") / GB, 1),
+            }
+            for m in CHIP_MODELS
+        ],
+        "machines": [
+            {
+                "id": i,
+                "name": get(i).name,
+                "kind": get(i).kind,
+                "chips": get(i).devices,
+                "each": get(i).memory_gb,
+                "usable": round(get(i).to_hardware().usable_bytes / GB, 1),
+                "experimental": get(i).kind == "tpu"
+                and not any(g in get(i).name.lower() for g in plan.TPU_RECOMMENDED),
+            }
+            for i in CHIP_MACHINES
+        ],
+        "fits": fits,
+    }
+
+
 def learn() -> dict:
     """Every number the course shows, from the code that owns it."""
     sys.path.insert(0, str(ROOT / "src"))
@@ -380,6 +527,7 @@ def learn() -> dict:
     from onpar import catalog, crew, plan
     from onpar import fit as F
     from onpar.hardware_catalog import get
+    from onpar.kernels import ENTRY_POINT_GROUPS
     from onpar.launch import ENGINE_HARDWARE
     from onpar.prove import gate
     from onpar.prove.stats import samples_needed, wilson
@@ -565,6 +713,10 @@ def learn() -> dict:
             "picks": picks,
         },
         "crew": crews,
+        "train": _train_advice(),
+        "lora": _lora_plans(),
+        "chips": _chips(),
+        "plugins": {str(k): v for k, v in ENTRY_POINT_GROUPS.items()},
         "captures": {k: [_capture(c) for c in v] for k, v in CAPTURES.items()},
     }
 
@@ -913,7 +1065,8 @@ def machine_grid() -> str:
             )
         else:
             small.append(
-                f'<li tabindex="0" aria-label="{name}, {usable} GB usable. Sized, not run on.">'
+                f'<li tabindex="{-1 if small else 0}" '
+                f'aria-label="{name}, {usable} GB usable. Sized, not run on.">'
                 f'{use}<span class="tip">{name}<i>{usable} GB usable</i></span></li>'
             )
     # The third shape in the recordings is a node of four L4s, not a catalogue row.
@@ -952,7 +1105,7 @@ def engine_row() -> str:
                 f'<li><div><b>{name}</b><span>{what}</span><span class="no">Not run</span>'
                 "</div></li>"
             )
-    return f'<ul class="engines">{"".join(out)}</ul>'
+    return f'<ul class="engines t">{"".join(out)}</ul>'
 
 
 def bento(mem: dict, pro: dict) -> str:
@@ -999,12 +1152,13 @@ def bento(mem: dict, pro: dict) -> str:
          f'<i class="k" style="width:{pct(k)}"></i><i class="o" style="width:{pct(over)}"></i>'
          f'<s style="left:{pct(m["usable"])}"></s></div><p><b>{conc} at once</b> '
          f'<span>{w + k + over:.1f} of {m["usable"]:g} GB</span></p></div>'
-         f'<small>{escape(mod["name"].split(" (")[0])} on {escape(m["name"])}</small>'),
+         f'<small>{escape(mod["name"].split(" (")[0])} on '
+         f'{escape(m["name"].removeprefix("NVIDIA "))}</small>'),
         ("wide", "#proof", "Proof that tightens",
          f'<div class="b-proof" data-steps="{js(pro["perfect"])}" data-bar="{pro["bar"]}">'
          f'<div class="b-line"><i style="left:{low}%"></i><s style="left:{pro["bar"]}%"></s></div>'
          f'<p><b>{n} of {n} right</b> <span>at least {low}%</span></p></div>'
-         f'<small>95% interval, {pro["bar"]}% bar</small>'),
+         f'<small class="t">95% interval, {pro["bar"]}% bar</small>'),
         ("", "learn/#agents", "Four agents, one plan",
          f'<div class="b-crew">{orbs}<em></em></div>'),
         ("", "#stop-move", "Move gradually",

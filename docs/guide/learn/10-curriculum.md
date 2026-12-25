@@ -2,7 +2,7 @@
 
 There are two ways in, and they teach the same things.
 
-- **[The interactive course](https://dshakes.github.io/onpar/learn/)**: twelve short lessons in a browser. Each is a
+- **[The interactive course](https://dshakes.github.io/onpar/learn/)**: sixteen short lessons in a browser. Each is a
   machine you operate. No technical background needed.
 - **`onpar learn`**: the same ideas in your terminal, worked out for the machine you
   are sitting at.
@@ -31,6 +31,10 @@ hard-coded, and a roofline figure is labelled an estimate.
 | [10. Engines, and sharing a GPU](https://dshakes.github.io/onpar/learn/#engines) | [engines](50-engines.md), [GPU sharing](55-gpu-sharing.md) |
 | [11. Proving it, then moving](https://dshakes.github.io/onpar/learn/#proof) | [proving on par](60-proving-on-par.md) |
 | [12. Agents that can't make things up](https://dshakes.github.io/onpar/learn/#agents) | [agents](65-agents.md) |
+| [13. Before the model reached you](https://dshakes.github.io/onpar/learn/#training) | [training, adapters, chips and kernels](70-training-adapters-chips-kernels.md#should-you-train-one) |
+| [14. One model, many adapters](https://dshakes.github.io/onpar/learn/#adapters) | [training, adapters, chips and kernels](70-training-adapters-chips-kernels.md#what-does-an-adapter-cost) |
+| [15. TPUs and other chips](https://dshakes.github.io/onpar/learn/#accelerators) | [training, adapters, chips and kernels](70-training-adapters-chips-kernels.md#what-about-tpus-and-other-chips) |
+| [16. Swapping the engine's inner parts](https://dshakes.github.io/onpar/learn/#kernels) | [training, adapters, chips and kernels](70-training-adapters-chips-kernels.md#can-you-swap-a-kernel) |
 
 One more page has no lesson: [which optimisation applies to your kind of
 work](45-use-cases.md).

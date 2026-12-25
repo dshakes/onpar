@@ -8,9 +8,10 @@ import { D } from '../learn/data.js';
 import LESSONS from '../learn/lessons.js';
 import A from '../learn/sims-a.js';
 import B from '../learn/sims-b.js';
+import C from '../learn/sims-c.js';
 
 Object.assign(D, JSON.parse(readFileSync(new URL('../assets/learn/learn.json', import.meta.url), 'utf8')));
-const SIMS = { ...A, ...B }, MAX_WORDS = 90;
+const SIMS = { ...A, ...B, ...C }, MAX_WORDS = 90;
 const opts = (c) => (c.type === 'range' ? c.values : c.type === 'buttons' ? c.opts : (typeof c.opts === 'function' ? c.opts() : c.opts).map((o) => o[0]));
 let drawn = 0;
 

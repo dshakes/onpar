@@ -32,8 +32,8 @@
 <rect x="786.0" y="124.0" width="132.0" height="22.0" rx="4" fill="var(--s0)"/>
 <text x="786" y="168" class="sub">gateway can leave</text>
 <path d="M 749 136 L 769 136" stroke="var(--ink2)" stroke-width="1.4" fill="none" marker-end="url(#ah)"/>
-<text x="28" y="212" class="lb">Each arrow to the right: evidence from onpar migrate, then a person approves it.</text>
-<path d="M 852 192 L 852 250 L 108 250 L 108 222" stroke="var(--s3)" stroke-width="1.8" fill="none" stroke-dasharray="5 4"/><path d="M 103 226 L 108 217 L 113 226 z" fill="var(--s3)"/><text x="128" y="243" class="lb">Back to shadow: the gateway does this by itself</text>
+<text x="128" y="212" class="lb">Each arrow to the right: evidence from onpar migrate, then a person approves it.</text>
+<path d="M 852 192 L 852 250 L 108 250 L 108 204" stroke="var(--s3)" stroke-width="1.8" fill="none" stroke-dasharray="5 4"/><path d="M 102 206 L 108 194 L 114 206 z" fill="var(--s3)"/><text x="128" y="243" class="lb">Back to shadow: the gateway does this by itself</text>
 <rect x="28" y="272" width="440" height="92" rx="9" fill="var(--panel)" stroke="var(--s3)" stroke-width="1.4"/><text x="42" y="295" class="t" style="font-size:13px">What trips it</text><text x="42" y="313" class="sub">at least 20 open-model requests in the window, and</text><text x="42" y="328" class="sub">error rate over the paid model's by 2 points, or</text><text x="42" y="343" class="sub">p95 latency over 2 times the paid model's</text>
 <rect x="492" y="272" width="440" height="92" rx="9" fill="var(--panel)" stroke="var(--grid)" stroke-width="1.4"/><text x="506" y="295" class="t" style="font-size:13px">What does not</text><text x="506" y="313" class="sub">a drop in answer quality: onpar migrate proposes that rollback</text><text x="506" y="328" class="sub">a stream that breaks after its first byte</text><text x="506" y="343" class="sub">a split route, which is a steady state you chose</text>
 <text x="28" y="390" class="note">Checked against stub servers only. No production traffic has passed through it (ADR-0030).</text>

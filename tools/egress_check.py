@@ -3,21 +3,25 @@
 
     python3 tools/egress_check.py                         # commands and the app
     python3 tools/egress_check.py --with llama-3.1-8b     # also start a cached model
+    python3 tools/egress_check.py --with llama-3.1-8b --engine llama.cpp   # on that engine
 
 The kernel does the cutting: `sandbox-exec` on macOS, an empty network namespace
 (`unshare -rn`) on Linux. Only this computer's own loopback address stays reachable.
-Two things write down what was tried:
+Three things write down what was tried:
 
   * a proxy on loopback that every program here is told to use. It logs the host it is
     asked for and refuses, so nothing leaves even when something asks;
+  * the same listener stands in for huggingface.co itself (`HF_ENDPOINT`, which MLX and
+    llama.cpp both read), so a request is listed with its path. It answers no;
   * a hook inside every Python process that logs a lookup or a connection that goes
     around the proxy.
 
 A list that is empty because nobody was looking proves nothing, so the last step runs
 a command that does use the network and requires the log to catch it.
 
-What this cannot see: a program that is not Python and ignores the proxy settings. It
-is still cut off, but its attempt is not listed. MLX is Python. llama.cpp is not.
+What this cannot see: a program that is not Python and ignores both settings. It is
+still cut off, but its attempt is not listed. MLX is Python. llama.cpp is not, so its
+start is also run once told to go online, which has to show up here to count.
 """
 
 from __future__ import annotations
@@ -46,8 +50,6 @@ PROFILE = """(version 1)(allow default)(deny network*)
 (allow network-bind (local ip "localhost:*"))(allow network-inbound (local ip "localhost:*"))
 (allow network-outbound (remote ip "localhost:*"))
 (allow network-bind (local unix-socket))(allow network-outbound (remote unix-socket))"""
-
-STATE = pathlib.Path.home() / ".local" / "state"
 
 HOOK = """
 import os, sys
@@ -94,9 +96,10 @@ class Refuse(socketserver.StreamRequestHandler):
     def handle(self) -> None:
         words = self.rfile.readline().decode("latin-1").split()
         if len(words) > 1:
-            host = words[1].split("://")[-1].split("/")[0]
+            path = words[1]
+            host = path.split("://")[-1].split("/")[0]
             with open(os.environ["EGRESS_LOG"], "a") as f:
-                f.write(f"proxy {host}\n")
+                f.write(f"huggingface.co{path}\n" if path[0] == "/" else f"proxy {host}\n")
         with contextlib.suppress(OSError):
             while self.rfile.readline().strip():
                 pass
@@ -135,6 +138,7 @@ class Check:
         self.env = os.environ | {
             **{k: proxy for k in ("HTTP_PROXY", "HTTPS_PROXY", "http_proxy", "https_proxy")},
             **{k: "127.0.0.1,localhost" for k in ("NO_PROXY", "no_proxy")},
+            "HF_ENDPOINT": proxy,
             "PYTHONPATH": os.pathsep.join(
                 p for p in (str(self.dir), os.environ.get("PYTHONPATH", "")) if p
             ),
@@ -167,9 +171,9 @@ class Check:
         shown = " ".join(f'"{a}"' if " " in a else a for a in ("onpar", *args))
         self.report(shown, asked, ok, f"   (exit {r.returncode})")
 
-    def app(self, model: str = "", offline: bool = False) -> None:
-        """The app's server, driven as its page drives it."""
-        env = self.env | ({"HF_HUB_OFFLINE": "1"} if offline else {})
+    def app(self, model: str = "", engine: str = "", setting: str = "") -> None:
+        """The app's server, driven as its page drives it. `setting` is `OFFLINE_VAR=value`."""
+        env = self.env | (dict([setting.split("=")]) if setting else {})
         proc = subprocess.Popen(
             [self.onpar, "ui", "--app"], env=env, cwd=self.dir, text=True,
             stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL,
@@ -192,7 +196,7 @@ class Check:
                     raise RefusedError(why) from e
 
             if model:
-                self._model(ask, model, offline)
+                self._model(ask, model, engine, setting)
                 return
             for path in ("welcome", "home", "fit", "catalog", "proof"):
                 ask(f"/api/{path}")
@@ -205,41 +209,30 @@ class Check:
             proc.stdin.close()
             proc.wait(60)
 
-    def _model(self, ask: Any, model: str, offline: bool) -> None:
+    def _model(self, ask: Any, model: str, engine: str, setting: str) -> None:
         want = {"model": model, "context": "8k", "concurrency": 4, "quant": "q4"}
-        try:
-            ask("/api/deploy", want)
-        except RefusedError as e:
-            # The first start of a model looks its repo's name up on huggingface.co, even
-            # when a copy is here. That is a request onpar makes, so it is listed as one.
-            asked = self.tried()
-            self.report(f"onpar ui: the first start of {model}, before its repo is known", asked,
-                        bool(asked), "   (refused, because the lookup failed)")  # fmt: skip
-            known = pathlib.Path(os.environ.get("XDG_STATE_HOME", STATE)) / "onpar" / "weights.json"
-            if not known.exists():
-                print(f"        so it was not started: {e}")
-                return
-            # A computer that has started it once remembers the answer. Use yours, read only.
-            (self.dir / "state" / "onpar").mkdir(parents=True, exist_ok=True)
-            shutil.copy(known, self.dir / "state" / "onpar" / "weights.json")
-            try:
-                ask("/api/deploy", want)
-            except RefusedError as again:
-                self.report(f"onpar ui: start {model}", self.tried(), False, f"   ({again})")
-                return
+        want |= {"engine": engine} if engine else {}
+        # The first start of a model looks its repo's name up on huggingface.co. That is
+        # onpar asking and not the engine, so it is done first and listed on its own. With
+        # no answer, a complete copy on this disk is used.
+        ask("/api/plan", want)
+        asked = self.tried()
+        only_hub = all("huggingface.co" in a for a in asked)
+        self.report(f"onpar ui: look up where {model} comes from", asked, only_hub)
+        ask("/api/deploy", want)
         until = time.time() + 180
         while (now := json.loads(ask("/api/status")))["state"] == "starting":
             assert time.time() < until, "the engine did not start in three minutes"
             time.sleep(0.5)
         engine = now.get("engine", "?")
         asked = self.tried()
-        how = "with HF_HUB_OFFLINE=1" if offline else "from the copy on disk"
-        # What the engine asks for is the engine's doing: listed, and a failure only when
-        # it was told to stay offline.
+        how = f"with {setting}" if setting else "from the copy on disk"
+        # onpar tells the engine to stay offline. Told to go online, it has to be caught.
+        online = setting.endswith("=0")
         ready = now["state"] == "ready"
         self.report(f"onpar ui: start {model} on {engine}, {how}", asked,
-                    ready and not (offline and asked), f"   ({now['state']})")  # fmt: skip
-        if offline:
+                    ready and bool(asked) == online, f"   ({now['state']})")  # fmt: skip
+        if not online:
             prompt = [{"role": "user", "content": "Name three primary colours."}]
             reply = [json.loads(x) for x in ask("/api/chat", {"messages": prompt}).splitlines()]
             words = "".join(e.get("text", "") for e in reply).split()
@@ -265,8 +258,9 @@ def inside(args: argparse.Namespace) -> int:
             check.command(*command)
         check.app()
         if args.model:
-            check.app(args.model)
-            check.app(args.model, offline=True)
+            var = {"llama.cpp": "LLAMA_ARG_OFFLINE"}.get(args.engine, "HF_HUB_OFFLINE")
+            for setting in ("", f"{var}=0"):
+                check.app(args.model, args.engine, setting)
         print("\n  and one that is supposed to ask, to show that asking is noticed:\n")
         check.command(*LOUD, loud=True)
     finally:
@@ -279,6 +273,7 @@ def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     ap.add_argument("--onpar", default="", help="the onpar to check (default: the one on PATH)")
     ap.add_argument("--with", dest="model", default="", help="also start this cached model")
+    ap.add_argument("--engine", default="", help="the engine for --with (default: the planned one)")
     ap.add_argument("--inside", action="store_true", help=argparse.SUPPRESS)
     args = ap.parse_args()
     if args.inside:

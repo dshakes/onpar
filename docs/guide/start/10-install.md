@@ -16,9 +16,10 @@ plan it while you watch:
 3. **Tuner** chooses how to run it.
 4. **Critic** looks for what is not proven.
 
-This is a real run. The person typed `1`, then `5`:
+This is a real run. The person said 20 people, then typed `5` to plan for all of
+them at once:
 
-<!-- run: start-interactive -->
+<!-- run: start-people -->
 
 The agents are arithmetic and tables. No language model is asked and nothing you
 type leaves your computer. If you pick "start" and the model is not here yet, onpar

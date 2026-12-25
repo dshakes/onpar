@@ -1,21 +1,22 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 660" width="1200" height="660" role="img" aria-label="Anatomy of a migration receipt. A file, not a dashboard: it leads with what must stay on the incumbent model, then what is not proven either way, then what is proven above the bar, and ends with the movable share, the coverage gaps, and which judge was used. Four properties make it defensible: the bad news is printed first, every number carries a confidence interval, the eval set is identified by digest so the questions can be re-asked, and every field is derived from the counts so a forged copy contradicts itself.">
 <defs>
   <linearGradient id="canvas" x1="0" y1="0" x2="1" y2="1">
-    <stop offset="0" stop-color="#0a0b0d"/><stop offset=".55" stop-color="#131518"/><stop offset="1" stop-color="#131518"/>
+    <stop offset="0" stop-color="var(--bg)"/><stop offset=".55" stop-color="var(--surface)"/><stop offset="1" stop-color="var(--surface)"/>
   </linearGradient>
   <filter id="lift" x="-40%" y="-40%" width="180%" height="180%">
     <feDropShadow dx="0" dy="4" stdDeviation="8" flood-color="#000" flood-opacity=".55"/>
   </filter>
   <style>
+    /*palette*/:root{--bg:#0B0C0E;--surface:#131518;--raised:#1A1D21;--line:#26292E;--line-strong:#3B4047;--ink:#F2F3EE;--ink2:#A0A69B;--accent:#C8F53C;--on-accent:#0B0C0E;--accent-text:#C8F53C;--accent-wash:#1C2210;--violet:#9D8CFF;--mark-open:#C8F53C;--amber:#FFB547;--red:#FF6B5E;}@media (prefers-color-scheme:light){:root{--bg:#F7F7F2;--surface:#FFFFFF;--raised:#EFEFE8;--line:#E2E3DA;--line-strong:#C3C5B9;--ink:#0E100C;--ink2:#565B50;--accent:#C8F53C;--on-accent:#0E100C;--accent-text:#3B6E00;--accent-wash:#EEF8D0;--violet:#5B45E0;--mark-open:#5C9A00;--amber:#9A5B00;--red:#C4321F;}}
     .t    { font-family: ui-sans-serif,-apple-system,"Segoe UI",Inter,Roboto,sans-serif; }
     .m    { font-family: ui-monospace,SFMono-Regular,Menlo,monospace; font-size:12px; }
-    .kick { font-size:11.5px; fill:#a3a199; letter-spacing:.20em; font-weight:700; }
-    .h1   { font-size:31px; font-weight:800; fill:#f2f0ea; letter-spacing:-.015em; }
-    .lede { font-size:13.5px; fill:#a3a199; }
+    .kick { font-size:11.5px; fill:var(--ink2); letter-spacing:.20em; font-weight:700; }
+    .h1   { font-size:31px; font-weight:800; fill:var(--ink); letter-spacing:-.015em; }
+    .lede { font-size:13.5px; fill:var(--ink2); }
     .hdr  { font-size:11px; font-weight:800; letter-spacing:.10em; }
-    .note { font-size:11.5px; font-weight:700; fill:#f2f0ea; }
-    .why  { font-size:10.5px; fill:#a3a199; }
-    .num  { font-size:13px; font-weight:800; fill:#C8F53C; }
+    .note { font-size:11.5px; font-weight:700; fill:var(--ink); }
+    .why  { font-size:10.5px; fill:var(--ink2); }
+    .num  { font-size:13px; font-weight:800; fill:var(--accent-text); }
   </style>
 </defs>
 
@@ -27,35 +28,35 @@
 
 <!-- ============ the receipt ============ -->
 <g filter="url(#lift)">
-  <rect x="64" y="146" width="660" height="452" rx="12" fill="#131518" stroke="#3a3f47"/>
+  <rect x="64" y="146" width="660" height="452" rx="12" fill="var(--surface)" stroke="var(--line-strong)"/>
 </g>
-<rect x="64" y="146" width="660" height="34" rx="12" fill="#1b1e22"/>
-<rect x="64" y="168" width="660" height="12" fill="#1b1e22"/>
-<circle cx="86" cy="163" r="5" fill="#FF6B5E" fill-opacity=".8"/>
-<circle cx="104" cy="163" r="5" fill="#FFB547" fill-opacity=".8"/>
-<circle cx="122" cy="163" r="5" fill="#C8F53C" fill-opacity=".8"/>
-<text class="m" x="150" y="167" fill="#a3a199">receipt.json</text>
+<rect x="64" y="146" width="660" height="34" rx="12" fill="var(--raised)"/>
+<rect x="64" y="168" width="660" height="12" fill="var(--raised)"/>
+<circle cx="86" cy="163" r="5" fill="var(--red)" fill-opacity=".8"/>
+<circle cx="104" cy="163" r="5" fill="var(--amber)" fill-opacity=".8"/>
+<circle cx="122" cy="163" r="5" fill="var(--accent-text)" fill-opacity=".8"/>
+<text class="m" x="150" y="167" fill="var(--ink2)">receipt.json</text>
 
-<text class="m" x="88" y="208" fill="#f2f0ea">Migration receipt · gpt-4o-mini → llama-3.1-8b</text>
-<text class="m" x="88" y="226" fill="#a3a199">issued 2026-08-10 · digest ee585a091b4d</text>
+<text class="m" x="88" y="208" fill="var(--ink)">Migration receipt · gpt-4o-mini → llama-3.1-8b</text>
+<text class="m" x="88" y="226" fill="var(--ink2)">issued 2026-08-10 · digest ee585a091b4d</text>
 
-<text class="t hdr" x="88" y="262" fill="#FF6B5E">MUST STAY ON gpt-4o-mini — PROVEN BELOW THE BAR</text>
-<text class="m"     x="88" y="284" fill="#d8d6cf">· Ticket classification    51% [40%–62%] over 80 items</text>
+<text class="t hdr" x="88" y="262" fill="var(--red)">MUST STAY ON gpt-4o-mini — PROVEN BELOW THE BAR</text>
+<text class="m"     x="88" y="284" fill="var(--ink)">· Ticket classification    51% [40%–62%] over 80 items</text>
 
-<text class="t hdr" x="88" y="322" fill="#FFB547">NOT PROVEN EITHER WAY — NOT ENOUGH EVIDENCE</text>
-<text class="m"     x="88" y="344" fill="#d8d6cf">· One-line summary        100% [44%–100%] over 3 items</text>
-<text class="m"     x="106" y="362" fill="#a3a199">needs 35 to clear the bar at this rate</text>
-<text class="m"     x="88" y="382" fill="#d8d6cf">· Arithmetic                ?</text>
+<text class="t hdr" x="88" y="322" fill="var(--amber)">NOT PROVEN EITHER WAY — NOT ENOUGH EVIDENCE</text>
+<text class="m"     x="88" y="344" fill="var(--ink)">· One-line summary        100% [44%–100%] over 3 items</text>
+<text class="m"     x="106" y="362" fill="var(--ink2)">needs 35 to clear the bar at this rate</text>
+<text class="m"     x="88" y="382" fill="var(--ink)">· Arithmetic                ?</text>
 
-<text class="t hdr" x="88" y="420" fill="#C8F53C">PROVEN AT OR ABOVE THE 90% BAR</text>
-<text class="m"     x="88" y="442" fill="#d8d6cf">· Structured extraction    98% [94%–100%] over 120 items</text>
+<text class="t hdr" x="88" y="420" fill="var(--accent-text)">PROVEN AT OR ABOVE THE 90% BAR</text>
+<text class="m"     x="88" y="442" fill="var(--ink)">· Structured extraction    98% [94%–100%] over 120 items</text>
 
-<line x1="88" y1="470" x2="700" y2="470" stroke="#262a30"/>
-<text class="m" x="88" y="496" fill="#f2f0ea">Movable: 38% of captured traffic</text>
-<text class="m" x="88" y="516" fill="#a3a199">Coverage: incomplete — 2 cluster(s) unresolved</text>
-<text class="m" x="88" y="536" fill="#a3a199">Judge: none used — every claim from deterministic graders</text>
+<line x1="88" y1="470" x2="700" y2="470" stroke="var(--line)"/>
+<text class="m" x="88" y="496" fill="var(--ink)">Movable: 38% of captured traffic</text>
+<text class="m" x="88" y="516" fill="var(--ink2)">Coverage: incomplete — 2 cluster(s) unresolved</text>
+<text class="m" x="88" y="536" fill="var(--ink2)">Judge: none used — every claim from deterministic graders</text>
 
-<text class="m" x="88" y="572" fill="#a3a199">$ onpar receipt ./receipt.json   # anyone can re-verify</text>
+<text class="m" x="88" y="572" fill="var(--ink2)">$ onpar receipt ./receipt.json   # anyone can re-verify</text>
 
 <!-- ============ why it is defensible ============ -->
 <text class="t kick" x="772" y="170">WHY IT IS DEFENSIBLE</text>
@@ -92,8 +93,8 @@
   <text class="t why"  x="812" y="534">Reseal it and the numbers stop agreeing.</text>
 </g>
 
-<line x1="772" y1="558" x2="1136" y2="558" stroke="#262a30"/>
-<text class="t why" x="772" y="582" style="fill:#a3a199">A signature says <tspan fill="#d8d6cf">we said this</tspan>. Reproduction says <tspan fill="#d8d6cf">and it is true</tspan>.</text>
+<line x1="772" y1="558" x2="1136" y2="558" stroke="var(--line)"/>
+<text class="t why" x="772" y="582" style="fill:var(--ink2)">A signature says <tspan fill="var(--ink)">we said this</tspan>. Reproduction says <tspan fill="var(--ink)">and it is true</tspan>.</text>
 
-<text class="t why" x="64" y="628">Tamper detection answers "was this altered". It cannot answer "was this ever true" — which is why the numbers are derived, not stated.</text>
+<text class="t why" x="64" y="628">Tamper detection answers "was this altered". It cannot answer "was this ever true". So the numbers are derived, not stated.</text>
 </svg>

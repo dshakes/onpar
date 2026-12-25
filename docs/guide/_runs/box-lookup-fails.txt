@@ -1,0 +1,20 @@
+$ HTTPS_PROXY=http://127.0.0.1:9 onpar box qwen3-30b-a3b   # port 9 answers nothing, so the lookup has to fail
+
+  BOX       qwen3-30b-a3b · Qwen3 30B-A3B (MoE)
+  PROOF     none — no receipt was supplied, so this box carries no quality claim
+
+  TARGETS
+    darwin-metal  mlx @ q8 on Apple M4 Max 128 GB
+                  ~60 tok/s single-stream — roofline estimate, not measured
+    linux-cuda    not built — Qwen3 30B-A3B (MoE) does not fit NVIDIA H100 80 GB SXM: even at fp16 it needs 86.9 GB against 72.0 GB usable, at 32,768 ctx x8. vllm does not quantise on load. Two ways out: (1) `onpar run qwen3-30b-a3b --engine llama.cpp` serves a GGUF at q8, which needs 56.2 GB and fits; (2) name a pre-quantised repo: an FP8 one needs 56.2 GB and fits; `onpar catalog-add <org/repo> --quants fp8 --params-b 30.5 --network` adds it.
+    linux-rocm    not built — could not reach the model index to confirm any repo — <urlopen error [Errno 61] Connection refused>. 0 of 1 candidates answered before the connection failed; the rest are unknown, not absent
+
+  WEIGHTS
+    mlx-community/Qwen3-30B-A3B-8bit  @ unpinned — the model index could not be reached: [Errno 61] Connection refused. So nothing is pinned here. Pulling `main` is not reproducible and this lock will not pretend otherwise
+
+  onpar box qwen3-30b-a3b --write ./qwen3-30b-a3b-box   # emit the artifact
+  onpar box qwen3-30b-a3b --receipt receipt.json       # attach the proof
+  Nothing was written, nothing was pushed, no registry was contacted.
+
+
+# recorded 2026-12-25 on M4 Max · 128 GB · onpar 1.8.0, from the source of this branch

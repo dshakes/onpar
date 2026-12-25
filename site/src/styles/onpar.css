@@ -46,6 +46,14 @@
 	width: auto;
 }
 
+/* Inline code: ink on the raised surface. Starlight's gray-5 left it at 4.18:1 in dark. */
+:root {
+	--sl-color-bg-inline-code: var(--panel2);
+}
+.sl-markdown-content :not(a) > code {
+	color: var(--ink);
+}
+
 /* Cards: the landing's card shape. */
 .card {
 	border-radius: var(--r-lg);

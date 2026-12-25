@@ -227,7 +227,7 @@ export function FlowDiagram({ def, autoplay = true, compact = false }: { def: Fl
                   aria-label={`${n.label}${n.sub ? `, ${n.sub}` : ""}${n.detail ? `. ${n.detail}` : ""}`} {...press(n.id)}>
                   <rect className="ring" x={n.x - 4} y={n.y - 4} width={n.w + 8} height={n.h + 8} rx={13} />
                   <rect className="box" x={n.x} y={n.y} width={n.w} height={n.h} rx={10} />
-                  <text className="t1" x={n.x + n.w / 2} y={n.sub ? n.y + n.h / 2 - 3 : n.y + n.h / 2 + 5} textAnchor="middle" {...fitText(n.label, 8.4, n.w)}>{n.label}</text>
+                  <text className="t1" x={n.x + n.w / 2} y={n.sub ? n.y + n.h / 2 - 3 : n.y + n.h / 2 + 5} textAnchor="middle" {...fitText(n.label, 8.4, n.w)}>{`${n.label} `}</text>
                   {n.sub && <text className="t2" x={n.x + n.w / 2} y={n.y + n.h / 2 + 14} textAnchor="middle" {...fitText(n.sub, 6.8, n.w)}>{n.sub}</text>}
                 </g>
               );

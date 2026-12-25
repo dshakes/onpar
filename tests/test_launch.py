@@ -765,7 +765,7 @@ def test_a_repo_cached_by_older_resolver_logic_is_not_served_by_the_new_one():
 
         def only_gguf(repo: str) -> bool:
             asked.append(repo)
-            return repo.endswith("-GGUF")
+            return repo.endswith("-GGUF:Q4_K_M")
 
         out = launch.resolve_weights(
             catalog.get("llama-3.1-8b"), "q4", "llama.cpp", exists=only_gguf, cache=cache
@@ -972,3 +972,83 @@ def test_a_use_case_changes_what_the_server_is_tuned_for(tmp_path):
     assert slots("chat") == slots(None)
     with pytest.raises(ValueError):
         slots("embeddings")
+
+
+# --- GGUF publishers ------------------------------------------------------------
+
+
+@pytest.mark.parametrize("repo", ["unsloth/{tail}-GGUF", "bartowski/{org}_{tail}-GGUF"])
+@pytest.mark.parametrize("model", ["qwen3.5-122b-a10b", "gemma-4-31b", "glm-4.7-flash"])
+def test_a_gguf_from_any_known_publisher_is_found(tmp_path, repo, model):
+    """The app once fell back to a smaller model because only two publishers were tried."""
+    org, _, tail = catalog.get(model).repo.partition("/")
+    there = repo.format(org=org, tail=tail)
+    out = launch.resolve_weights(
+        catalog.get(model), "q4", "llama.cpp", exists=only(f"{there}:Q4_K_M"), cache=tmp_path / "w"
+    )
+    assert isinstance(out, launch.Resolved) and out.repo == f"{there}:Q4_K_M"
+
+
+def _hub(monkeypatch, repos: dict[str, list[str]]) -> list[str]:
+    """The model index, answering for `repos` only. Returns the names it was asked about."""
+    import io
+    import urllib.error
+    import urllib.request
+
+    asked: list[str] = []
+
+    class Answer(io.BytesIO):
+        status = 200
+
+    def urlopen(req, timeout=0):
+        name = req.full_url.partition("/api/models/")[2]
+        asked.append(name)
+        if name not in repos:
+            raise urllib.error.HTTPError(req.full_url, 404, "Not Found", None, None)
+        files = [{"rfilename": f} for f in repos[name]]
+        return Answer(json.dumps({"siblings": files}).encode())
+
+    monkeypatch.setattr(urllib.request, "urlopen", urlopen)
+    return asked
+
+
+def test_a_repo_without_the_wanted_precision_is_passed_over(monkeypatch, tmp_path):
+    """`microsoft/phi-4-gguf` is real and has no Q4_K_M. It used to be handed over anyway,
+    and llama-server would have loaded some other file than the one that was sized."""
+    asked = _hub(
+        monkeypatch,
+        {
+            "microsoft/phi-4-GGUF": ["phi-4-Q8_0.gguf", "mmproj-Q4_K_M.gguf"],
+            "unsloth/phi-4-GGUF": ["Q4_K_M/phi-4-Q4_K_M-00001-of-00002.gguf"],
+        },
+    )
+    out = launch.resolve_weights(
+        catalog.get("phi-4-14b"), "q4", "llama.cpp", cache=tmp_path / "w.json"
+    )
+    assert out.repo == "unsloth/phi-4-GGUF:Q4_K_M"
+    assert asked[0] == "microsoft/phi-4-GGUF", "the maker's own is still tried first"
+
+
+def test_a_precision_label_has_to_stand_alone():
+    assert launch.is_gguf_at("a/Model-F16.gguf", "F16")
+    assert launch.is_gguf_at("model.q8_0.gguf", "Q8_0")
+    for other in ("Model-BF16.gguf", "mmproj-F16.gguf", "Model-F16.safetensors", "F16/x.gguf"):
+        assert not launch.is_gguf_at(other, "F16"), other
+
+
+def test_with_no_network_a_complete_copy_already_here_is_used(monkeypatch, tmp_path):
+    """A new resolver forgets the old answers. That must not strand someone offline."""
+
+    def dead(repo: str) -> bool:
+        raise OSError("no route to host")
+
+    snap = tmp_path / "hub" / "models--unsloth--phi-4-GGUF" / "snapshots" / "abc"
+    snap.mkdir(parents=True)
+    monkeypatch.setenv("HF_HUB_CACHE", str(tmp_path / "hub"))
+    ask = {"exists": dead, "cache": tmp_path / "w.json"}
+    assert isinstance(
+        launch.resolve_weights(catalog.get("phi-4-14b"), "q4", "llama.cpp", **ask), launch.Refusal
+    )
+    (snap / "phi-4-Q4_K_M.gguf").write_bytes(b"x")
+    out = launch.resolve_weights(catalog.get("phi-4-14b"), "q4", "llama.cpp", **ask)
+    assert out.repo == "unsloth/phi-4-GGUF:Q4_K_M" and out.from_cache

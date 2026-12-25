@@ -121,12 +121,15 @@ def inline(text: str) -> str:
     return re.sub(r"\0(\d+)\0", lambda m: held[int(m[1])], text)
 
 
-def table(lines: list[str]) -> str:
+def table(lines: list[str], name: str) -> str:
     rows = [[c.strip() for c in ln.strip().strip("|").split("|")] for ln in lines]
     head, body = rows[0], rows[2:]
     if any(len(r) != len(head) for r in body):
         raise SystemExit(f"a table row has the wrong number of cells, under {head}")
-    out = ['<div class="scroll" tabindex="0" role="region" aria-label="Table"><table><thead><tr>']
+    out = [
+        f'<div class="scroll" tabindex="0" role="region" aria-label="{esc(name)}, table">'
+        "<table><thead><tr>"
+    ]
     out += [f'<th scope="col">{inline(c)}</th>' for c in head]
     out.append("</tr></thead><tbody>")
     for r in body:
@@ -141,6 +144,7 @@ def table(lines: list[str]) -> str:
 def markdown(text: str) -> str:
     """ponytail: the Markdown docs/trust.md uses and no more. Anything else is an error."""
     out: list[str] = []
+    under = ""  # the heading a table sits under names it for a screen reader
     text = re.sub(r"<!--.*?-->\n?", "", text)
     parts = re.split(r"(?ms)^```\w*\n(.*?)^```$", text)
     for i, part in enumerate(parts):
@@ -152,13 +156,13 @@ def markdown(text: str) -> str:
             if not lines:
                 continue
             if m := re.match(r"(#{1,3}) (.+)", block):
-                n = len(m[1])
+                n, under = len(m[1]), re.sub(r"[`*]", "", m[2])
                 out.append(f'<h{n} id="{slug(m[2])}">{inline(m[2])}</h{n}>')
             elif block.startswith("> "):
                 inner = "\n".join(ln.removeprefix(">").strip() for ln in lines)
                 out.append(f'<aside class="box">{markdown(inner)}</aside>')
             elif block.startswith("|"):
-                out.append(table(lines))
+                out.append(table(lines, under))
             elif m := re.match(r"(- |\d\. )", block):
                 tag = "ul" if m[1] == "- " else "ol"
                 said = [re.sub(r"^(- |\d\. )", "", ln) for ln in lines]
@@ -240,6 +244,7 @@ def card(demo: dict[str, Any]) -> str:
         "\n".join(c if len(c) < 60 else c.replace(" --", " \\\n  --") for c in demo["commands"]),
         quote=False,
     )
+    transcript = (ROOT / f"docs/assets/demos/{name}.txt").read_text().rstrip()
     more = ""
     if name == "prove":
         more = (
@@ -248,13 +253,14 @@ def card(demo: dict[str, Any]) -> str:
             "The port will differ.</p>"
         )
     return f"""<article id="{name}">
-<video controls playsinline preload="none" width="1440" height="900" poster="{media}{name}.jpg" aria-label="{esc(demo["title"])}. No sound. The transcript is linked below.">
+<video controls playsinline preload="none" width="1440" height="900" poster="{media}{name}.jpg" aria-label="{esc(demo["title"])}. No sound. The transcript follows.">
 <source src="{media}{name}.mp4" type="video/mp4"><source src="{media}{name}.webm" type="video/webm">
 <a href="{media}{name}.mp4">Download the recording</a></video>
 <div class="say"><h2>{esc(demo["title"])}</h2><p>{esc(demo["about"])}</p>
 <pre tabindex="0"><code>{commands}</code></pre>{more}
 <dl>{rows}</dl>
-<p class="fine"><a href="{media}{name}.txt">Read the transcript</a></p></div>
+<details><summary>Read the transcript</summary><pre tabindex="0" role="region" aria-label="Transcript: {esc(demo["title"])}"><code>{esc(transcript, quote=False)}</code></pre>
+<p class="fine"><a href="{media}{name}.txt">Transcript as a text file</a></p></details></div>
 </article>"""
 
 

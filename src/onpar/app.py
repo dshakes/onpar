@@ -87,6 +87,8 @@ PLAIN_ADVICE = {
 MAX_CHAT_CHARS = 200_000
 MAX_CHAT_TOKENS = 4096
 MAX_GOAL_CHARS = 2000
+#: The most requests at once a start may ask for.
+MAX_CONCURRENCY = 1024
 _REPO = re.compile(r"[A-Za-z0-9][A-Za-z0-9._-]*/[A-Za-z0-9][A-Za-z0-9._-]*")
 _SHARD = re.compile(r"-\d{5}-of-(\d{5})\.gguf$")
 
@@ -146,20 +148,21 @@ def _safe_name(name: str) -> bool:
 def _wanted(name: str, tag: str) -> bool:
     """Whether the engine loads this file: one GGUF precision, or the repo's top level."""
     if tag:
-        return name.endswith(".gguf") and tag.lower() in PurePosixPath(name).name.lower()
+        return launch.is_gguf_at(name, tag)
     return "/" not in name and name.endswith(
         (".safetensors", ".json", ".txt", ".model", ".jinja", ".tiktoken", ".py")
     )
 
 
-def on_disk(repo: str, root: Path | None = None) -> int | None:
+def on_disk(repo: str, root: Path | None = None, *, commit: str = "*") -> int | None:
     """Bytes of weights if a complete copy of `repo` is cached, else None.
 
-    `repo` may carry llama.cpp's `:QUANT` suffix. An interrupted download has a
-    directory and an index and not every file, so the files are what is checked.
+    Any copy counts unless `commit` names one. `repo` may carry llama.cpp's `:QUANT`
+    suffix. An interrupted download has a directory and an index and not every file, so
+    the files are what is checked.
     """
     name, _, tag = repo.partition(":")
-    for snap in sorted((repo_dir(name, root) / "snapshots").glob("*")):
+    for snap in sorted((repo_dir(name, root) / "snapshots").glob(commit)):
         if tag:
             files = [
                 p for p in snap.rglob("*.gguf") if _wanted(p.relative_to(snap).as_posix(), tag)
@@ -256,7 +259,7 @@ class Choice:
             spec.id,
             quant,
             int(_number(context, "context", 256, 10_000_000)),
-            int(_number(body.get("concurrency", 4), "concurrency", 1, 1024)),
+            int(_number(body.get("concurrency", 4), "concurrency", 1, MAX_CONCURRENCY)),
             engine,
         )
 
@@ -323,9 +326,12 @@ class Session:
 
     def _exists(self, repo: str) -> bool:
         """`launch.hf_exists`, unless the answer is already on this disk."""
+        name, _, tag = repo.partition(":")
         with contextlib.suppress(ValueError):
             # Any file from it is proof the repo is real; complete is a later question.
-            if any((repo_dir(repo) / "snapshots").glob("*/*")):
+            # A GGUF repo is asked about one precision, so the file has to be that one.
+            here = (repo_dir(name) / "snapshots").glob("*/**/*" if tag else "*/*")
+            if any(not tag or launch.is_gguf_at(p.name, tag) for p in here):
                 return True
         self.ledger.add(HUB_HOST, f"does {repo} exist?")
         return launch.hf_exists(repo)

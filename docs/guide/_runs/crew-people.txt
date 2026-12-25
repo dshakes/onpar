@@ -1,0 +1,50 @@
+$ onpar crew "a support agent with tool calls for 20 people"
+
+  goal      "a support agent with tool calls for 20 people"
+
+  PROFILER
+    use case           agent
+      from "agent"
+    workload           interactive
+    people             20
+    concurrency        4  [assumed]
+      4 of 20 people are taken to be waiting for an answer at the same moment. That is an assumed 1 in 5, not a measurement; say "20 at once" to plan for all of them
+    context            32768  [assumed]
+      not stated in the goal; say it to change the sizing
+    (assumed) tool calling on: agent loops call tools
+    (assumed) prefix sharing assumed 0.9: an agent sends its instructions and history again on every step. Nobody measured yours; `onpar distill` does, and `onpar advise --prefix-sharing` takes it
+  SCOUT
+    hardware           M4 Max · 96 GB usable
+    fits               qwen3.5-122b-a10b, mistral-small-4-119b, gpt-oss-120b, llama-3.3-70b, qwen4-35b-a3b, qwen3.6-35b-a3b, qwen3-32b, gemma-4-31b, glm-4.7-flash, qwen3-30b-a3b, qwen3.8-27b, gemma-3-27b, gemma-4-26b-a4b, devstral-small-2-24b, mistral-small-24b, gpt-oss-20b, phi-4-14b, qwen3.5-9b, granite-4.2-8b, llama-3.1-8b, qwen3.5-4b
+    candidate          qwen3.5-122b-a10b at q4
+      75.9 GB needed, 20.1 GB free after it
+    decode tok/s       48.3  [estimate]
+      memory-bandwidth roofline, not measured
+  TUNER
+    engine             mlx
+      Apple silicon: the CUDA engines cannot run here at all. MLX has the better batching story of the two Metal options.
+    settings           context_length = 32768, max_concurrent = 32, prefill_chunk = 2048, prefix_reuse = True, speculative = eagle3, memory_fraction = 0.87, tool_calling = Qwen/Qwen3.5-122B-A10B, thinking = False, quantization = q4
+      `onpar run` turns these into the engine's own flags and checks they fit
+    (not expressed) context_length: mlx_lm.server takes no context-length flag; context is bounded by the model config and by unified memory
+    (not expressed) speculative: --draft-model needs a draft model repo (org/name), not 'eagle3'; mlx has no method-name speculative flag
+    (not expressed) memory_fraction: unified memory: there is no separate VRAM pool to reserve a fraction of
+    (not expressed) tool_calling: no verified tool-calling flag in mlx_lm.server --help; tool calls are returned as structured text output
+    (not expressed) quantization: mlx bakes precision into the weights: serve an -q4 repo rather than converting at start-up
+    apply              Prefix caching, Stable-first prompt ordering, Cache-aware routing across replicas, Prefill chunk size, Constrained decoding
+      where to start for this use case, from the dated literature table; not a forecast
+    measure first      KV offload to CPU memory or disk, Separate prefill and decode pools, Priority lanes and admission limits, Speculative decoding, Task fine-tune served as a LoRA, Thinking off, or a trained low-effort mode, Hard cap on thinking tokens
+    (memory) no measurement is stored for this exact stack
+
+  READY TO SERVE, NOT TO CUT OVER
+    Sized and configured. UNPROVEN: nothing here says this model is on par with the one you pay for. Only a receipt from `onpar prove` on your own traffic does. Assumed, not stated: concurrency, context.
+
+  next, and it is yours to run:
+    onpar run qwen3.5-122b-a10b --context 32768 --concurrency 4 --use-case agent   # serve it
+    onpar measure   # turn the estimate into a measurement
+    onpar observe --upstream <your API>   # record real traffic, redacted
+    onpar distill && onpar prove   # the proof, with intervals
+
+  run log   ~/.onpar/crew/20261225-131537-51bf07/events.jsonl
+
+
+# recorded 2026-12-25 on M4 Max · 128 GB · onpar 1.8.0, from the source of this branch

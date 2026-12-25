@@ -27,7 +27,7 @@ $ onpar advise --use-case agent
   ASSUMED FOR agent
 
   · tool calling on: agent loops call tools
-  · prefix sharing assumed 0.9 (published agent traces report 90-96%); `onpar distill` measures yours
+  · prefix sharing assumed 0.9: an agent sends its instructions and history again on every step. Nobody measured yours; `onpar distill` does, and `onpar advise --prefix-sharing` takes it
 
   TECHNIQUES FOR agent   (literature sweep 2026-12-23; none reproduced by onpar)
     A verdict is where to start, not a forecast. Measure and prove on your own traffic.

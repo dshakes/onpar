@@ -150,7 +150,7 @@
       ],
       "date": "2026-12-25",
       "hardware": "Apple M4 Max, 128 GB",
-      "limit": "Eleven commands and the app, on macOS. Starting a model is different: the engine asks huggingface.co unless you set HF_HUB_OFFLINE=1. The Linux method has not been run."
+      "limit": "Eleven commands and the app, on macOS. Starting a model already on disk was checked for MLX, llama.cpp and Ollama, not for vLLM or SGLang. The Linux method has not been run."
     },
     {
       "claim": "19 of 28 models fit this Mac, at 32k context and 8 at once",
@@ -344,15 +344,16 @@
       "limit": "Three of the seven engines. The other four have run."
     },
     {
-      "claim": "The app works on Windows, Linux and with a screen reader",
+      "claim": "The app works on Windows, on Linux, and for someone using a screen reader",
       "where": [],
       "status": "unverified",
       "evidence": [
-        "docs/95-ga-readiness.md"
+        "docs/95-ga-readiness.md",
+        "docs/browser-accessibility.md"
       ],
       "date": "",
       "hardware": "none",
-      "limit": "It has run on one Mac."
+      "limit": "It has run on one Mac. Scripts have checked it in three browser engines. No person using a screen reader has."
     },
     {
       "claim": "The Intel Mac package works",

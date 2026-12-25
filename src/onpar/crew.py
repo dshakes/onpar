@@ -30,6 +30,7 @@ from typing import Any
 
 from . import catalog, sdk
 from .hardware import Hardware
+from .intent import PEOPLE_PER_REQUEST
 from .intent import read as read_intent
 from .observe import state_dir
 from .plan import Requirements, plan
@@ -289,6 +290,15 @@ def _use_case_from_words(goal: str) -> tuple[UseCase, str] | None:
     return None
 
 
+def at_once(people: int, concurrency: int) -> str:
+    """Why a headcount became a smaller number, and how to say otherwise."""
+    return (
+        f"{concurrency} of {people:,} people are taken to be waiting for an answer at the "
+        f"same moment. That is an assumed 1 in {PEOPLE_PER_REQUEST}, not a measurement; say "
+        f'"{people} at once" to plan for all of them'
+    )
+
+
 def _profiler(run: Run, brain: Brain | None) -> Requirements | None:
     role = "profiler"
     intent = read_intent(run.goal)
@@ -349,6 +359,10 @@ def _profiler(run: Run, brain: Brain | None) -> Requirements | None:
     for name, value in (("concurrency", req.concurrency), ("context", req.context)):
         kind = "computed" if name in stated else "assumed"
         why = "" if name in stated else "not stated in the goal; say it to change the sizing"
+        if name == "concurrency" and intent.people is not None:
+            # The headcount was stated. How many of them ask at once was not.
+            run.fact(role, "people", intent.people, kind="computed", source="intent.read")
+            kind, why = "assumed", at_once(intent.people, value)
         run.fact(role, name, value, kind=kind, source="intent.read", why=why)
     for a in assumptions:
         run.note(role, "assumed", a)
@@ -650,6 +664,10 @@ def demo() -> None:
         assert run.get("use case") == "agent"
         assert run.get("engine") in ("vllm", "sglang")
         assert any(s.startswith("max_concurrent") for s in run.get("settings"))
+        # 8 developers became 2 in flight. That is a guess, and it is labelled as one.
+        crowd = next(e for e in facts if e.name == "concurrency")
+        assert (run.get("people"), crowd.value, crowd.kind) == (8, 2, "assumed")
+        assert '"8 at once"' in crowd.why
         # Sized is not proven, and the verdict has to say so.
         assert run.verdict == "READY TO SERVE, NOT TO CUT OVER"
         assert "UNPROVEN" in run.render()

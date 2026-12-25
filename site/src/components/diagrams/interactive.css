@@ -22,7 +22,7 @@
 /* Toolbar */
 .ix-bar { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
 .ix-btn {
-  display: inline-flex; align-items: center; gap: 6px; min-height: 34px;
+  display: inline-flex; align-items: center; gap: 6px; min-height: 44px;
   border: 1px solid var(--lx-line); border-radius: var(--lx-radius-s);
   background: var(--lx-surface); color: var(--lx-ink-2);
   padding: 4px 10px; font-size: 13px; line-height: 1.2; cursor: pointer;
@@ -52,7 +52,8 @@
 .ix-node rect.box { stroke-width: 1.5; }
 .ix-node .t1 { font-size: 16px; font-weight: 600; }
 .ix-node .t2 { font-size: 13px; fill: var(--lx-ink-2); }
-.ix-node:focus { outline: none; }
+.ix-node:focus:not(:focus-visible) { outline: none; }
+.ix-node:focus-visible { outline: 3px solid var(--ix-focus); outline-offset: 3px; }
 .ix-node:focus-visible rect.box, .ix-node[aria-pressed="true"] rect.box { stroke: var(--lx-ink); stroke-width: 2.5; }
 .ix-node:focus-visible rect.ring { stroke: var(--ix-focus); }
 .ix-node rect.ring { fill: none; stroke: transparent; stroke-width: 2; }

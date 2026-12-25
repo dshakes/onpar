@@ -1,0 +1,9 @@
+$ python3 tools/learn_sdk.py lora
+
+made-up fleet: 8 adapters, trained at rank 20, 6 requests at once, on one H100
+
+8 adapters over one set of base weights, up to 6 in a single batch. The per-batch cap defaults low in both engines, and leaving it there serialises adapters that could have run together. Capped at concurrency 6: a batch cannot hold more distinct adapters than it holds requests.
+
+--enable-lora --lora-modules team-1=/adapters/team-1 team-2=/adapters/team-2 team-3=/adapters/team-3 team-4=/adapters/team-4 team-5=/adapters/team-5 team-6=/adapters/team-6 team-7=/adapters/team-7 team-8=/adapters/team-8 --max-lora-rank 32 --max-loras 6
+
+# recorded 2026-12-25 on M4 Max · 128 GB · onpar 1.8.0, from the source of this branch

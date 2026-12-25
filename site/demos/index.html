@@ -24,43 +24,311 @@
 <p class="lead">Six recordings of the real program on one computer, an Apple M4 Max, 128 GB. No mock-ups and no sound. Where waiting was sped up, the picture says so.</p>
 <ul class="jump"><li><a href="#start">Ask for something, get a plan</a></li><li><a href="#app-agents">The same thing with buttons</a></li><li><a href="#app-run-measure">Start a model, then time it</a></li><li><a href="#app-use">Send it a prompt</a></li><li><a href="#fit-explain">See the arithmetic</a></li><li><a href="#prove">Test it against the paid model</a></li></ul>
 <article id="start">
-<video controls playsinline preload="none" width="1440" height="900" poster="../assets/demos/start.jpg" aria-label="Ask for something, get a plan. No sound. The transcript is linked below.">
+<video controls playsinline preload="none" width="1440" height="900" poster="../assets/demos/start.jpg" aria-label="Ask for something, get a plan. No sound. The transcript follows.">
 <source src="../assets/demos/start.mp4" type="video/mp4"><source src="../assets/demos/start.webm" type="video/webm">
 <a href="../assets/demos/start.mp4">Download the recording</a></video>
 <div class="say"><h2>Ask for something, get a plan</h2><p>Type onpar and pick a goal. Four agents plan it for this computer and say what is not proven. Nothing is downloaded or started.</p>
 <pre tabindex="0"><code>onpar</code></pre>
-<dl><div><dt>Length</dt><dd>24 s, real time throughout</dd></div><div><dt>Model</dt><dd>none was run</dd></div><div><dt>Computer</dt><dd>Apple M4 Max, 128 GB</dd></div><div><dt>Recorded</dt><dd>2026-12-25, onpar 1.8.0, commit 8ac50c8 with local changes</dd></div></dl>
-<p class="fine"><a href="../assets/demos/start.txt">Read the transcript</a></p></div>
+<dl><div><dt>Length</dt><dd>24 s, real time throughout</dd></div><div><dt>Model</dt><dd>none was run</dd></div><div><dt>Computer</dt><dd>Apple M4 Max, 128 GB</dd></div><div><dt>Recorded</dt><dd>2026-12-25, onpar 1.8.0, commit fcdf977</dd></div></dl>
+<details><summary>Read the transcript</summary><pre tabindex="0" role="region" aria-label="Transcript: Ask for something, get a plan"><code># Ask for something, get a plan
+# recorded 2026-12-25 on Apple M4 Max, 128 GB · onpar 1.8.0 · commit fcdf977 · 24.2 s
+
+$ onpar
+
+  ◐ onpar
+
+  This computer: M4 Max, 128 GB of memory. AI models can use about 96 GB of it.
+  21 of the 28 models onpar knows fit here. Nothing you type leaves it.
+
+  What do you want to build?
+
+    1  A chat assistant            Answers questions, drafts text
+    2  An agent that does things   Writes code, looks things up
+    3  Answers from my documents   Reads your files and replies from them
+    4  Pull facts out of text      Emails and forms in, tidy rows out
+    5  A voice assistant           Has to reply fast enough to talk to
+    6  A big job overnight         Thousands of items, nobody waiting
+
+  Type a number, or say it in your own words. q quits.
+  › 1
+
+  Four agents are planning: a chat assistant
+
+  ✓ Profiler   You want a chat assistant, for 4 people at once and conversations of about
+              24,000 words. My guess; say otherwise.
+  │
+  ✓ Scout      21 models can do this here. Qwen3.5 122B-A10B is the largest that runs well.
+  │
+  ✓ Tuner      MLX is the right program to run it with here.
+  │
+  ⚠ Critic     It will run. Whether its answers are as good as the paid AI you use now is not
+              proven.
+
+  Your plan
+  ╭───────────────────────────────────────────────────────────╮
+  │ Model     Qwen3.5 122B-A10B                               │
+  │ Speed     about 36 words a second   estimate              │
+  │ Memory    ███████████████████░░░░░ 76 of 96 GB   estimate │
+  │ Runs on   MLX                                             │
+  │ Download  needed; onpar shows the size and asks first     │
+  ╰───────────────────────────────────────────────────────────╯
+
+  Not proven: Nothing here shows its answers are as good as the paid AI you use now. Only a
+  test on your own requests can.
+
+  Assumed, because you did not say:
+    · 4 people at once.
+    · conversations of about 24,000 words.
+  To change it, pick “Change how many at once” below, or put it in the goal, like “20 at
+  once” or “8k context”.
+
+  What next?
+
+    1  Start Qwen3.5 122B-A10B       shows the download size first
+    2  Start Qwen3 30B-A3B instead   already on this computer, nothing to download
+    3  Open the app                  the same thing with buttons, in your browser
+    4  Learn how this works          short lessons, using this computer's numbers
+    5  Change how many at once       planned for 4
+    6  Show me the working           the arithmetic and the exact command
+    7  Quit                          nothing has been started
+
+  › 6
+
+  Qwen3.5 122B-A10B (MoE) @ q4, 32,768 ctx, concurrency 4
+
+    weights   125.1B params x 4.5 bits / 8           =   65.5 GB   (MoE: ALL experts resident)
+              4.5 bits: mlx loads weights already converted to q4
+    kv cache  24,576 B/tok x 32,768 tok x 4   =    3.6 GB   (GQA)
+              12 of 48 layers are full attention; the rest keep a fixed-size state, 0.146 GB per sequence (inc
+luded)
+    overhead  8% of weights + 1.5 GB floor      =    6.7 GB
+    --------------------------------------------------------------
+    required                                            75.9 GB
+    usable                                              96.0 GB
+    headroom                                            20.1 GB
+
+    decode is bandwidth-bound, and reads both:
+      weights    6.7 GB/token  (12.75B active)
+      kv cache   0.9 GB/token  (the whole cache, every token)
+      total      7.6 GB/token at 72% of peak
+    ~48 tok/s single-stream  (roofline estimate, not measured)
+    ! MoE at batch 4: the weight read above is held at 12.75B, which is exact only at batch 1.
+      Sequences route to different experts, so the real read is between 12.75B and 51B — up to 4.0x.
+      The aggregate throughput and $/Mtok figures take the low end, so they flatter rather than warn.
+
+  onpar run qwen3.5-122b-a10b --quant q4 --context 32768 --concurrency 4 --use-case chat
+
+  What next?
+
+    1  Start Qwen3.5 122B-A10B       shows the download size first
+    2  Start Qwen3 30B-A3B instead   already on this computer, nothing to download
+    3  Open the app                  the same thing with buttons, in your browser
+    4  Learn how this works          short lessons, using this computer's numbers
+    5  Change how many at once       planned for 4
+    6  Show me the working           the arithmetic and the exact command
+    7  Quit                          nothing has been started
+
+  › 7
+$</code></pre>
+<p class="fine"><a href="../assets/demos/start.txt">Transcript as a text file</a></p></details></div>
 </article>
 <article id="app-agents">
-<video controls playsinline preload="none" width="1440" height="900" poster="../assets/demos/app-agents.jpg" aria-label="The same thing with buttons. No sound. The transcript is linked below.">
+<video controls playsinline preload="none" width="1440" height="900" poster="../assets/demos/app-agents.jpg" aria-label="The same thing with buttons. No sound. The transcript follows.">
 <source src="../assets/demos/app-agents.mp4" type="video/mp4"><source src="../assets/demos/app-agents.webm" type="video/webm">
 <a href="../assets/demos/app-agents.mp4">Download the recording</a></video>
 <div class="say"><h2>The same thing with buttons</h2><p>Type a goal in the app. Each agent shows its result, and Why opens the values behind it.</p>
 <pre tabindex="0"><code>onpar ui</code></pre>
 <dl><div><dt>Length</dt><dd>33 s, real time throughout</dd></div><div><dt>Model</dt><dd>none was run</dd></div><div><dt>Computer</dt><dd>Apple M4 Max, 128 GB</dd></div><div><dt>Recorded</dt><dd>2026-12-25, onpar 1.8.0, commit 8ac50c8 with local changes</dd></div></dl>
-<p class="fine"><a href="../assets/demos/app-agents.txt">Read the transcript</a></p></div>
+<details><summary>Read the transcript</summary><pre tabindex="0" role="region" aria-label="Transcript: The same thing with buttons"><code># The same thing with buttons
+# recorded 2026-12-25 on Apple M4 Max, 128 GB · onpar 1.8.0 · commit 8ac50c8 with local changes · 33.3 s
+
+[  2.7 s] click: the question box
+[  2.9 s] type: a helpdesk assistant for 20 people
+[  5.6 s] click: Plan it
+[ 12.0 s] on screen:
+          Profiler
+          Done
+          You want a chat assistant, for 4 people at once and conversations of about 24,000 words.
+          Why
+          Scout
+          Done
+          21 models can do this here. Qwen3.5 122B-A10B is the largest that runs well.
+          Why
+          Tuner
+          Done
+          MLX is the right program to run it with here.
+          Why
+          Critic
+          Done
+          It will run. Whether its answers are as good as the paid AI you use now is not proven.
+          Not proven
+          Why
+[ 12.0 s] on screen:
+          Your plan
+          Qwen3.5 122B-A10B
+          The largest model that runs well here, using MLX
+          Writes about
+          36 words a second
+          Estimate
+          Uses 75.9 GB of the 96.0 GB models can use here
+          Weights
+          65.5 GB
+          Context memory
+          3.6 GB
+          Overhead
+          6.7 GB
+          Free
+          20.1 GB
+          Not proven
+          Nothing here shows its answers are as good as the paid AI you use now. Only a test on your own requests can.
+          Assumed, because you did not say
+          Conversations of about 24,000 words
+          To change it, say it in the bar above, like “for 20 people”.
+[ 16.6 s] click: Why, on the Critic
+[ 21.8 s] on screen:
+          Looks for what is not proven. It took 0 ms. No language model was asked: this is arithmetic and tables, on this computer.
+          Verdict
+          Verdict
+          READY TO SERVE, NOT TO CUT OVER
+          Sized and configured. UNPROVEN: nothing here says this model is on par with the one you pay for. Only a receipt from onpar prove on your own traffic does. Assumed, not stated: context.
+[ 23.4 s] click: Close
+[ 24.8 s] click: Why, on the Scout
+[ 31.5 s] click: Close</code></pre>
+<p class="fine"><a href="../assets/demos/app-agents.txt">Transcript as a text file</a></p></details></div>
 </article>
 <article id="app-run-measure">
-<video controls playsinline preload="none" width="1440" height="900" poster="../assets/demos/app-run-measure.jpg" aria-label="Start a model, then time it. No sound. The transcript is linked below.">
+<video controls playsinline preload="none" width="1440" height="900" poster="../assets/demos/app-run-measure.jpg" aria-label="Start a model, then time it. No sound. The transcript follows.">
 <source src="../assets/demos/app-run-measure.mp4" type="video/mp4"><source src="../assets/demos/app-run-measure.webm" type="video/webm">
 <a href="../assets/demos/app-run-measure.mp4">Download the recording</a></video>
 <div class="say"><h2>Start a model, then time it</h2><p>The app starts a model that is already on this computer, times five replies and sets the result beside its own estimate. When the replies disagree too much, or the Mac is busy, onpar refuses to call its own number a measurement. That happens here.</p>
 <pre tabindex="0"><code>onpar ui</code></pre>
 <dl><div><dt>Length</dt><dd>38 s, real time, except 42 s of waiting shown at ×6 and marked</dd></div><div><dt>Model</dt><dd>Llama 3.1 8B, 4-bit, on MLX</dd></div><div><dt>Computer</dt><dd>Apple M4 Max, 128 GB</dd></div><div><dt>Recorded</dt><dd>2026-12-25, onpar 1.8.0, commit 8ac50c8 with local changes</dd></div><div><dt>Note</dt><dd>the picture is held still while the app times the model, so that filming does not disturb it</dd></div></dl>
-<p class="fine"><a href="../assets/demos/app-run-measure.txt">Read the transcript</a></p></div>
+<details><summary>Read the transcript</summary><pre tabindex="0" role="region" aria-label="Transcript: Start a model, then time it"><code># Start a model, then time it
+# recorded 2026-12-25 on Apple M4 Max, 128 GB · onpar 1.8.0 · commit 8ac50c8 with local changes · 38.0 s
+# before recording: the picture is held still while the app times the model, so that filming does not disturb it
+# waiting sped up x6: 21.0 s of real time
+# waiting sped up x6: 21.1 s of real time
+
+[  3.2 s] click: Choose, beside Llama 3.1 8B
+[  6.6 s] click: Start Llama 3.1 8B
+[ 10.2 s] on screen:
+          Running
+          Llama 3.1 8B at q4
+          Speed, one request
+          ~45 tokens/s
+          Estimate
+          About 33 words a second
+          Ready in
+          2s
+          Measured
+          Uses 22.0 GB of the 96.0 GB models can use here
+          Weights
+          4.2 GB
+          Context memory
+          16.0 GB
+          Overhead
+          1.8 GB
+          Free
+          74.0 GB
+          Address for your own programs
+          http://127.0.0.1:56661/v1
+          Same thing in a terminal
+          Details: engine MLX
+[ 10.9 s] click: Optimize
+[ 13.1 s] click: Measure speed
+[ 40.6 s] on screen:
+          This run is 42% slower than predicted.
+          In tokens a second, on five short replies.
+          Do not rely on this number. onpar will not record it.
+          Quit other heavy programs, wait a minute, then measure again.
+          Why: 2 reasons
+          Predicted for this test
+          ~86.6
+          Estimate
+          Seen
+          50.5
+          Not a measurement
+          First token after
+          86 ms
+          Not a measurement
+          Replies timed
+          5
+          Spread
+          21%
+          between fastest and slowest
+          Full report
+          Same thing in a terminal
+[ 41.7 s] click: Measure again
+[ 69.3 s] on screen:
+          This run is 42% slower than predicted.
+          In tokens a second, on five short replies.
+          Do not rely on this number. onpar will not record it.
+          Quit other heavy programs, wait a minute, then measure again.
+          Why: 2 reasons
+          Predicted for this test
+          ~86.6
+          Estimate
+          Seen
+          49.8
+          Not a measurement
+          First token after
+          87 ms
+          Not a measurement
+          Replies timed
+          5
+          Spread
+          10%
+          between fastest and slowest
+          Full report
+          Same thing in a terminal
+[ 70.4 s] click: Deploy
+[ 71.2 s] click: Stop</code></pre>
+<p class="fine"><a href="../assets/demos/app-run-measure.txt">Transcript as a text file</a></p></details></div>
 </article>
 <article id="app-use">
-<video controls playsinline preload="none" width="1440" height="900" poster="../assets/demos/app-use.jpg" aria-label="Send it a prompt. No sound. The transcript is linked below.">
+<video controls playsinline preload="none" width="1440" height="900" poster="../assets/demos/app-use.jpg" aria-label="Send it a prompt. No sound. The transcript follows.">
 <source src="../assets/demos/app-use.mp4" type="video/mp4"><source src="../assets/demos/app-use.webm" type="video/webm">
 <a href="../assets/demos/app-use.mp4">Download the recording</a></video>
 <div class="say"><h2>Send it a prompt</h2><p>The model answers on the test bench as you watch. Each reply shows how long the first word took and how fast the rest came.</p>
 <pre tabindex="0"><code>onpar ui</code></pre>
 <dl><div><dt>Length</dt><dd>26 s, real time throughout</dd></div><div><dt>Model</dt><dd>Llama 3.1 8B, 4-bit, on MLX</dd></div><div><dt>Computer</dt><dd>Apple M4 Max, 128 GB</dd></div><div><dt>Recorded</dt><dd>2026-12-25, onpar 1.8.0, commit 8ac50c8 with local changes</dd></div><div><dt>Note</dt><dd>Llama 3.1 8B was started in the app before the recording began</dd></div></dl>
-<p class="fine"><a href="../assets/demos/app-use.txt">Read the transcript</a></p></div>
+<details><summary>Read the transcript</summary><pre tabindex="0" role="region" aria-label="Transcript: Send it a prompt"><code># Send it a prompt
+# recorded 2026-12-25 on Apple M4 Max, 128 GB · onpar 1.8.0 · commit 8ac50c8 with local changes · 26.2 s
+# before recording: Llama 3.1 8B was started in the app before the recording began
+
+[  1.9 s] click: Use
+[  3.9 s] click: the prompt box
+[  4.0 s] type: Explain in three sentences why a small business might run AI on its own computer.
+[  8.8 s] click: Send
+[ 16.1 s] on screen:
+          You
+          Explain in three sentences why a small business might run AI on its own computer.
+          Llama 3.1 8B
+          A small business might run AI on its own computer to maintain control over sensitive data, such as customer information or proprietary business processes, which may not be suitable for cloud-based AI services. Additionally, running AI locally can provide faster processing times and more reliable performance, especially for tasks that require real-time decision-making or high-speed data processing. This approach also allows the business to customize and fine-tune AI models to meet specific needs, without relying on external cloud services.
+          First token after
+          144 ms
+          Speed
+          53.3 tokens/s
+          One reply
+          Length
+          94 tokens
+[ 17.1 s] click: the prompt box
+[ 17.2 s] type: Now say it in one sentence, for a shop owner.
+[ 19.9 s] click: Send
+[ 26.2 s] on screen:
+          Llama 3.1 8B
+          Running AI on your own computer allows you to keep sensitive customer data private, control how AI decisions are made, and potentially improve performance and decision-making speed for your business.
+          First token after
+          146 ms
+          Speed
+          83.6 tokens/s
+          One reply
+          Length
+          35 tokens</code></pre>
+<p class="fine"><a href="../assets/demos/app-use.txt">Transcript as a text file</a></p></details></div>
 </article>
 <article id="fit-explain">
-<video controls playsinline preload="none" width="1440" height="900" poster="../assets/demos/fit-explain.jpg" aria-label="See the arithmetic. No sound. The transcript is linked below.">
+<video controls playsinline preload="none" width="1440" height="900" poster="../assets/demos/fit-explain.jpg" aria-label="See the arithmetic. No sound. The transcript follows.">
 <source src="../assets/demos/fit-explain.mp4" type="video/mp4"><source src="../assets/demos/fit-explain.webm" type="video/webm">
 <a href="../assets/demos/fit-explain.mp4">Download the recording</a></video>
 <div class="say"><h2>See the arithmetic</h2><p>onpar lists what fits this computer, then opens one model and shows every sum behind its memory and speed estimate.</p>
@@ -70,10 +338,80 @@ onpar fit \
   --context 32k \
   --concurrency 8</code></pre>
 <dl><div><dt>Length</dt><dd>25 s, real time throughout</dd></div><div><dt>Model</dt><dd>none was run</dd></div><div><dt>Computer</dt><dd>Apple M4 Max, 128 GB</dd></div><div><dt>Recorded</dt><dd>2026-12-25, onpar 1.8.0, commit 8ac50c8 with local changes</dd></div></dl>
-<p class="fine"><a href="../assets/demos/fit-explain.txt">Read the transcript</a></p></div>
+<details><summary>Read the transcript</summary><pre tabindex="0" role="region" aria-label="Transcript: See the arithmetic"><code># See the arithmetic
+# recorded 2026-12-25 on Apple M4 Max, 128 GB · onpar 1.8.0 · commit 8ac50c8 with local changes · 25.0 s
+
+$ onpar fit --context 32k --concurrency 8 --quiet
+  ◐ onpar fit · what runs on this machine
+
+  M4 Max · 16 cores · 128 GB · 546 GB/s
+  usable for inference: 96 GB
+  raise to ~118 GB with: sudo sysctl iogpu.wired_limit_mb=120586
+
+  FEASIBLE at 32,768 context, concurrency 8
+
+  model                     quant   weights      kv   total    free  ~tok/s  license
+  ----------------------------------------------------------------------------------------
+  Qwen3.5 122B-A10B (MoE)   q4        65.5G    7.2G   79.4G   16.6G      48  Apache-2.0 OK
+  Mistral Small 4 119B (Mo  q4        62.5G    4.5G   73.6G   22.4G      86  Apache-2.0 OK
+  gpt-oss 120B (MoE)        q4        61.2G    9.2G   76.8G   19.2G      88  Apache-2.0 OK
+  Qwen4 35B-A3B (MoE)       q8        52.9G    5.5G   64.1G   31.9G      67  Apache-2.0 OK
+  Qwen3.6 35B-A3B (MoE)     q8        33.5G    5.5G   43.2G   52.8G      72  Apache-2.0 OK
+  Qwen3 32B                 q4        17.2G   64.0G   84.1G   11.9G      15 slow  Apache-2.0 OK
+  Gemma 4 31B               q8        29.2G   29.4G   62.4G   33.6G      11 slow  Apache-2.0 OK
+  GLM-4.7 Flash (MoE, MLA)  q8        29.1G   11.8G   44.6G   51.4G      58  MIT OK
+  Qwen3 30B-A3B (MoE)       q8        28.4G   24.0G   56.2G   39.8G      60  Apache-2.0 OK
+  Qwen3.8 27B               q8        25.9G   17.2G   46.6G   49.4G      13 slow  Apache-2.0 OK
+  Gemma 4 26B-A4B (MoE)     q8        24.0G    7.3G   34.8G   61.2G      73  Apache-2.0 OK
+  Devstral Small 2 24B      fp8       22.4G   40.0G   65.6G   30.4G      13 slow  Apache-2.0 OK
+  Mistral Small 24B         q8        22.0G   40.0G   65.2G   30.8G      14 slow  Apache-2.0 OK
+  gpt-oss 20B (MoE)         q4        10.9G    6.1G   19.4G   76.6G     124  Apache-2.0 OK
+  Phi-4 14B                 q8        13.7G   50.0G   66.3G   29.7G      18  MIT OK
+  Qwen3.5 9B                q8         9.0G    8.4G   19.6G   76.4G      36  Apache-2.0 OK
+  Granite 4.2 8B            q8         8.2G   40.0G   50.3G   45.7G      28  Apache-2.0 OK
+  Llama 3.1 8B              q8         7.5G   32.0G   41.6G   54.4G      32  Llama 3.1 !
+  Qwen3.5 4B                q8         4.3G    8.4G   14.6G   81.4G      68  Apache-2.0 OK
+
+  runtime -&gt; mlx
+             Apple silicon: the CUDA engines cannot run here at all. MLX has the better
+             batching story of the two Metal options.
+
+  ~tok/s is a memory-bandwidth roofline, not a measurement — `onpar measure` measures.
+  onpar fit --explain &lt;model-id&gt;   # show the arithmetic
+
+$ clear
+
+
+$ onpar fit --explain qwen3-30b-a3b --context 32k --concurrency 8
+  ◐ onpar fit · what runs on this machine
+
+Qwen3 30B-A3B (MoE) @ q8, 32,768 ctx, concurrency 8
+
+  weights   30.5B params x 8 bits / 8           =   28.4 GB   (MoE: ALL experts resident)
+            8 bits: mlx loads weights already converted to q8
+  kv cache  98,304 B/tok x 32,768 tok x 8   =   24.0 GB   (GQA)
+  overhead  8% of weights + 1.5 GB floor      =    3.8 GB
+  --------------------------------------------------------------
+  required                                            56.2 GB
+  usable                                              96.0 GB
+  headroom                                            39.8 GB
+
+  decode is bandwidth-bound, and reads both:
+    weights    3.1 GB/token  (3.3B active)
+    kv cache   3.0 GB/token  (the whole cache, every token)
+    total      6.1 GB/token at 72% of peak
+  ~60 tok/s single-stream  (roofline estimate, not measured)
+  ! MoE at batch 8: the weight read above is held at 3.3B, which is exact only at batch 1.
+    Sequences route to different experts, so the real read is between 3.3B and 26.4B — up to 8.0x.
+    The aggregate throughput and $/Mtok figures take the low end, so they flatter rather than warn.
+
+  verdict: FITS
+
+$</code></pre>
+<p class="fine"><a href="../assets/demos/fit-explain.txt">Transcript as a text file</a></p></details></div>
 </article>
 <article id="prove">
-<video controls playsinline preload="none" width="1440" height="900" poster="../assets/demos/prove.jpg" aria-label="Test it against the paid model. No sound. The transcript is linked below.">
+<video controls playsinline preload="none" width="1440" height="900" poster="../assets/demos/prove.jpg" aria-label="Test it against the paid model. No sound. The transcript follows.">
 <source src="../assets/demos/prove.mp4" type="video/mp4"><source src="../assets/demos/prove.webm" type="video/webm">
 <a href="../assets/demos/prove.mp4">Download the recording</a></video>
 <div class="say"><h2>Test it against the paid model</h2><p>197 test requests, answered earlier by gpt-4o-mini, are asked again of an open model running here. A script wrote 196 of them. The receipt says which kinds of work are proven and which are not.</p>
@@ -89,7 +427,151 @@ onpar prove evalset.json \
   --out receipt.json
 onpar receipt receipt.json</code></pre><p class="fine">The requests come from <a href="https://github.com/dshakes/onpar/blob/main/tools/story_traffic.py">story_traffic.py</a>. To make your own copy you need an OpenAI key and a few cents. The port will differ.</p>
 <dl><div><dt>Length</dt><dd>42 s, real time, except 118 s of waiting shown at ×12 and marked</dd></div><div><dt>Model</dt><dd>Qwen3 30B-A3B, 8-bit, on llama.cpp, against recorded gpt-4o-mini replies</dd></div><div><dt>Computer</dt><dd>Apple M4 Max, 128 GB</dd></div><div><dt>Recorded</dt><dd>2026-12-25, onpar 1.8.0, commit 8ac50c8 with local changes</dd></div><div><dt>Note</dt><dd>served first, in another terminal: onpar run qwen3-30b-a3b --structured-output --port 57886</dd></div></dl>
-<p class="fine"><a href="../assets/demos/prove.txt">Read the transcript</a></p></div>
+<details><summary>Read the transcript</summary><pre tabindex="0" role="region" aria-label="Transcript: Test it against the paid model"><code># Test it against the paid model
+# recorded 2026-12-25 on Apple M4 Max, 128 GB · onpar 1.8.0 · commit 8ac50c8 with local changes · 41.9 s
+# before recording: served first, in another terminal: onpar run qwen3-30b-a3b --structured-output --port 57886
+# waiting sped up x12: 118.4 s of real time
+
+$ onpar distill --capture ~/.onpar/captures.log --out evalset.json
+  ◐ onpar distill · turn a capture log into an eval set
+
+  197 captures  →  7 task shapes  →  197 eval items
+
+  1 capture(s) were upstream errors (empty reply, no usage) and are not in the eval set — an error is not the
+incumbent's answer
+
+  12 agent sessions · 36 steps (18% of captures) · avg 3.0 steps, longest 3
+  24 steps called a tool
+  ~56% of prompt tokens were a re-sent prefix — a prefix cache would skip at least that (estimate from reporte
+d prompt sizes, lower bound)
+  plan for it: onpar build --prefix-sharing 0.56 --tool-calling --structured-output (turns on prefix reuse — v
+LLM --enable-prefix-caching, SGLang's radix cache — and sizes KV for it; --tool-calling emits the engine's too
+l-call parser for the model, so calls come back as calls rather than text; --structured-output asks the engine
+ to enforce response_format, and the plan lists it under NOT EXPRESSED where the engine cannot; onpar advise -
+-seen-prefix-sharing 0.56 checks a running plan against it)
+
+  free text · &lt;=1k context #1               40 sampled   20.3% of traffic
+  free text · &lt;=1k context #2               40 sampled   20.3% of traffic
+  free text · &lt;=1k context #3               40 sampled   20.3% of traffic
+  structured JSON · &lt;=1k context            40 sampled   20.3% of traffic
+  tool-calling (2 tools) · empty response · &lt;=1k context  24 sampled   12.2% of traffic
+  tools offered, unused · free text · &lt;=1k context  12 sampled    6.1% of traffic
+  free text · &lt;=1k context #4                1 sampled    0.5% of traffic
+
+  wrote evalset.json
+  ╭────────────────────────────────────────────────────────────────────────────────────────────╮
+  │ next: onpar prove evalset.json --candidate-endpoint &lt;url&gt; --candidate &lt;model&gt;              │
+  │       (the endpoint is required — without it every candidate answer in this file is blank) │
+  ╰────────────────────────────────────────────────────────────────────────────────────────────╯
+
+$ clear
+
+
+$ onpar prove evalset.json --candidate-endpoint http://127.0.0.1:57886/v1 --candidate qwen3-30b-a3b --candidat
+e-model Qwen/Qwen3-30B-A3B-GGUF:Q8_0 --incumbent gpt-4o-mini --collect-workers 4 --out receipt.json
+  ◐ onpar prove · run the eval suite and print the verdict
+  ████████████████████ candidate: 197/197 replies
+
+  COLLECTED
+  candidate 197/197 replies · http://127.0.0.1:57886/v1 · served: Qwen/Qwen3-30B-A3B-GGUF:Q8_0 · 118.62s · 5,1
+31 completion tokens
+
+                                                        share         qwen3-30b-a3b  gpt-4o-mini (incumbent)
+────────────────────────────────────────────────────────────────────────────────────────────────────────────
+tools offered, unused · free text · &lt;=1k context         (6%)         100% [76–100]                     100%
+free text · &lt;=1k context #1                             (20%)           92% [80–97]                     100%
+tool-calling (2 tools) · empty response · &lt;=1k context  (12%)         100% [76–100]                     100%
+free text · &lt;=1k context #2                             (20%)           84% [69–92]                     100%
+free text · &lt;=1k context #3                             (20%)         100% [88–100]                     100%
+free text · &lt;=1k context #4                              (1%)       100% [21–100] ⚠                     100%
+structured JSON · &lt;=1k context                          (20%)         100% [91–100]                     100%
+weighted                                                       95% [90–96] weighted
+
+weighted verdict 95% [90–96] — Jeffreys posterior simulation, 2000 draws, seed 20260728
+  per-cluster cells above are Wilson score intervals, 95%; the weighted figure is a sum of proportions, which
+Wilson does not cover
+multiplicity: 7 clusters scored against the same 90% bar; the intervals above are UNADJUSTED. Under Bonferroni
+ (α=0.05/7, z=2.69), 0 of the 1 that clear it would still clear it.
+to settle the open clusters:
+  · tools offered, unused · free text · &lt;=1k context: needs 35 graded items to clear the 90% bar at its observ
+ed 100% (has 12, 23 to go)
+  · free text · &lt;=1k context #1: needs 525 graded items to clear the 90% bar at its observed 92% (has 40, 485
+to go)
+  · tool-calling (2 tools) · empty response · &lt;=1k context: needs 35 graded items to clear the 90% bar at its
+observed 100% (has 12, 23 to go)
+  · free text · &lt;=1k context #2: 84% [69–92] — the observed rate is at or below the 90% bar; more items will n
+ot clear it
+  · free text · &lt;=1k context #3: needs 35 graded items to clear the 90% bar at its observed 100% (has 29, 6 to
+ go)
+  · free text · &lt;=1k context #4: needs 35 graded items to clear the 90% bar at its observed 100% (has 1, 34 to
+ go)
+
+judge: not used — verdicts are from deterministic graders only
+
+AGENTIC — did the candidate make the same moves?
+  decision agreement 100% [90–100] over 36 tool-context steps · κ=1.00 (almost perfect), chance-corrected
+  per tool, how often the candidate also called it:
+    lookup_order                   100% [76–100] of 12
+    refund                         100% [76–100] of 12
+⚠ underpowered clusters (too few samples to conclude): free text · &lt;=1k context #4
+⚠ 26 duplicate prompt(s) collapsed — tool-calling (2 tools) · empty response · &lt;=1k context (12), free text ·
+&lt;=1k context #2 (3), free text · &lt;=1k context #3 (11). A prompt repeated within a cluster is one observation a
+sked twice, and every interval here assumes independent ones, so the copies are merged rather than counted. An
+ item passes only if every copy of it passed.
+
+Move 20% of traffic to qwen3-30b-a3b.
+  Not yet proven: tools offered, unused · free text · &lt;=1k context, free text · &lt;=1k context #1, tool-calling
+(2 tools) · empty response · &lt;=1k context, free text · &lt;=1k context #2, free text · &lt;=1k context #3, free text
+ · &lt;=1k context #4
+    → tools offered, unused · free text · &lt;=1k context: needs 35 graded items to clear the 90% bar at its obse
+rved 100% (has 12, 23 to go)
+    → free text · &lt;=1k context #1: needs 525 graded items to clear the 90% bar at its observed 92% (has 40, 48
+5 to go)
+    → tool-calling (2 tools) · empty response · &lt;=1k context: needs 35 graded items to clear the 90% bar at it
+s observed 100% (has 12, 23 to go)
+    → free text · &lt;=1k context #2: 84% [69–92] — the observed rate is at or below the 90% bar; more items will
+ not clear it
+    → free text · &lt;=1k context #3: needs 35 graded items to clear the 90% bar at its observed 100% (has 29, 6
+to go)
+    → free text · &lt;=1k context #4: needs 35 graded items to clear the 90% bar at its observed 100% (has 1, 34
+to go)
+  Saving: unknown — no cost rate configured; pass --incumbent-cost and --candidate-cost
+
+  receipt written to receipt.json
+
+$ clear
+
+
+$ onpar receipt receipt.json
+  ◐ onpar receipt · render or verify a migration receipt
+
+Migration receipt · gpt-4o-mini → qwen3-30b-a3b
+issued 2026-12-25 · eval set da030c9c5fb9 · digest 2352ba973710
+
+NOT PROVEN either way — not enough evidence:
+  · tools offered, unused · free text · &lt;=1k context 100% [76%–100%] over 12 items — needs 35 to clear the bar
+ at this rate
+  · free text · &lt;=1k context #1  92% [80%–97%] over 40 items — needs 525 to clear the bar at this rate
+  · tool-calling (2 tools) · empty response · &lt;=1k context 100% [76%–100%] over 12 items (12 duplicate prompt(
+s) merged) — needs 35 to clear the bar at this rate
+  · free text · &lt;=1k context #2  84% [69%–92%] over 37 items (3 duplicate prompt(s) merged)
+  · free text · &lt;=1k context #3  100% [88%–100%] over 29 items (11 duplicate prompt(s) merged) — needs 35 to c
+lear the bar at this rate
+  · free text · &lt;=1k context #4  100% [21%–100%] over 1 items — needs 35 to clear the bar at this rate
+
+Proven at or above the 90% bar:
+  · structured JSON · &lt;=1k context 100% [91%–100%] over 40 items
+
+Movable: 20% of captured traffic
+Saving: unknown — no cost rate configured; pass --incumbent-cost and --candidate-cost
+Coverage: incomplete — 6 cluster(s) unresolved
+Judge: none used — every claim is from deterministic graders
+Agentic: same move on 90%–100% of 36 tool-context steps · κ=1.00 · 0 answered where a tool was called, 0 calle
+d a tool where an answer was
+Drawn from 197 captured requests
+
+$</code></pre>
+<p class="fine"><a href="../assets/demos/prove.txt">Transcript as a text file</a></p></details></div>
 </article>
 <section class="after"><h2>Make them again</h2>
 <p><a href="https://github.com/dshakes/onpar/blob/main/tools/demos.py">One script</a> records all of them, start to finish, on a Mac with the two models already downloaded and the test requests already captured. It fails if a recording shows a user name, a home folder or a key.</p>

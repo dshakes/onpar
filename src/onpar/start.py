@@ -27,7 +27,7 @@ import time
 from collections.abc import Callable
 from typing import Any
 
-from . import app, catalog, crew, sdk, term
+from . import app, catalog, crew, intent, sdk, term
 from .hardware import Hardware
 from .techniques import UseCase
 
@@ -121,6 +121,15 @@ def _people(n: int) -> str:
     return "one person at a time" if n == 1 else f"{n} people at once"
 
 
+def _crowd(at_once: int, people: int) -> str:
+    """The step from a headcount to a load, why, and the words that replace it."""
+    return (
+        f"{at_once} of them waiting for an answer at the same moment, because most people are "
+        f"reading or typing. That is an assumption, 1 in {intent.PEOPLE_PER_REQUEST}; say "
+        f"“{people} at once” to plan for everyone"
+    )
+
+
 def _words(tokens: int) -> str:
     return f"{int(tokens * WORDS_PER_TOKEN) // 1000 * 1000:,} words"
 
@@ -169,13 +178,23 @@ def _tell(role: str, events: list[crew.Event], hw: Hardware) -> tuple[str, str]:
         if blocked:
             return f"You want {_JOB[job]}. onpar cannot size that kind of model.", blocked.why
         users, context = f["concurrency"], f["context"]
+        technical = (
+            f"use case {job.value} [{f['use case'].kind}] · {f['workload'].value} · "
+            f"concurrency {users.value} [{users.kind}] · "
+            f"context {context.value:,} [{context.kind}]"
+        )
+        if "people" in f:
+            crowd = f["people"].value
+            return (
+                f"You want {_JOB[job]} for {crowd:,} people, with conversations of about "
+                f"{_words(context.value)}. I plan for {_crowd(users.value, crowd)}.",
+                f"{technical} · {users.why}",
+            )
         guess = " My guess; say otherwise." if users.kind == "assumed" else ""
         return (
             f"You want {_JOB[job]}, for {_people(users.value)} and conversations of "
             f"about {_words(context.value)}.{guess}",
-            f"use case {job.value} [{f['use case'].kind}] · {f['workload'].value} · "
-            f"concurrency {users.value} [{users.kind}] · "
-            f"context {context.value:,} [{context.kind}]",
+            technical,
         )
     if role == "scout" and "candidate" in f:
         model, _, quant = f["candidate"].value.partition(" at ")
@@ -313,7 +332,14 @@ def _result(run: crew.Run, hw: Hardware) -> dict[str, Any]:
         "assumed": [
             text
             for name, text in (
-                ("concurrency", _people(body["concurrency"])),
+                (
+                    "concurrency",
+                    f"{body['concurrency']} of your {f['people'].value:,} people waiting at the "
+                    f"same moment, 1 in {intent.PEOPLE_PER_REQUEST}; say "
+                    f"“{f['people'].value} at once” to plan for everyone"
+                    if "people" in f
+                    else _people(body["concurrency"]),
+                ),
                 ("context", f"conversations of about {_words(body['context'])}"),
             )
             if f[name].kind == "assumed"
@@ -455,7 +481,7 @@ def _para(text: str, indent: str = "  ") -> str:
         term.printable(text),
         width,
         initial_indent=indent,
-        subsequent_indent=indent,
+        subsequent_indent=indent + "  " * text.startswith("· "),
         break_on_hyphens=False,
         break_long_words=False,
     )
@@ -546,10 +572,14 @@ def _show(r: dict[str, Any], technical: bool) -> None:
     print()
     print(_para(f"Not proven: {r['unproven']}"))
     if r["assumed"]:
+        amber = t.paint("Assumed", "estimate", bold=True)
+        print(f"\n  {amber}, because you did not say:")
+        for text in r["assumed"]:
+            print(_para(f"· {text}.", "    "))
         print(
             _para(
-                f"I assumed {' and '.join(r['assumed'])}. "
-                'Say "for 20 people" with your goal to change that.'
+                "To change it, pick “Change how many at once” below, or put it in the goal, "
+                "like “20 at once” or “8k context”."
             )
         )
     if r["licence_note"]:
@@ -604,8 +634,20 @@ def _agreed(r: dict[str, Any], hw: Hardware) -> str:
     return ""
 
 
-def _next(r: dict[str, Any], hw: Hardware, technical: bool) -> list[str] | None:
-    """Offer the next step. Returns the `onpar` arguments picked, or None to leave."""
+def _how_many() -> int:
+    """The person's own number of requests at once, from 1 to the app's ceiling."""
+    while True:
+        said = _ask("\n  How many people will be waiting for an answer at the same moment? ")
+        if said.isdecimal() and 1 <= int(said) <= app.MAX_CONCURRENCY:
+            return int(said)
+        print(f"  A whole number from 1 to {app.MAX_CONCURRENCY:,}.")
+
+
+def _next(r: dict[str, Any], hw: Hardware, technical: bool) -> list[str] | int | None:
+    """Offer the next step. Returns the `onpar` arguments picked, or None to leave.
+
+    A number means they said how many ask at once, and the plan has to be made again.
+    """
     other = r["instead"]
     size = "already on this computer" if r["on_disk"] else "shows the download size first"
     rows: list[tuple[str, str, str]] = [("start", f"Start {r['name']}", size)]
@@ -621,6 +663,7 @@ def _next(r: dict[str, Any], hw: Hardware, technical: bool) -> list[str] | None:
         ("ui", "Open the app", "the same thing with buttons, in your browser"),
         ("learn", "Learn how this works", "short lessons, using this computer's numbers"),
     ]
+    rows.append(("crowd", "Change how many at once", f"planned for {r['body']['concurrency']}"))
     if not technical:
         rows.append(("details", "Show me the working", "the arithmetic and the exact command"))
     rows.append(("quit", "Quit", "nothing has been started"))
@@ -641,6 +684,8 @@ def _next(r: dict[str, Any], hw: Hardware, technical: bool) -> list[str] | None:
                 return ["ui"]
             case "learn":
                 return ["learn", "basics"]
+            case "crowd":
+                return _how_many()
             case "details":
                 print("\n" + textwrap.indent(r["arithmetic"], "  "))
                 print(f"\n  {r['command']}")
@@ -678,19 +723,25 @@ def guide(hw: Hardware, *, technical: bool = False) -> tuple[int, list[str] | No
                     print(f"  Pick a number from 1 to {len(CHOICES)}, or use your own words.")
             else:
                 goal = said
-        print()
-        print(_para(f"Four agents are planning: {goal}") + "\n")
-        r = play(goal, hw, _printer(technical))
-        if not r["ok"]:
+        asked = goal
+        while True:
             print()
-            print(_para(r["plain"]))
-            if technical:
-                print(_para(r["why"]))
-            print(_para(r["way_out"]))
-            print("\n" + "\n".join(f"    {c}" for c in r["commands"]) + "\n")
-            return 1, None
-        _show(r, technical)
-        return 0, _next(r, hw, technical)
+            print(_para(f"Four agents are planning: {asked}") + "\n")
+            r = play(asked, hw, _printer(technical))
+            if not r["ok"]:
+                print()
+                print(_para(r["plain"]))
+                if technical:
+                    print(_para(r["why"]))
+                print(_para(r["way_out"]))
+                print("\n" + "\n".join(f"    {c}" for c in r["commands"]) + "\n")
+                return 1, None
+            _show(r, technical)
+            picked = _next(r, hw, technical)
+            if not isinstance(picked, int):
+                return 0, picked
+            # First in the sentence, so it wins over a number already in the goal.
+            asked = f"{picked} at once: {goal}"
     except (_LeaveError, EOFError):
         print("\n  Nothing was started. Run `onpar` again any time.\n")
         return 0, None
@@ -716,6 +767,12 @@ def demo() -> None:
     assert r["speed"]["words_per_sec"] < r["speed"]["tokens_per_sec"]
     assert _words(32_768) == "24,000 words"
     assert "--use-case chat" in r["command"]
+
+    # A headcount is not a load. The step between them is said, and can be replaced.
+    crowd = play("a chat assistant for 20 people", mac, steps.append)
+    assert crowd["body"]["concurrency"] == 4 and "20 at once" in crowd["assumed"][0]
+    told = play("20 at once: a chat assistant for 20 people", mac, steps.append)
+    assert told["body"]["concurrency"] == 20 and len(told["assumed"]) == 1
 
     # Too small for anything: the agents after the refusal are skipped, not faked.
     tiny = Hardware("cpu", "laptop", 2 * app.GB, app.GB // 2, 20.0, 4)

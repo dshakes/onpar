@@ -104,6 +104,9 @@ class Intent:
     requirements: Requirements
     inferred: tuple[Inference, ...]
     questions: tuple[Question, ...]
+    #: The headcount the concurrency was worked out from, or None when the words
+    #: gave a number in flight, a rate, or nothing.
+    people: int | None = None
 
     @property
     def confident(self) -> bool:
@@ -507,12 +510,21 @@ def _find(text: str, needles: tuple[str, ...]) -> str | None:
     )
 
 
-def _people(text: str) -> tuple[int, str] | None:
-    """Concurrency implied by a headcount.
+#: One person in this many is taken to be waiting for an answer at the same moment.
+#: An assumption: nothing measured it. It is the load of everyone working at once,
+#: each asking for something that takes 10 seconds, once every 50 seconds
+#: (10 / 50 = 1/5), so it is a busy hour and not an average day. A launch, a class
+#: or a cron job is worse. Saying "N at once" replaces it; the ceiling is that one
+#: ratio stands for every kind of team, and `onpar observe` is how to get yours.
+PEOPLE_PER_REQUEST = 5
+
+
+def _people(text: str) -> tuple[int, int, str] | None:
+    """(requests in flight, headcount, the words) implied by a headcount.
 
     A team of N does not produce N simultaneous requests — people think, read,
-    and go to lunch. Roughly a fifth is the working assumption, floored at 1, and
-    it is stated rather than buried so it can be argued with.
+    and go to lunch. One in [`PEOPLE_PER_REQUEST`] is the working assumption,
+    floored at 1, and it is stated rather than buried so it can be argued with.
 
     A singular people-noun followed by another word is a MODIFIER, not a
     headcount — the same rule `_NOT_A_BACKLOG` runs on: "20000 user records"
@@ -539,8 +551,8 @@ def _people(text: str) -> tuple[int, str] | None:
     n = _digits(m.group(1))
     if n is None:
         return None
-    whole = _whole(n / 5)
-    return (whole, m.group(0)) if whole else None
+    whole = _whole(n / PEOPLE_PER_REQUEST)
+    return (whole, n, m.group(0)) if whole else None
 
 
 #: Beyond this, a number is not an answer. A billion requests in flight, or a
@@ -882,6 +894,7 @@ def read(text: str) -> Intent:
     # concurrency statement only once you know how long each request stays in
     # the system, and without that this used to answer the question anyway —
     # and remove it, so nobody could correct the answer.
+    people = None
     budget = _latency(low)
     rate = _rate_per_second(low)
     service = _service_time(low)
@@ -905,7 +918,7 @@ def read(text: str) -> Intent:
             )
         )
     elif (headcount := _people(low)) is not None:
-        concurrency, evidence = headcount
+        concurrency, people, evidence = headcount
         inferred.append(
             Inference(
                 "concurrency",
@@ -1012,6 +1025,7 @@ def read(text: str) -> Intent:
         ),
         inferred=tuple(inferred),
         questions=tuple(questions),
+        people=people,
     )
 
 
@@ -1023,6 +1037,7 @@ def demo() -> None:
     assert i.requirements.workload is Workload.INTERACTIVE
     assert i.requirements.concurrency == 4, i.requirements.concurrency
     assert any("20 engineers" in x.evidence for x in i.inferred)
+    assert i.people == 20 and read("20 engineers at once").people is None
 
     # Past _SANE_MAX a number is a question, not a claim. The literal is
     # deliberate: written as `_SANE_MAX + 1` this check would move with the

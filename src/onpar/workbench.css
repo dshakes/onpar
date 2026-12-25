@@ -1,12 +1,12 @@
 /* The app's look, in tokens. Every colour names its light and its dark value side
-   by side, so neither theme can miss one. Dark is the default; `data-theme` on <html>
-   is the switch in the corner.
+   by side, so neither theme can miss one. The computer's own setting decides, until the
+   switch in the corner sets `data-theme` on <html>.
    A colour has one meaning, the same as on the site: green is the open model, a model
    that fits, a measured figure and the main button; violet is the closed, paid model;
    amber is an estimate, or something not proven; red is refused or failed. Everything
    else is grey. `accent` is the lime fill; `accent-text` is the green that can be read. */
 :root{
-  color-scheme:dark;
+  color-scheme:light dark;
   --bg:light-dark(#f7f7f2,#0b0c0e);
   --surface:light-dark(#ffffff,#131518);
   --raised:light-dark(#ffffff,#1a1d21);
@@ -57,7 +57,7 @@ h1,h2,h3,p,ol,ul,dl,dd{margin:0;padding:0}
 ol,ul{list-style:none}
 h1{font-size:var(--t-xl);line-height:1.2;letter-spacing:-.03em;font-weight:620}
 h2{font-size:var(--t-md);line-height:1.4;font-weight:620;letter-spacing:-.01em}
-h3{font-size:var(--t-lg);line-height:1.35;letter-spacing:-.02em;font-weight:620}
+h3,h2.title{font-size:var(--t-lg);line-height:1.35;letter-spacing:-.02em;font-weight:620}
 p{text-wrap:pretty;overflow-wrap:anywhere}
 .lead{color:var(--ink2);max-width:68ch}
 .dim{color:var(--ink2);font-size:var(--t-sm)}
@@ -101,7 +101,8 @@ button.link:hover{color:var(--accent-text);text-decoration:underline;text-underl
 button:disabled{background:var(--sunken);color:var(--ink2);border-color:var(--line);cursor:default}
 button[aria-busy=true]{cursor:progress;opacity:.75}
 :focus-visible{outline:3px solid var(--accent-text);outline-offset:2px}
-main:focus-visible{outline-offset:-3px}
+/* Focus is put here by script, to say where the reader now is. Nothing here takes a key. */
+main:focus-visible,#crew-title:focus-visible{outline:none}
 input,select,textarea{width:100%;min-height:40px;padding:0 12px;background:var(--surface);
   border:1px solid var(--edge);border-radius:var(--r-md)}
 /* Drawn here because WebKit's own select ignores the height. Two gradients make the
@@ -123,6 +124,7 @@ summary::-webkit-details-marker{display:none}
 summary::before{content:"";width:7px;height:7px;margin:0 4px;flex:none;border:solid currentColor;
   border-width:0 2px 2px 0;transform:rotate(-45deg);transition:transform var(--fast) var(--ease)}
 details[open]>summary::before{transform:rotate(45deg)}
+#posture summary{white-space:normal}
 summary .dim{font-weight:400;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 
 /* ── frame ────────────────────────────────────────────────────────────────── */
@@ -196,7 +198,7 @@ kbd{font:500 var(--t-xs)/1 var(--sans);color:var(--ink2);border:1px solid var(--
 .agent .top{display:flex;align-items:center;gap:10px}
 .agent .face{position:relative;width:38px;height:38px;flex:none;display:grid;place-items:center;border-radius:var(--r-md);
   background:var(--sunken);color:var(--ink2);border:1px solid var(--line)}
-.agent h3{font-size:var(--t-md)}
+.agent h2.title{font-size:var(--t-md)}
 .agent .top div>span{display:block;font-size:var(--t-xs);color:var(--ink2)}
 .agent p{font-size:var(--t-sm);line-height:1.5}
 .agent .foot{margin-top:auto;display:flex;align-items:center;justify-content:space-between;gap:var(--s2);min-height:32px}
@@ -212,7 +214,7 @@ kbd{font:500 var(--t-xs)/1 var(--sans);color:var(--ink2);border:1px solid var(--
 .agent .ripple path{fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;animation:ripple 900ms linear infinite}
 @keyframes ripple{to{transform:translateX(-20px)}}
 #result .card{gap:20px;padding:var(--s4);animation:rise 320ms var(--ease)}
-#result h3{font-size:var(--t-2xl);line-height:1.15;letter-spacing:-.04em}
+#result h2.title{font-size:var(--t-2xl);line-height:1.15;letter-spacing:-.04em}
 #result .label{font-size:var(--t-sm);color:var(--ink2);font-weight:500}
 #result .split{display:grid;grid-template-columns:minmax(0,1.35fr) minmax(0,1fr);gap:var(--s4)}
 #result .split>div{display:flex;flex-direction:column;gap:20px;min-width:0}
@@ -427,8 +429,9 @@ dialog>.bar h2{font-size:var(--t-lg)}
 @media (max-width:1000px){
   html,body{height:auto}
   #frame{display:flex;flex-direction:column;height:auto}
-  header{grid-template-columns:1fr auto}
-  #command{grid-column:1/-1;grid-row:2}
+  header{grid-template-columns:minmax(0,1fr)}
+  .corner{grid-row:1}
+  [data-asking=true] #bar{display:none}
   nav{flex-direction:row;flex-wrap:wrap;border:0;border-bottom:1px solid var(--line)}
   nav button{flex:1;min-width:72px}
   main,#rail{overflow:visible;border:0}
@@ -436,4 +439,40 @@ dialog>.bar h2{font-size:var(--t-lg)}
   .agent::after{display:none}
   .hero h1{font-size:var(--t-2xl)}
   .table{overflow-x:auto}
+  .stepper{grid-template-columns:repeat(auto-fit,minmax(150px,1fr))}
+}
+@media (max-width:560px){
+  .brand,kbd{display:none}
+  nav button{min-width:0;flex-basis:22%}
+  main,.card{min-width:0}
+  main{padding:var(--s3)}
+  .corner{height:auto;flex-wrap:wrap}
+  #lamp{margin-right:auto}
+  .versus .row{grid-template-columns:1fr}
+  #setup[data-for=explore]{grid-template-columns:1fr}
+  #pick .card{grid-template-columns:1fr}
+  #pick .card>p{grid-row:auto;grid-column:auto}
+  /* Five columns do not fit a phone: each model becomes a card, its name first. */
+  #models table,#models tbody{display:block}
+  #models thead,#models colgroup{display:none}
+  #models tr{display:flex;flex-wrap:wrap;align-items:center;gap:8px var(--s3);padding:12px var(--s3);border-bottom:1px solid var(--line)}
+  #models td{padding:0;border:0}
+  #models td:nth-child(2),#models td:nth-child(4),#models td[colspan]{flex:1 0 100%}
+  #models td:nth-child(2){order:-1}
+}
+/* A finger needs 44 px. A window this narrow is a phone, whatever it reports. */
+@media (pointer:coarse),(max-width:560px){
+  button,button.small,button.square,button.link,.seg button,.chip,#lamp,#ask button,.hero #ask button,input:not([type=checkbox]),select,summary,.cmd summary{min-height:44px}
+  button.square{min-width:44px}
+  .seg button{min-width:44px}
+  #ask{height:52px}
+}
+/* High contrast drops every background, so what a background said needs an edge, and
+   the bars keep the colours that tell their parts apart. */
+@media (forced-colors:active){
+  nav button[aria-current],.seg button[aria-pressed=true]{outline:3px solid Highlight;outline-offset:-4px}
+  .agent[data-state=working]{outline:3px solid Highlight}
+  .mem .track,.mem li i,.meter,.meter i{forced-color-adjust:none}
+  .tag{border:1px solid}
+  button:disabled{color:GrayText;border-color:GrayText}
 }
