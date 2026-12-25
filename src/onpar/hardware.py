@@ -16,7 +16,7 @@ import subprocess
 from dataclasses import asdict, dataclass, replace
 from typing import Literal
 
-Kind = Literal["apple", "nvidia", "amd", "tpu", "cpu"]
+Kind = Literal["apple", "nvidia", "amd", "intel", "tpu", "cpu"]
 
 GB = 1024**3
 
@@ -184,6 +184,17 @@ _CATALOGUE_CARDS: tuple[tuple[str, str], ...] = (
     (r"H200", "h200"),
     (r"B200", "b200"),
     (r"MI300X( OAM)?", "mi300x"),
+    (r"RTX 3060", "rtx-3060"),
+    (r"RTX 3090", "rtx-3090"),
+    (r"RTX 4060 Ti", "rtx-4060-ti-16"),
+    (r"RTX 4070 Ti SUPER", "rtx-4070-ti-super"),
+    (r"RTX 4080 SUPER", "rtx-4080-super"),
+    (r"RTX 5070 Ti", "rtx-5070-ti"),
+    (r"RTX 5080", "rtx-5080"),
+    (r"Radeon RX 7900 XTX", "rx-7900-xtx"),
+    (r"Radeon RX 9070 XT", "rx-9070-xt"),
+    (r"(Intel\(R\) )?Arc(\(TM\))? A770( Graphics)?", "arc-a770"),
+    (r"(Intel\(R\) )?Arc(\(TM\))? B580( Graphics)?", "arc-b580"),
 )
 
 
@@ -245,7 +256,10 @@ def _detect_nvidia() -> Hardware | None:
     # Both are reported, and the note says so, because a heterogeneous rig sized
     # against its largest card is how someone OOMs on the third GPU.
     names = [g[0].strip() for g in gpus]
-    sizes = [int(float(g[1])) * 1024 * 1024 for g in gpus]  # MiB -> bytes
+    try:
+        sizes = [int(float(g[1])) * 1024 * 1024 for g in gpus]  # MiB -> bytes
+    except (ValueError, IndexError):
+        return None  # unified-memory parts print "[N/A]": no figure, no guess
     total = sum(sizes)
     mixed = len(set(names)) > 1
     name = names[0] if not mixed else f"{names[0]} + {len(names) - 1} other(s)"
@@ -404,19 +418,107 @@ def _detect_amd() -> Hardware | None:
     )
 
 
+_DEVICE_TREE_MODEL = "/proc/device-tree/model"
+_MEMINFO = "/proc/meminfo"
+
+
+def _meminfo_total() -> int:
+    """Installed memory in bytes from `/proc/meminfo`, or 0 when unreadable."""
+    try:
+        with open(_MEMINFO) as f:
+            for line in f:
+                if line.startswith("MemTotal:"):
+                    return int(line.split()[1]) * 1024
+    except (OSError, ValueError, IndexError):
+        return 0
+    return 0
+
+
+def _detect_jetson() -> Hardware | None:
+    """NVIDIA Jetson, from its device tree. Its memory is the system's.
+
+    Ahead of `nvidia-smi`, which reports no memory figure on a Jetson.
+    """
+    try:
+        with open(_DEVICE_TREE_MODEL, errors="replace") as f:
+            model = f.read().strip("\x00\n ")
+    except OSError:
+        return None
+    total = _meminfo_total()
+    if "jetson" not in model.lower() or not total:
+        return None
+    from . import hardware_catalog  # it imports `Hardware` from this module
+
+    bandwidth = None
+    bw_note = ""
+    profile = hardware_catalog.get("jetson-agx-orin-64")
+    # MemTotal reads a few GB under nameplate: the carve-outs are not Linux's.
+    if "agx orin" in model.lower() and 0.85 <= total / GB / profile.memory_gb <= 1.05:
+        bandwidth = profile.bandwidth_gbps
+        bw_note = (
+            f"; {bandwidth:g} GB/s is the hardware catalogue's bandwidth for "
+            f"{profile.name}, not a measurement"
+        )
+    return Hardware(
+        kind="nvidia",
+        name=model.removeprefix("NVIDIA ").removesuffix(" Developer Kit"),
+        total_bytes=total,
+        # Unified memory, shared with the OS. A calibration knob, like Apple's.
+        usable_bytes=int(total * 0.75),
+        bandwidth_gbps=bandwidth,
+        cores=os.cpu_count() or 0,
+        note="unified memory; assumes 75% is available to the GPU" + bw_note,
+    )
+
+
+def _xpu_smi(smi: str, *args: str) -> dict:
+    out = subprocess.run(
+        [smi, "discovery", *args, "-j"], capture_output=True, text=True, timeout=10, check=True
+    ).stdout
+    data = json.loads(out)
+    return data if isinstance(data, dict) else {}
+
+
+def _detect_intel() -> Hardware | None:
+    """Discrete Intel Arc via `xpu-smi discovery -j`, or None.
+
+    Integrated "Arc Graphics" has no model number and is not matched: its memory
+    is the system's, which this does not read.
+    """
+    smi = shutil.which("xpu-smi")
+    if not smi:
+        return None
+    names: list[str] = []
+    sizes: list[int] = []
+    try:
+        for dev in _xpu_smi(smi).get("device_list", []):
+            name = str(dev["device_name"])
+            if not re.search(r"\bArc\b.*\b[AB]\d{3}\b", name):
+                continue
+            detail = _xpu_smi(smi, "-d", str(int(dev["device_id"])))
+            names.append(name)
+            sizes.append(int(detail["memory_physical_size_byte"]))
+    except (OSError, subprocess.SubprocessError, ValueError, KeyError, TypeError, AttributeError):
+        return None
+    if not sizes or min(sizes) <= 0:
+        return None
+    mixed = len(set(names)) > 1
+    bandwidth, bw_note = _catalogue_bandwidth(names, sizes)
+    return Hardware(
+        kind="intel",
+        name=names[0] if not mixed else f"{names[0]} + {len(names) - 1} other(s)",
+        total_bytes=sum(sizes),
+        usable_bytes=int((min(sizes) * len(sizes) if mixed else sum(sizes)) * 0.90),
+        bandwidth_gbps=bandwidth,
+        cores=os.cpu_count() or 0,
+        devices=len(sizes),
+        note="assumes 90% of device memory is usable" + bw_note,
+    )
+
+
 def _detect_cpu() -> Hardware:
-    total = 0
-    if platform.system() == "Darwin":
-        total = int(_sysctl("hw.memsize") or 0)
-    else:
-        try:
-            with open("/proc/meminfo") as f:
-                for line in f:
-                    if line.startswith("MemTotal:"):
-                        total = int(line.split()[1]) * 1024
-                        break
-        except OSError:
-            pass
+    darwin = platform.system() == "Darwin"
+    total = int(_sysctl("hw.memsize") or 0) if darwin else _meminfo_total()
 
     return Hardware(
         kind="cpu",
@@ -430,8 +532,15 @@ def _detect_cpu() -> Hardware:
 
 
 def detect() -> Hardware:
-    """First accelerator found wins: Apple > NVIDIA > AMD > CPU."""
-    return _detect_apple() or _detect_nvidia() or _detect_amd() or _detect_cpu()
+    """First accelerator found wins: Apple > Jetson > NVIDIA > AMD > Intel > CPU."""
+    return (
+        _detect_apple()
+        or _detect_jetson()
+        or _detect_nvidia()
+        or _detect_amd()
+        or _detect_intel()
+        or _detect_cpu()
+    )
 
 
 def demo() -> None:
@@ -442,7 +551,10 @@ def demo() -> None:
 
     hw = detect()
     assert hw.usable_bytes <= hw.total_bytes, "usable must not exceed total"
-    assert hw.kind in ("apple", "nvidia", "amd", "cpu")
+    assert hw.kind in ("apple", "nvidia", "amd", "intel", "cpu")
+    assert _card_profile("Intel(R) Arc(TM) B580 Graphics") == "arc-b580"
+    assert _card_profile("NVIDIA GeForce RTX 4080 SUPER") == "rtx-4080-super"
+    assert _card_profile("NVIDIA GeForce RTX 3060 Ti") is None
     print(
         f"{hw.kind}: {hw.name} · {hw.total_gb:.0f} GB total · "
         f"{hw.usable_gb:.0f} GB usable · {hw.bandwidth_gbps or '?'} GB/s"
