@@ -1,24 +1,2 @@
-/* The brand's colours and type for the course and the lab reference page.
-   Same names and values as assets/brand/tokens.css in its new form, so once that
-   lands this file can shrink to nothing. Green: the open model, fits, proven.
-   Violet: the closed, paid model. Amber: an estimate. Red: refused or failed. */
-@font-face{font-family:Geist;src:url(../fonts/Geist-Variable.woff2) format('woff2');font-weight:100 900;font-display:swap}
-@font-face{font-family:'Geist Mono';src:url(../fonts/GeistMono-Variable.woff2) format('woff2');font-weight:100 900;font-display:swap}
-:root,:root[data-theme]{
-  color-scheme:dark;
-  --bg:#0B0C0E;--surface:#131518;--raised:#1A1D21;--line:#26292E;--line-strong:#3B4047;
-  --ink:#F2F3EE;--ink2:#A0A69B;--accent:#C8F53C;--on-accent:#0B0C0E;--accent-text:#C8F53C;--accent-wash:#1C2210;
-  --violet:#9D8CFF;--amber:#FFB547;--red:#FF6B5E;--on-red:#0B0C0E;
-  --weight:#79807A;--weight-lit:#E4E7DC;
-  --font-sans:Geist,ui-sans-serif,-apple-system,'Segoe UI',system-ui,sans-serif;
-  --font-mono:'Geist Mono',ui-monospace,'SF Mono',Menlo,monospace;
-}
-:root[data-theme='light']{
-  color-scheme:light;
-  --bg:#F7F7F2;--surface:#FFFFFF;--raised:#EFEFE8;--line:#E2E3DA;--line-strong:#B9BCAE;
-  --ink:#0E100C;--ink2:#565B50;--accent:#C8F53C;--on-accent:#0E100C;--accent-text:#3B6E00;--accent-wash:#EEF8D0;
-  --violet:#5B45E0;--amber:#9A5B00;--red:#C4321F;--on-red:#FFFFFF;
-  --weight:#9DA196;--weight-lit:#33372F;
-}
-.for-light,:root[data-theme='light'] .for-dark{display:none}
-:root[data-theme='light'] .for-light{display:inline-block}
+/* The course and the lab page take every colour and font from the brand's tokens. */
+@import '../brand/tokens.css';

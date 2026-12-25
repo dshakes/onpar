@@ -153,12 +153,12 @@ text.acc,.tg{fill:var(--accent-text)}.t.onfill{fill:var(--on-accent)}.t.onred{fi
 @keyframes flow{to{stroke-dashoffset:-18}}
 .stream{fill:none;stroke:var(--accent-text);stroke-dasharray:12 28;stroke-width:2.6;stroke-dashoffset:var(--o);animation:drift 1.1s linear infinite}
 @keyframes drift{to{stroke-dashoffset:calc(var(--o) - 40px)}}
-.shard{fill:var(--weight);stroke:none}.shard.sent{fill:none;stroke:var(--line-strong);stroke-dasharray:3 4}.onshard{fill:#0B0C0E}
+.shard{fill:var(--weight);stroke:none}.shard.sent{fill:none;stroke:var(--line-strong);stroke-dasharray:3 4}.onshard{fill:var(--bg)}
 rect.chip{fill:var(--bg);stroke:var(--line-strong);stroke-width:1.2}rect.chip.read{fill:var(--raised)}
 rect.chip.acc,.blk.hit{fill:var(--accent);stroke:var(--accent)}g>.chip.acc+text{fill:var(--on-accent)}
 rect.chip.ghost{fill:none;stroke:var(--accent-text);stroke-dasharray:4 3}rect.chip.bad{stroke:var(--red)}.t.bad{fill:var(--red)}
 .slot{fill:var(--bg);stroke:var(--line);stroke-width:1}
-.job{stroke:none}.j0{fill:var(--accent)}.j1{fill:color-mix(in srgb,var(--accent) 72%,var(--on-accent))}.j2{fill:color-mix(in srgb,var(--accent) 72%,#fff)}
+.job{stroke:none}.j0{fill:var(--accent)}.j1{fill:color-mix(in srgb,var(--accent) 72%,#000)}.j2{fill:color-mix(in srgb,var(--accent) 72%,#fff)}
 .blk{stroke-width:1.3}.blk.new{fill:var(--bg);stroke:var(--ink)}.blk.kept{fill:var(--raised);stroke:var(--accent-text)}.blk.now{stroke-width:2.6}
 .bit.one{fill:var(--ink)}.bit.zero{fill:var(--weight);opacity:.5}.bit.gone{fill:none;stroke:var(--line-strong);stroke-dasharray:2 3}
 .dot{fill:var(--line-strong)}.dot.on{fill:var(--amber)}

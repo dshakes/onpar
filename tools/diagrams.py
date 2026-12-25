@@ -2783,7 +2783,8 @@ def og_card() -> None:
     p[2] = p[2].replace("prefers-color-scheme:light", "not all")
     p[2] = p[2].replace("prefers-reduced-motion:no-preference", "not all")
     p[3] = '<rect width="1200" height="630" fill="var(--bg)"/>'
-    p.append(brand.lockup_group("dark", 72, 60, 2.1))
+    p.append(brand.word(brand.DARK["ink"], 69, 122, 0.0535))
+    p.append(brand.mark_group("dark", 826, 52, 312))
     for i, line in enumerate(("Run your own AI.", "Prove it\u2019s on par.")):
         p.append(
             f'<text x="68" y="{248 + i * 100}" style="fill:var(--ink);font-size:104px;'

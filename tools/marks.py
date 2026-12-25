@@ -1,15 +1,18 @@
-"""The mark, eight ways. tools/brand.py draws whichever one is chosen, everywhere.
+"""The mark, sixteen ways. tools/brand.py draws whichever one is chosen, everywhere.
+
+The eight here are round two, which is abstract. Round three, in tools/marks3.py, draws
+the hardware and the mind on it, and one of those is applied.
 
 A concept is two drawings on a 32-unit grid and the CSS that moves the first:
 
-    art(a, b)     the mark. `a` colours the closed model, `b` the open one.
-    small(a, b)   the same idea redrawn for 16 px, on whole pixels.
-    css           keyframes on the art's classes. Only `transform` and `opacity`, so
-                  it runs in an <img>, costs no layout, and reduced motion is one rule.
+    art(a, b, k)    the mark. `a` colours the closed model, `b` the open one, `k` hardware.
+    small(a, b, k)  the same idea redrawn for 32 px and below.
+    css             keyframes on the art's classes. Only `transform` and `opacity`, so
+                    it runs in an <img>, costs no layout, and reduced motion is one rule.
 
 No concept uses SMIL, an id, or a style attribute: the same markup goes into a file, a
 page and the app, whose content policy refuses inline style. What each one is for, and
-why seven were not chosen: docs/brand/concepts.md.
+why the rest were not chosen: docs/brand/concepts.md and concepts3.md.
 """
 
 from __future__ import annotations
@@ -30,11 +33,14 @@ class Concept:
     name: str
     title: str
     idea: str
-    art: Callable[[str, str], str]
-    small: Callable[[str, str], str]
+    art: Callable[[str, str, str], str]
+    small: Callable[[str, str, str], str]
     css: str
     #: `small` again for a 16 px tile, where there are ten pixels left for the mark.
-    tiny: Callable[[str, str], str] | None = None
+    tiny: Callable[[str, str, str], str] | None = None
+    #: The app's two states: while something works, if not `css`, and once when it ends.
+    work: str = ""
+    done: str = ""
 
 
 def p(d: str, fill: str, cls: str = "") -> str:
@@ -324,42 +330,42 @@ CONCEPTS = {
             "One disc. The left half is solid: the closed model, with nothing to see inside. "
             "The right half is written token by token: the open one. They are made "
             "differently and have the same outline, which is what on par means.",
-            lambda a, b: _half(a, b, True),
-            lambda a, b: _half(a, b, False, whole=4),
+            lambda a, b, k: _half(a, b, True),
+            lambda a, b, k: _half(a, b, False, whole=4),
             _halves_css(),
-            lambda a, b: _half(a, b, False, whole=3),
+            lambda a, b, k: _half(a, b, False, whole=3),
         ),
         Concept(
             "parity",
             "Equal areas",
             "A circle and a square with exactly the same area, with the overlap taken away. "
             "The caps and the corners that remain weigh the same.",
-            lambda a, b: _parity(12.4, a, b, True, 6),
-            lambda a, b: _parity(12.4, a, b, False, 5.4),
+            lambda a, b, k: _parity(12.4, a, b, True, 6),
+            lambda a, b, k: _parity(12.4, a, b, False, 5.4),
             PARITY_CSS,
         ),
         Concept(
             "cells",
             "Memory, filling",
             "Twelve memory cells fill round a die, and the die lights when the model fits.",
-            lambda a, b: _cells(a, b, True),
-            lambda a, b: _cells(a, b, False),
+            lambda a, b, k: _cells(a, b, True),
+            lambda a, b, k: _cells(a, b, False),
             CELLS_CSS,
         ),
         Concept(
             "orbits",
             "Two orbits",
             "Two paths, one per model, precess until they are the same path.",
-            lambda a, b: _orbits(a, b, True),
-            lambda a, b: _orbits(a, b, False, 4),
+            lambda a, b, k: _orbits(a, b, True),
+            lambda a, b, k: _orbits(a, b, False, 4),
             ORBITS_CSS,
         ),
         Concept(
             "die",
             "Lit die",
             "A chip on its package. Its lanes light in turn as it works.",
-            lambda a, b: _die(a, b, True),
-            lambda a, b: _die(a, b, False),
+            lambda a, b, k: _die(a, b, True),
+            lambda a, b, k: _die(a, b, False),
             DIE_CSS,
         ),
         Concept(
@@ -367,24 +373,24 @@ CONCEPTS = {
             "The receipt, drawn",
             "Seven spokes, one per task in the recorded proof, each as long as its interval. "
             "The one that passed is green. Another receipt draws another seal.",
-            lambda a, b: _seal(a, b, True),
-            lambda a, b: _seal(a, b, False, 3.6),
+            lambda a, b, k: _seal(a, b, True),
+            lambda a, b, k: _seal(a, b, False, 3.6),
             SEAL_CSS,
         ),
         Concept(
             "ligature",
             "o becomes p",
             "The first letter of each word in one form: an o, and the stem that makes it a p.",
-            lambda a, b: _ligature(a, b, True),
-            lambda a, b: _ligature(a, b, False),
+            lambda a, b, k: _ligature(a, b, True),
+            lambda a, b, k: _ligature(a, b, False),
             LIGATURE_CSS,
         ),
         Concept(
             "pennant",
             "Par marker",
             "A marker on a pole. Three tasks, three lengths, moving in the same wind.",
-            lambda a, b: _pennant(a, b, True),
-            lambda a, b: _pennant(a, b, False),
+            lambda a, b, k: _pennant(a, b, True),
+            lambda a, b, k: _pennant(a, b, False),
             PENNANT_CSS,
         ),
     )
