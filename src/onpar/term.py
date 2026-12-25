@@ -47,8 +47,8 @@ PALETTE: dict[str, str] = {
 }
 
 MARKS = {"✓": "proof", "✗": "alarm", "⚠": "estimate", "·": "muted"}
-#: A level line over a moving one: the logo, as one character.
-BRAND = "≂"
+#: A closed half and an open half with one outline: the logo, as one character.
+BRAND = "◐"
 
 ANSI = re.compile(r"\x1b\[[0-9;]*[mK]")
 _RESET = "\x1b[0m"

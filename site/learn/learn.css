@@ -1,5 +1,5 @@
 *{box-sizing:border-box;margin:0;padding:0}
-html{scroll-padding-top:76px}
+html{scroll-padding-top:76px;overflow-x:clip}
 body{background:var(--bg);color:var(--ink);font:16px/1.55 var(--font-sans);-webkit-font-smoothing:antialiased;overflow-x:hidden}
 a{color:var(--accent-text);text-underline-offset:3px}
 code,pre{font-family:var(--font-mono)}
@@ -33,7 +33,10 @@ main:focus{outline:none}
 .seg input:focus-visible+span{outline:2px solid var(--accent-text);outline-offset:2px}
 
 /* map */
-.map{max-width:1240px;margin:0 auto;padding:0 28px 80px}
+.map{position:relative;max-width:1240px;margin:0 auto;padding:0 28px 80px}
+/* The landing page's light: the logo's two sides, violet and green. */
+.map::before{content:"";position:absolute;z-index:-1;inset:-60px -50vw auto;height:900px;pointer-events:none;
+  background:radial-gradient(560px 460px at 56% 24%,color-mix(in srgb,var(--violet) 25%,transparent),transparent),radial-gradient(620px 480px at 72% 44%,color-mix(in srgb,var(--accent) 11%,transparent),transparent)}
 .hero{display:grid;grid-template-columns:1fr minmax(0,530px);gap:56px;align-items:center;padding:52px 0 44px}
 .hero h1{font-size:clamp(40px,5vw,68px);letter-spacing:-.05em}
 .lead{font-size:19px;color:var(--ink2);margin:20px 0 28px;max-width:46ch}
@@ -41,15 +44,19 @@ main:focus{outline:none}
 .cta .btn{min-height:50px;font-size:16px}
 .meta{color:var(--ink2);font-size:14.5px}
 .hero .meta{margin-top:18px}
-.heroart{position:relative}.heroart svg{width:100%;display:block}
+.heroart{position:relative;padding:22px 20px 34px;border-radius:22px;background:color-mix(in srgb,var(--surface) 60%,transparent);border:1px solid color-mix(in srgb,var(--ink) 10%,transparent);
+  box-shadow:inset 0 1px 0 color-mix(in srgb,#fff 10%,transparent),-30px 44px 80px -30px rgb(0 0 0/.6);transform:perspective(1300px) rotateY(-13deg) rotateX(7deg);transition:transform .7s cubic-bezier(.2,.7,.2,1)}
+.heroart:hover{transform:perspective(1300px)}
+.heroart svg{width:100%;display:block}
 .map h2{font-size:30px;margin-bottom:6px}
 .mapwrap svg{width:100%;display:block;overflow:visible}
 .jump{display:flex;flex-wrap:wrap;gap:8px 20px;align-items:center;padding-top:18px;border-top:1px solid var(--line);font-size:15.5px}
 .jump span{color:var(--ink2)}
 .jump button{margin-left:auto;background:none;border:0;color:var(--ink2);font:inherit;text-decoration:underline;cursor:pointer}
 .road{fill:none;stroke:var(--line-strong);stroke-width:3;stroke-dasharray:2 9;stroke-linecap:round}
-.road.done{stroke:var(--accent-text);stroke-dasharray:none}
-.disc{fill:var(--surface);stroke:var(--line-strong);stroke-width:1.5;transition:stroke .2s,fill .2s}
+.road.done{stroke:var(--accent-text);stroke-dasharray:none;filter:drop-shadow(0 0 6px color-mix(in srgb,var(--accent-text) 50%,transparent))}
+.disc{fill:var(--surface);stroke:var(--line-strong);stroke-width:1.5;transition:stroke .2s,fill .2s;filter:drop-shadow(0 14px 14px rgb(0 0 0/.35))}
+.stop g{transition:translate .32s cubic-bezier(.2,.7,.2,1)}.stop:hover g{translate:0 -4px}
 .ic{stroke:var(--ink2);stroke-width:1.5;transition:stroke .2s}
 .stop:hover .disc,.stop:focus-visible .disc{stroke:var(--ink);fill:var(--raised)}.stop:hover .ic{stroke:var(--ink)}
 .stop.seen .disc{stroke:var(--ink2)}
@@ -75,12 +82,12 @@ main:focus{outline:none}
 .head{display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 18px;margin-bottom:14px}
 .head h1{font-size:clamp(28px,3vw,40px)}
 .stage{display:grid;grid-template-columns:minmax(0,1fr) 330px;gap:26px;align-items:start}
-.sim{position:relative;background:var(--surface);border:1px solid var(--line);border-radius:18px;padding:40px 18px 16px;min-width:0}
+.sim{position:relative;background:var(--surface);border:1px solid var(--line);border-radius:18px;box-shadow:inset 0 1px 0 color-mix(in srgb,#fff 8%,transparent),0 24px 60px -30px rgb(0 0 0/.5);padding:40px 18px 16px;min-width:0}
 .sim svg{width:100%;height:auto;max-height:min(56vh,520px);display:block}
 .badge{position:absolute;top:12px;left:16px;font-size:13px;color:var(--ink2);display:flex;align-items:center;gap:7px}
 .badge::before{content:"";width:8px;height:8px;border-radius:50%;background:var(--accent-text)}
 .badge.illustration,.badge.estimate{color:var(--amber)}.badge.illustration::before,.badge.estimate::before{background:var(--amber)}
-.heroart .badge{top:auto;bottom:-6px;left:auto;right:0}
+.heroart .badge{top:auto;bottom:12px;left:auto;right:20px}
 .say{min-height:3.2em;padding:10px 4px 0;font-size:15.5px;max-width:78ch}
 .panel{display:flex;flex-wrap:wrap;gap:12px 20px;align-items:end;margin-top:8px}
 .transport{display:flex;gap:8px}
@@ -163,6 +170,7 @@ rect.chip.ghost{fill:none;stroke:var(--accent-text);stroke-dasharray:4 3}rect.ch
   .rail ol{position:static;display:flex;overflow-x:auto;gap:4px;padding:4px 2px 8px;scrollbar-width:none}.rail a{flex-direction:column;gap:3px;padding:4px 7px;font-size:12.5px;white-space:nowrap}.rail li+li a::before{display:none}}
 @media (max-width:900px){.hero{grid-template-columns:minmax(0,1fr);gap:26px;padding:32px 0}}
 @media (max-width:760px){
+  .heroart,.heroart:hover{transform:none}
   .top{position:static;height:auto;flex-wrap:wrap;gap:8px 14px;padding:9px 15px}.top nav{order:5;width:100%;gap:20px}.top nav a{padding:3px 0}.mode{margin-left:auto}
   .map{padding:0 15px 56px}.lesson{padding:10px 15px 48px}
   .head h1{font-size:28px}.lead{font-size:17.5px}

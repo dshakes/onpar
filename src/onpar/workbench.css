@@ -28,12 +28,14 @@
   --m-weights:light-dark(#3b6e00,#c8f53c);
   --m-context:light-dark(#6f8d42,#86a63a);
   --m-overhead:light-dark(#868b7f,#6b7168);
-  --mark-tile:light-dark(#0b0c0e,#0b0c0e);
-  --mark-line:light-dark(#f2f3ee,#f2f3ee);
-  --mark-wave:light-dark(#c8f53c,#c8f53c);
+  --violet-mark:light-dark(#5b45e0,#9d8cff);
+  --mark-open:light-dark(#5c9a00,#c8f53c);
   --shade:light-dark(rgb(14 16 12/.4),rgb(0 0 0/.65));
   --glow:light-dark(rgb(59 110 0/.14),rgb(200 245 60/.13));
   --shadow:0 1px 2px light-dark(rgb(14 16 12/.05),rgb(0 0 0/.3));
+  --rim:light-dark(rgb(255 255 255/.9),rgb(255 255 255/.07));
+  --closed-light:light-dark(rgb(91 69 224/.07),rgb(157 140 255/.11));
+  --open-light:light-dark(rgb(92 154 0/.06),rgb(200 245 60/.05));
   --lift:0 20px 56px light-dark(rgb(14 16 12/.18),rgb(0 0 0/.6));
   --s1:4px; --s2:8px; --s3:16px; --s4:24px; --s5:32px; --s6:48px;
   --t-xs:12px; --t-sm:13px; --t-md:15px; --t-lg:18px; --t-xl:28px; --t-2xl:32px; --t-hero:44px;
@@ -68,16 +70,20 @@ p{text-wrap:pretty;overflow-wrap:anywhere}
 /* The two wordings. Both are on the page; the switch shows one. */
 :root:not([data-words=technical]) .tech-only,[data-words=technical] .plain-only{display:none!important}
 
-/* The mark: a level line over a wave. The wave moves while an agent or the engine is
-   working and lies flat, level with the line above it, when nothing is. */
-.logo{width:32px;height:32px;flex:none;fill:none;stroke-width:3;stroke-linecap:round;overflow:hidden}
-.logo rect{fill:var(--mark-tile);stroke:var(--line);stroke-width:1}
-.logo .level{stroke:var(--mark-line)}
-.logo .flat,.logo .wave{stroke:var(--mark-wave);transition:opacity 400ms var(--ease)}
-.logo .wave{opacity:0}
-[data-busy] .logo .wave{opacity:1;animation:drift 1.4s linear infinite}
-[data-busy] .logo .flat{opacity:0}
-@keyframes drift{to{transform:translateX(-9px)}}
+/* The mark: one disc, the closed model solid and the open one written token by token.
+   Finished means nothing is running. While an agent or the engine works, the open half
+   is being written. Drawn and moved by tools/brand.py, which writes the block below. */
+.logo{--om:2.6s;width:34px;height:34px;flex:none}
+/* gen:mark */
+[data-busy] .logo .om-page{overflow:hidden}
+@keyframes om-k0{0%,8%{transform:none;opacity:1;animation-timing-function:cubic-bezier(.6,0,.9,.4)}17%{transform:translateX(17px);opacity:0}17.1%,27%{transform:translateX(-17px);opacity:0;animation-timing-function:cubic-bezier(.1,.8,.2,1)}27.1%{opacity:1}35%,100%{transform:none;opacity:1}}[data-busy] .logo .om-k0{animation:om-k0 var(--om,6s) infinite}
+@keyframes om-k1{0%,9.6%{transform:none;opacity:1;animation-timing-function:cubic-bezier(.6,0,.9,.4)}18.6%{transform:translateX(17px);opacity:0}18.7%,32.2%{transform:translateX(-17px);opacity:0;animation-timing-function:cubic-bezier(.1,.8,.2,1)}32.3%{opacity:1}40.2%,100%{transform:none;opacity:1}}[data-busy] .logo .om-k1{animation:om-k1 var(--om,6s) infinite}
+@keyframes om-k2{0%,11.2%{transform:none;opacity:1;animation-timing-function:cubic-bezier(.6,0,.9,.4)}20.2%{transform:translateX(17px);opacity:0}20.3%,37.4%{transform:translateX(-17px);opacity:0;animation-timing-function:cubic-bezier(.1,.8,.2,1)}37.5%{opacity:1}45.4%,100%{transform:none;opacity:1}}[data-busy] .logo .om-k2{animation:om-k2 var(--om,6s) infinite}
+@keyframes om-k3{0%,12.8%{transform:none;opacity:1;animation-timing-function:cubic-bezier(.6,0,.9,.4)}21.8%{transform:translateX(17px);opacity:0}21.9%,42.6%{transform:translateX(-17px);opacity:0;animation-timing-function:cubic-bezier(.1,.8,.2,1)}42.7%{opacity:1}50.6%,100%{transform:none;opacity:1}}[data-busy] .logo .om-k3{animation:om-k3 var(--om,6s) infinite}
+@keyframes om-k4{0%,14.4%{transform:none;opacity:1;animation-timing-function:cubic-bezier(.6,0,.9,.4)}23.4%{transform:translateX(17px);opacity:0}23.5%,47.8%{transform:translateX(-17px);opacity:0;animation-timing-function:cubic-bezier(.1,.8,.2,1)}47.9%{opacity:1}55.8%,100%{transform:none;opacity:1}}[data-busy] .logo .om-k4{animation:om-k4 var(--om,6s) infinite}
+@keyframes om-k5{0%,16%{transform:none;opacity:1;animation-timing-function:cubic-bezier(.6,0,.9,.4)}25%{transform:translateX(17px);opacity:0}25.1%,53%{transform:translateX(-17px);opacity:0;animation-timing-function:cubic-bezier(.1,.8,.2,1)}53.1%{opacity:1}61%,100%{transform:none;opacity:1}}[data-busy] .logo .om-k5{animation:om-k5 var(--om,6s) infinite}
+@keyframes om-k6{0%,17.6%{transform:none;opacity:1;animation-timing-function:cubic-bezier(.6,0,.9,.4)}26.6%{transform:translateX(17px);opacity:0}26.7%,58.2%{transform:translateX(-17px);opacity:0;animation-timing-function:cubic-bezier(.1,.8,.2,1)}58.3%{opacity:1}66.2%,100%{transform:none;opacity:1}}[data-busy] .logo .om-k6{animation:om-k6 var(--om,6s) infinite}
+/* /gen:mark */
 
 /* ── controls ─────────────────────────────────────────────────────────────── */
 button,input,select,textarea{font:inherit;color:inherit}
@@ -233,9 +239,16 @@ main>section>h2{margin-top:var(--s2)}
 #locked{max-width:560px;margin:15vh auto;padding:0 var(--s4);display:grid;gap:var(--s3)}
 #locked .icon{width:48px;height:48px}
 
+/* The logo's two sides as light at the top of a screen: closed on the left, open on the right. */
+main{background-image:radial-gradient(620px 340px at 34% -60px,var(--closed-light),transparent),radial-gradient(700px 360px at 72% -40px,var(--open-light),transparent);
+  background-repeat:no-repeat}
+.agent{box-shadow:inset 0 1px 0 var(--rim),var(--shadow)}
+.agent[data-state=waiting]{box-shadow:none}
+.agent[data-state=working]{box-shadow:0 0 0 4px var(--glow)}
+
 /* ── cards, figures, tags ─────────────────────────────────────────────────── */
 .card{display:flex;flex-direction:column;gap:12px;padding:var(--s3);background:var(--surface);
-  border:1px solid var(--line);border-radius:var(--r-lg);box-shadow:var(--shadow)}
+  border:1px solid var(--line);border-radius:var(--r-lg);box-shadow:inset 0 1px 0 var(--rim),var(--shadow)}
 details.card{display:block}
 details.card[open]>summary{margin-bottom:12px}
 .card.lead-card{border-color:var(--accent-text)}

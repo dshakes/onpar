@@ -1,6 +1,6 @@
 $ onpar
 
-  ≂ onpar
+  ◐ onpar
 
   This computer: M4 Max, 128 GB of memory. AI models can use about 96 GB of it.
   21 of the 28 models onpar knows fit here. Nothing you type leaves it.
@@ -86,4 +86,4 @@ $ onpar
 
   › 6
 
-# recorded 2026-12-25 on M4 Max · 128 GB · onpar 1.7.0
+# recorded 2026-12-25 on M4 Max · 128 GB · onpar 1.8.0

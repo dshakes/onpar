@@ -2,9 +2,11 @@
 
 ![onpar](../assets/brand/logo-banner.svg)
 
-Two things level: that is the name, and it is the logo. The straight bar on top is the
-model you pay for. The wave below is the open model being tested. It starts out of line,
-settles, and ends parallel. That is what "on par" looks like.
+One disc, two halves. The left is solid: the closed model you pay for, with nothing to see
+inside. The right is written token by token: the open model. It is finished when it matches the
+other side's outline. That is what "on par" looks like.
+
+Four lines, for the four agents. Seven tokens, for the seven steps.
 
 Everything here is generated. Change the script and run it again. Do not edit a file by hand.
 
@@ -14,6 +16,13 @@ python3 tools/illustrations.py               # the drawings below
 python3 tools/diagrams.py                    # the diagrams and the social card
 ```
 
+To change the logo, name another of the [eight concepts](concepts.md). One command applies it
+to every file, the site and the app:
+
+```bash
+python3 tools/brand.py --concept parity --raster
+```
+
 `--raster` needs Google Chrome and ffmpeg. The rest needs only Python.
 
 ## Files
@@ -21,18 +30,18 @@ python3 tools/diagrams.py                    # the diagrams and the social card
 | File, in `docs/assets/brand/` | Use |
 |---|---|
 | `logo-banner.svg` | the README header, animated |
-| `logo-animated.svg`, `-on-dark` | the lockup, with the wave settling on a loop |
-| `mark-animated.svg` | the mark alone, animated |
+| `logo-animated.svg`, `-on-dark` | the mark with the name, the open half being written on a loop |
+| `mark-animated.svg` | the mark alone, animated, for dark pages; `mark-animated-on-light.svg` for light |
 | `logo.gif` | where an SVG is not accepted |
 | `mark.svg`, `-on-dark`, `-mono-black`, `-mono-white` | the still mark |
 | `lockup-horizontal.svg`, `lockup-stacked.svg` and their variants | mark with the name |
 | `app-icon.svg`, `favicon.svg` | app icon and browser tab |
 | `tokens.css` | every colour, size and duration |
 
-A reader who asks for reduced motion gets the settled mark. The GIF cannot do that, so
+A reader who asks for reduced motion gets the finished mark, still. The GIF cannot do that, so
 prefer the SVG.
 
-Leave one bar's height of space around the mark. Do not recolour it, tilt it or set it on
+Leave a quarter of its width clear around the mark. Do not recolour it, tilt it or set it on
 a photograph.
 
 ## Colour means something
@@ -40,6 +49,7 @@ a photograph.
 | Token | Dark | Light | Means |
 |---|---|---|---|
 | `--accent-text` | `#C8F53C` | `#3B6E00` | the open model, or something proven |
+| `--mark-open` | `#C8F53C` | `#5C9A00` | the open half of the logo, and large shapes; not for text |
 | `--violet` | `#9D8CFF` | `#5B45E0` | the closed model you pay for |
 | `--amber` | `#FFB547` | `#9A5B00` | an estimate, not measured |
 | `--red` | `#FF6B5E` | `#C4321F` | refused or failed |

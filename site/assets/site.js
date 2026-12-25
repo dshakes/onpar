@@ -16,18 +16,28 @@ const onWidth = (el, fn) => { let w = 0; new ResizeObserver(() => { const n = Ma
 const once = (el, fn, margin = '0px') => { const o = new IntersectionObserver((es) => { if (es.some((e) => e.isIntersecting)) { o.disconnect(); fn(); } }, { rootMargin: margin, threshold: margin === '0px' ? 0.35 : 0 }); o.observe(el); };
 
 /* --- theme, reading mode, copy --- */
-$('#theme').addEventListener('click', () => {
+// A change of the whole page is one crossfade where the browser can, and instant where it cannot.
+function change(fn, kind = 'fade') {
+  if (!document.startViewTransition || still.matches || document.hidden) { fn(); return; }
+  root.dataset.vt = kind;
+  document.startViewTransition(fn).finished.finally(() => { delete root.dataset.vt; });
+}
+function flipTheme() {
   const now = root.dataset.theme || (matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark');
-  root.dataset.theme = now === 'light' ? 'dark' : 'light';
-  store('onpar-theme', root.dataset.theme);
-});
+  const b = $('#theme').getBoundingClientRect();
+  root.style.setProperty('--tx', `${b.left + b.width / 2}px`); root.style.setProperty('--ty', `${b.top + b.height / 2}px`);
+  change(() => { root.dataset.theme = now === 'light' ? 'dark' : 'light'; }, 'theme');
+  store('onpar-theme', now === 'light' ? 'dark' : 'light');
+}
+$('#theme').addEventListener('click', flipTheme);
 function setMode(m) {
   root.dataset.mode = m;
   $$('[data-set-mode]').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.setMode === m)));
   document.dispatchEvent(new Event('onpar-mode'));
 }
 setMode(root.dataset.mode === 'tech' ? 'tech' : 'plain');
-$$('[data-set-mode]').forEach((b) => b.addEventListener('click', () => { setMode(b.dataset.setMode); store('onpar-mode', b.dataset.setMode); }));
+const pickMode = (m) => { change(() => setMode(m)); store('onpar-mode', m); };
+$$('[data-set-mode]').forEach((b) => b.addEventListener('click', () => pickMode(b.dataset.setMode)));
 
 const wireCopy = (el) => $$('.copy', el).forEach((b) => {
   b.hidden = false;
@@ -39,24 +49,34 @@ const wireCopy = (el) => $$('.copy', el).forEach((b) => {
 wireCopy(document);
 const cmd = (c, cls = '') => `<div class="cmd ${cls}"><code>${esc(c)}</code><button class="copy" type="button" data-c="${esc(c)}" hidden>Copy</button></div>`;
 
-/* --- the settling divider: a wave that is calmer at each section, level at the end --- */
-$$('.level').forEach((el) => {
-  const amp = +el.dataset.amp;
-  el.innerHTML = '<svg preserveAspectRatio="none"><path style="stroke:var(--violet)"/><path style="stroke:var(--accent-text)"/></svg>';
-  const [svg, top, low] = [$('svg', el), ...$$('path', el)];
-  let w = 0, on = false, t = 0;
-  const draw = () => {
-    let d = '';
-    for (let x = 0; x <= w; x += 6) {
-      const s = x / w, y = 62 - amp * (1 - s * 0.45) * Math.sin(x / 34 - t) * (0.6 + 0.4 * Math.sin(x / 210 + t / 5));
-      d += `${x ? 'L' : 'M'}${x} ${y.toFixed(1)}`;
-    }
-    low.setAttribute('d', d);
-  };
-  const tick = () => { if (!on) return; t += 0.022; draw(); requestAnimationFrame(tick); };
-  onWidth(el, (n) => { w = n; svg.setAttribute('viewBox', `0 0 ${w} 96`); top.setAttribute('d', `M0 26H${w}`); draw(); });
-  new IntersectionObserver(([e]) => { const go = e.isIntersecting && !still.matches; if (go && !on) { on = true; tick(); } else if (!go) on = false; }).observe(el);
-});
+/* --- light, depth, and rest --- */
+{
+  // One listener for every card: it tells the one under the pointer where the light is.
+  let lit = null, pull = null;
+  const hero = $('.hero');
+  if (matchMedia('(hover: hover) and (pointer: fine)').matches) addEventListener('pointermove', (e) => {
+    const on = e.target instanceof Element ? e.target : null, card = on?.closest('.glow'), btn = on?.closest('.copy,.more');
+    if (card !== lit) { lit?.classList.remove('lit-up'); card?.classList.add('lit-up'); lit = card; }
+    if (card) { const b = card.getBoundingClientRect(); card.style.setProperty('--x', `${e.clientX - b.left}px`); card.style.setProperty('--y', `${e.clientY - b.top}px`); }
+    if (still.matches) return;
+    if (btn !== pull) { pull?.style.removeProperty('--mx'); pull?.style.removeProperty('--my'); pull = btn; }
+    if (btn) { const b = btn.getBoundingClientRect(); btn.style.setProperty('--mx', `${((e.clientX - b.left) / b.width - 0.5) * 8}px`); btn.style.setProperty('--my', `${((e.clientY - b.top) / b.height - 0.5) * 6}px`); }
+    if (hero.contains(on)) { hero.style.setProperty('--px', ((e.clientX / innerWidth) * 2 - 1).toFixed(2)); hero.style.setProperty('--py', ((e.clientY / innerHeight) * 2 - 1).toFixed(2)); }
+  }, { passive: true });
+  // Nothing off screen moves.
+  const nap = new IntersectionObserver((es) => es.forEach((e) => e.target.classList.toggle('asleep', !e.isIntersecting)), { rootMargin: '80px' });
+  $$('main>section').forEach((s) => nap.observe(s));
+  // A figure counts up the first time it is seen, and only then.
+  $$('[data-count]').forEach((el) => {
+    if (still.matches) return;
+    const to = +el.dataset.count, digits = (el.dataset.count.split('.')[1] || '').length, end = el.textContent;
+    once(el, () => {
+      const t0 = performance.now();
+      const step = (now) => { const k = Math.min(1, (now - t0) / 900); el.textContent = k < 1 ? (to * (1 - (1 - k) ** 3)).toLocaleString('en', { minimumFractionDigits: digits, maximumFractionDigits: digits }) : end; if (k < 1) requestAnimationFrame(step); };
+      requestAnimationFrame(step);
+    });
+  });
+}
 
 /* --- the simulator --- */
 const ROLES = ['profiler', 'scout', 'tuner', 'critic'];
@@ -101,10 +121,11 @@ function resetRail() {
 
 function pickMachine(focus) {
   resetRail();
+  light(null);
   const el = $('#stage'), chips = sim.data.machines.filter((m) => m.chip);
-  el.innerHTML = `<h3 tabindex="-1">Pick your machine</h3><div class="tiles">${chips.map((m) => {
+  el.innerHTML = `<div class="top-row"><h3 tabindex="-1">Pick your machine</h3><select aria-label="Another machine"><option value="">Another machine</option>${sim.data.machines.filter((m) => !m.chip).map((m) => `<option value="${m.id}">${esc(m.name)}</option>`).join('')}</select></div><div class="tiles">${chips.map((m) => {
     return `<button type="button" data-m="${m.id}">${ill(m.pic)}<span>${esc(m.name)}</span></button>`;
-  }).join('')}</div><div class="others"><select aria-label="Another machine"><option value="">Another machine</option>${sim.data.machines.filter((m) => !m.chip).map((m) => `<option value="${m.id}">${esc(m.name)}</option>`).join('')}</select></div>`;
+  }).join('')}</div>`;
   const go = (id) => { sim.machine = sim.data.machines.find((m) => m.id === id); pickGoal(true); };
   $$('[data-m]', el).forEach((b) => b.addEventListener('click', () => go(b.dataset.m)));
   $('select', el).addEventListener('change', (e) => e.target.value && go(e.target.value));
@@ -113,9 +134,9 @@ function pickMachine(focus) {
 
 function pickGoal(focus) {
   resetRail();
+  light({ blocks: [] });
   const el = $('#stage');
-  el.innerHTML = `<h3 tabindex="-1">What are you building?</h3><div class="tiles nine">${sim.data.goals.map((g) => `<button type="button" data-g="${g.id}">${ill(g.pic)}<span>${esc(g.label)}</span></button>`).join('')}</div>
-    <div class="others"><span>${esc(sim.machine.name)}</span><button type="button" class="back">Change machine</button></div>`;
+  el.innerHTML = `<div class="top-row"><h3 tabindex="-1">What are you building?</h3><button type="button" class="back">Change machine</button></div><div class="tiles nine">${sim.data.goals.map((g) => `<button type="button" data-g="${g.id}">${ill(g.pic)}<span>${esc(g.label)}</span></button>`).join('')}</div>`;
   $$('[data-g]', el).forEach((b) => b.addEventListener('click', () => { sim.goal = sim.data.goals.find((g) => g.id === b.dataset.g); work(); }));
   $('.back', el).addEventListener('click', () => pickMachine(true));
   focusHead(el, focus);
@@ -147,7 +168,7 @@ function results(r) {
     return out;
   }
   out.push({ role: 'profiler', pass: `${use} · ${conc.value} at once`,
-    html: both(`A ${esc(label)} job. About ${conc.value} requests at the same moment, up to ${words(ctx.value)} words each.`,
+    html: both(`A ${esc(label)} job. About ${conc.value} request${conc.value === 1 ? '' : 's'} at the same moment, up to ${words(ctx.value)} words each.`,
       `use case ${esc(use)} · workload ${esc(one(r.get('workload')))} · concurrency ${conc.value}${assumed(conc)} · context ${ctx.value}${assumed(ctx)}`) });
   if (blockedBy('scout')) {
     out.push({ role: 'scout', bad: true, html: both(`<b class="no-t">Nothing fits.</b> None of the ${Object.keys(sim.data.models).length} models onpar knows can do this job on this machine.`, `<b class="no-t">BLOCKED</b> ${esc(blockedBy('scout').why)}`) });
@@ -170,30 +191,24 @@ function results(r) {
   return out;
 }
 
-function scene(el, r, live) {
-  // Requests in, memory filling on the chosen machine, tokens out.
-  const w = el.clientWidth, mid = w / 2, bw = Math.min(260, w * 0.46), x = mid - bw / 2, usable = sim.machine.usable;
-  const share = r.need ? Math.min(1, r.need / usable) : 0, no = r.blocks.length > 0, side = Math.min(72, w * 0.17);
-  const y = 52 - side / 2, lane = (a, b, on) => `<path class="${on ? 'g-l a-flow' : 'l thin'}" ${on ? '' : 'stroke-dasharray="1 7"'} d="M${a} 52H${b}"/>`;
-  el.innerHTML = `<svg class="s" viewBox="0 0 ${w} 132" role="img" aria-label="${no ? `Refused on ${esc(sim.machine.name)}` : `${r.need} of ${usable} GB used on ${esc(sim.machine.name)}`}">
-    <use href="#i-batch" x="0" y="${y}" width="${side}" height="${side}"/>${lane(side + 8, mid - 58, live)}
-    <use href="#i-${sim.machine.pic}" x="${mid - 46}" y="0" width="92" height="92"/>${lane(mid + 58, w - side - 8, live && !no)}
-    <use href="#i-tokens" x="${w - side}" y="${y}" width="${side}" height="${side}" ${live && !no ? '' : 'opacity=".25"'}/>
-    <rect x="${x}" y="100" width="${bw}" height="10" rx="5" style="fill:var(--raised)"/>
-    <rect class="fillbar" x="${x}" y="100" width="${no ? bw : Math.max(6, bw * share)}" height="10" rx="5" style="fill:var(--${no ? 'red' : 'accent-text'})"/>
-    <text x="${mid}" y="129" text-anchor="middle">${no ? 'refused' : r.need ? `<tspan class="v">${r.need}</tspan> of ${usable} GB` : `${usable} GB for models`}</text></svg>`;
-  if (live && !still.matches) $('.fillbar', el).animate([{ width: '0px' }, { width: `${no ? bw : bw * share}px` }], { duration: 900, easing: 'cubic-bezier(.2,.7,.2,1)' });
+const CELLS = $$('.n-cell').sort((a, b) => a.dataset.i - b.dataset.i), TAG = $('#tag'), RESTING = TAG.innerHTML, RECORDED = CELLS.map((c) => c.getAttribute('class'));
+function light(r) {
+  // The machine behind the panel shows the answer: its memory, filled as far as the plan fills it.
+  const no = !!r?.blocks.length, usable = sim.machine?.usable, lit = r?.need ? Math.min(CELLS.length, Math.ceil((CELLS.length * r.need) / usable)) : 0;
+  $('#rig').classList.toggle('no', no);
+  CELLS.forEach((c, i) => c.setAttribute('class', r ? `n-cell${i < lit || no ? ' on' : ''}` : RECORDED[i]));
+  TAG.innerHTML = !r ? RESTING : `<b>${esc(sim.machine.name)}</b><span>${no ? '<span class="no-t">Refused</span>' : r.need ? `${r.need} of ${usable} GB, worked out` : `${usable} GB for models`}</span>`;
 }
 
 async function work() {
   resetRail();
   const run = sim.run, el = $('#stage'), r = read(sim.machine.id, sim.goal.id), steps = results(r);
   const full = `onpar crew "${sim.goal.goal}"`;
-  el.innerHTML = `<h3 class="sr" tabindex="-1">Your plan</h3><div class="scene"></div><ul class="log">${steps.map((s) => `<li><b>${s.role[0].toUpperCase() + s.role.slice(1)}</b><div>${s.html}</div></li>`).join('')}</ul>
+  el.innerHTML = `<h3 class="sr" tabindex="-1">Your plan</h3><ul class="log">${steps.map((s) => `<li><b>${s.role[0].toUpperCase() + s.role.slice(1)}</b><div>${s.html}</div></li>`).join('')}</ul>
     <div class="end">${cmd(full, 'p')}${cmd(`uvx --from onpar ${full.replace(/^/, '')}`, 't')}<div class="acts"></div></div>`;
   focusHead(el, true);
-  const sc = $('.scene', el), lines = $$('.log li', el);
-  scene(sc, { blocks: [] }, false);
+  const lines = $$('.log li', el);
+  light({ blocks: [] });
   // What each agent is asked is on the page before it answers.
   for (const [i, s] of steps.entries()) {
     const li = railItem(s.role);
@@ -202,7 +217,7 @@ async function work() {
     if (run !== sim.run) return;
     lines[i].classList.add('in');
     li.classList.replace('on', s.bad ? 'stop' : 'done');
-    if (s.role === 'scout' || s.bad) scene(sc, r, true);
+    if (s.role === 'scout' || s.bad) light(r);
     if (s.bad) { ROLES.slice(ROLES.indexOf(s.role) + 1).forEach((x) => railItem(x).classList.add('off')); break; }
     if (i < steps.length - 1 && (await send(i, s.pass, run)) === false) return;
     if (run !== sim.run) return;
@@ -226,20 +241,82 @@ load('crew').then((d) => {
   sim.data = d;
   pickMachine(false);
   onWidth($('#rail'), () => { drawWires(); });
-  onWidth($('#stage'), () => { const s = $('.scene'); if (s && sim.goal) scene(s, read(sim.machine.id, sim.goal.id).blocks.length ? read(sim.machine.id, sim.goal.id) : withNeed(), true); });
 }).catch(() => { $('#stage').innerHTML = `<p>The demo data did not load. Run it for real:</p>${cmd('onpar crew "a support chat assistant for 40 people"')}`; wireCopy($('#stage')); });
-function withNeed() { const r = read(sim.machine.id, sim.goal.id); results(r); return r; }
+
+/* --- the replay: the recorded session, typed at a human pace --- */
+load('replay').then((d) => {
+  const box = $('#replay'), pre = $('pre', box), deck = $('.deck', box), bar = $('input', deck), btn = $('.play', deck);
+  // When each line appears, in ms. A typed line takes time per key; an agent takes a moment to think.
+  let at = 500;
+  const typed = (l) => /^(\$ |  › )/.exec(l)?.[1];
+  const beats = d.lines.map((l) => {
+    const from = at, head = typed(l);
+    at += head ? 700 + (l.length - head.length) * 130 + 450 : /^  [✓⚠] /.test(l) ? 850 : l.trim() ? 55 : 30;
+    return { l, from, head };
+  });
+  const total = at + 1200;
+  const paint = (l) => esc(l).replace(/^( {2}[✓◐])/, '<span class="hot">$1</span>').replace(/^( {2}⚠)|(\bestimate\b|\(roofline estimate, not measured\)|^ {2}Not proven:)/g, (m) => `<span class="est">${m}</span>`)
+    .replace(/(█+)/, '<span class="hot">$1</span>').replace(/^( {2}(?:What do you|What next|Your plan|Four agents).*)$/, '<span class="hd">$1</span>').replace(/^( {4}\d)( {2}.*?)( {2,}.*)?$/, (m, n, a, z = '') => `<span class="hot">${n}</span>${a}<span class="dim">${z}</span>`);
+  const html = beats.map((b) => paint(b.l));
+  let t = 0, last = 0, on = false, shown = '';
+  function draw() {
+    let out = '';
+    for (const [i, b] of beats.entries()) {
+      if (t < b.from) break;
+      if (i) out += '\n';
+      if (b.head) { const n = Math.max(0, Math.floor((t - b.from - 700) / 130)), next = beats[i + 1]; const done = next && t >= next.from; out += `<span class="dim">${esc(b.head)}</span><span class="hot">${esc(b.l.slice(b.head.length).slice(0, n))}</span>${done ? '' : '<i class="cur"></i>'}`; } else out += html[i];
+    }
+    if (out !== shown) { pre.innerHTML = shown = out; pre.scrollTop = pre.scrollHeight; }
+    bar.value = (1000 * t) / total; bar.style.setProperty('--at', `${(100 * t) / total}%`);
+    bar.setAttribute('aria-valuetext', `${Math.round(t / 1000)} of ${Math.round(total / 1000)} seconds`);
+  }
+  const tick = (now) => { if (!on) return; t = Math.min(total, t + Math.min(100, now - last)); last = now; draw(); if (t >= total) play(false); else requestAnimationFrame(tick); };
+  function play(go) {
+    if (go && t >= total) t = 0;
+    if (go && !on) { last = performance.now(); requestAnimationFrame(tick); }
+    on = go; deck.classList.toggle('playing', go); btn.setAttribute('aria-label', go ? 'Pause the recording' : 'Play the recording');
+  }
+  btn.addEventListener('click', () => play(!on));
+  bar.addEventListener('input', () => { play(false); t = (bar.value / 1000) * total; draw(); });
+  deck.hidden = false;
+  if (still.matches) { t = total; draw(); pre.scrollTop = 0; } else { draw(); once(box, () => play(true)); }
+  // It waits when it is out of sight.
+  let held = false;
+  new IntersectionObserver(([e]) => { if (!e.isIntersecting && on) { play(false); held = true; } else if (e.isIntersecting && held) { held = false; play(true); } }).observe(box);
+}).catch(() => { $('#replay pre').textContent = 'The recording did not load.'; });
+
+/* --- what you get: each tile walks its own series of figures --- */
+$$('.bento [data-steps]').forEach((el, k) => {
+  if (still.matches) return;
+  const steps = JSON.parse(el.dataset.steps), tile = el.closest('.tile'), big = $('b', el), say = $('span', el);
+  const show = {
+    'b-mem': ([n, w, c, o]) => {
+      const top = +el.dataset.top, sum = w + c + o, usable = +el.dataset.usable;
+      [w, c, o].forEach((v, i) => { $$('.b-bar i', el)[i].style.width = `${(100 * v) / top}%`; });
+      el.classList.toggle('no', sum > usable); big.textContent = `${n} at once`;
+      say.textContent = sum > usable ? `refused, needs ${sum.toFixed(1)} GB` : `${sum.toFixed(1)} of ${usable} GB`;
+    },
+    'b-proof': ([n, low]) => { $('i', el).style.left = `${low}%`; el.classList.toggle('yes', low >= +el.dataset.bar); big.textContent = `${n} of ${n} right`; say.textContent = `at least ${low}%`; },
+    'b-dial': (v, i) => { $$('.d', el).forEach((d, j) => d.classList.toggle('on', j < i)); $('.n', el).style.transform = `rotate(${v * 1.8 - 90}deg)`; big.textContent = `${v}%`; },
+  }[el.className];
+  let i = 0;
+  setInterval(() => { if (document.hidden || tile.closest('.asleep')) return; show(steps[i], i); i = (i + 1) % steps.length; }, 1700 + k * 230);
+  show(steps[0], 0);
+});
+$$('.bento .b-dial').forEach((el) => { if (still.matches) $('.n', el).style.transform = 'rotate(-45deg)'; });
 
 /* --- the loop --- */
 {
-  const track = $('#track'), svg = $('.path', track), items = $$('.stops>li', track), nodes = items.map((li) => $('.node', li));
-  let at = -1, geo = null, timer = 0;
-  const H = 344, TOP = 34, GAP = 96;
+  const sect = $('#loop'), track = $('#track'), svg = $('.path', track), items = $$('.stops>li', track), nodes = items.map((li) => $('.node', li)), last = nodes.length - 1;
+  const roomy = matchMedia('(min-width: 1081px) and (min-height: 780px)');
+  let at = -1, geo = null, timer = 0, pinned = false;
+  const GAP = 96;
+  const mark = (share) => { const l = $('.lit', svg); if (l) l.style.strokeDashoffset = 100 - 100 * share; };
   function layout(w) {
-    const wide = w > 820, n = nodes.length;
-    // The logo, drawn as a journey: the wave settles until it runs level with the paid model.
+    const wide = w > 820, n = nodes.length, H = pinned ? 312 : 344, TOP = pinned ? 28 : 34;
+    // The open model's path settles until it runs level with the paid one.
     const f = wide
-      ? (s) => [60 + s * (w - 120), 172 + 58 * Math.exp(-2.1 * s) * Math.cos(s * Math.PI * (n - 1))]
+      ? (s) => [60 + s * (w - 120), (pinned ? 152 : 172) + 58 * Math.exp(-2.1 * s) * Math.cos(s * Math.PI * (n - 1))]
       : (s) => [w * 0.45 + w * 0.24 * Math.exp(-2.1 * s) * Math.cos(s * Math.PI * (n - 1)), 48 + s * (n - 1) * GAP];
     let d = '';
     for (let i = 0; i <= 160; i++) { const [x, y] = f(i / 160); d += `${i ? 'L' : 'M'}${x.toFixed(1)} ${y.toFixed(1)}`; }
@@ -248,43 +325,71 @@ function withNeed() { const r = read(sim.machine.id, sim.goal.id); results(r); r
     svg.setAttribute('viewBox', `0 0 ${w} ${h}`);
     svg.style.height = `${h}px`;
     svg.innerHTML = `<path class="paid" d="${wide ? `M60 ${TOP}H${w - 60}` : `M${w - 26} 20V${h - 60}`}"/>
-      ${wide ? `<text x="60" y="${TOP - 13}">the model you pay for</text><path class="back" d="M${ex} ${ey + 88}V${H - 14}H${sx}V${sy + 94}"/>` : ''}
+      ${wide ? `<text x="60" y="${TOP - 11}">the model you pay for</text><path class="back" d="M${ex} ${ey + 88}V${H - 10}H${sx}V${sy + 94}"/>` : ''}
       <path class="open" d="${d}"/><path class="lit" pathLength="100" stroke-dasharray="100 100" stroke-dashoffset="100" d="${d}"/>`;
     nodes.forEach((b, i) => { const [x, y] = f(i / (n - 1)); b.style.left = `${x}px`; b.style.top = `${y}px`; });
-    $('.stops', track).style.paddingTop = `${h + (wide ? 44 : 10)}px`;
+    $('.stops', track).style.paddingTop = `${h + (wide ? (pinned ? 26 : 44) : 10)}px`;
     geo = n;
-    if (at >= 0) $('.lit', svg).style.strokeDashoffset = 100 - (100 * at) / (n - 1);
+    if (at >= 0) mark(at / last);
   }
-  function open(i, user) {
-    if (user) clearInterval(timer);
+  function open(i) {
+    if (i === at) return;
     at = i;
     items.forEach((li, k) => li.classList.toggle('open-stop', k === i));
     nodes.forEach((b, k) => b.setAttribute('aria-expanded', String(k === i)));
-    if (geo) $('.lit', svg).style.strokeDashoffset = 100 - (100 * i) / (nodes.length - 1);
+    if (geo && !pinned) mark(i / last);
+  }
+  // How far the pinned section has to travel, and where a step sits on that way.
+  const travel = () => sect.offsetHeight - innerHeight;
+  const seat = (i) => sect.offsetTop + ((i + 0.02) / (last + 0.5)) * travel();
+  function walk() {
+    if (!pinned) return;
+    const p = Math.max(0, Math.min(1, (scrollY - sect.offsetTop) / travel())) * (last + 0.5);
+    open(Math.min(last, Math.round(p)));
+    mark(Math.min(1, p / last));
+  }
+  function go(i, smooth = true) {
+    clearInterval(timer);
+    if (pinned) scrollTo({ top: seat(i), behavior: smooth ? 'smooth' : 'instant' }); else open(i);
   }
   nodes.forEach((b, i) => {
     b.addEventListener('click', () => {
-      open(i, true);
+      go(i);
       // On a phone the panel sits below the whole path; bring it up.
       if (innerWidth <= 820) $('.panel', items[i]).scrollIntoView({ behavior: still.matches ? 'auto' : 'smooth', block: 'center' });
     });
     b.addEventListener('keydown', (e) => {
-      const to = { ArrowRight: i + 1, ArrowDown: i + 1, ArrowLeft: i - 1, ArrowUp: i - 1, Home: 0, End: nodes.length - 1 }[e.key];
+      const to = { ArrowRight: i + 1, ArrowDown: i + 1, ArrowLeft: i - 1, ArrowUp: i - 1, Home: 0, End: last }[e.key];
       if (to === undefined || !nodes[to]) return;
-      e.preventDefault(); nodes[to].focus(); open(to, true);
+      e.preventDefault(); nodes[to].focus({ preventScroll: true }); go(to, false);
     });
   });
-  onWidth(track, layout);
-  open(0);
   // Hold the tallest panel's height, so stepping through never moves the page.
-  onWidth(track, () => {
+  function hold() {
     const st = $('.stops', track); st.style.minHeight = '';
-    const cur = at; let max = 0;
+    if (pinned) return;
+    let max = 0;
     items.forEach((_, k) => { items.forEach((li, j) => li.classList.toggle('open-stop', j === k)); max = Math.max(max, st.offsetHeight); });
-    items.forEach((li, j) => li.classList.toggle('open-stop', j === cur));
+    items.forEach((li, j) => li.classList.toggle('open-stop', j === at));
     st.style.minHeight = `${max}px`;
-  });
-  once(track, () => { if (still.matches || at > 0) return; timer = setInterval(() => { if (at >= nodes.length - 1) { clearInterval(timer); return; } open(at + 1); }, 2600); });
+  }
+  function arrange() {
+    pinned = roomy.matches && !still.matches;
+    sect.classList.toggle('pinned', pinned);
+    layout(Math.round(track.clientWidth)); hold(); walk();
+  }
+  open(0);
+  arrange();
+  onWidth(track, arrange);
+  [roomy, still].forEach((m) => m.addEventListener('change', arrange));
+  let due = 0;
+  addEventListener('scroll', () => { if (!due) due = requestAnimationFrame(() => { due = 0; walk(); }); }, { passive: true });
+  // A link to one step opens that step.
+  const linked = () => { const i = items.findIndex((li) => `#${li.id}` === location.hash); if (i >= 0) { if (!pinned) track.scrollIntoView(); go(i, false); } };
+  addEventListener('hashchange', linked);
+  document.addEventListener('click', (e) => { const a = e.target.closest?.('a[href^="#stop-"]'); if (a && a.hash === location.hash) linked(); });
+  linked();
+  once(track, () => { if (pinned || still.matches || at > 0) return; timer = setInterval(() => { if (pinned || at >= last) { clearInterval(timer); return; } open(at + 1); }, 2600); });
   track.addEventListener('pointerdown', () => clearInterval(timer));
   track.addEventListener('focusin', () => clearInterval(timer));
 }
@@ -398,7 +503,12 @@ load('proof').then((d) => {
     more.textContent = `Show all ${tiles.length}`;
   }
   $('.filters').hidden = false;
-  $$('[data-filter]').forEach((b) => b.addEventListener('click', () => { filter = b.dataset.filter; $$('[data-filter]').forEach((x) => x.setAttribute('aria-pressed', String(x === b))); show(); }));
+  $$('[data-filter]').forEach((b) => b.addEventListener('click', () => {
+    // Tiles that stay glide to their new place; the browser does it from their names.
+    tiles.forEach((t, i) => { t.style.viewTransitionName = `shot-${i}`; });
+    change(() => { filter = b.dataset.filter; $$('[data-filter]').forEach((x) => x.setAttribute('aria-pressed', String(x === b))); show(); });
+    setTimeout(() => tiles.forEach((t) => { t.style.viewTransitionName = ''; }), 700);
+  }));
   more.addEventListener('click', () => { const next = tiles[FIRST]; all = true; show(); $('button', next).focus({ preventScroll: true }); });
   show();
 
@@ -412,9 +522,61 @@ load('proof').then((d) => {
     fill(img, same ? `<b>${$('figcaption b', same).innerHTML}</b>${$('.cap', same).innerHTML}` : esc(img.alt));
     box.showModal();
   }));
+  $$('[data-open]').forEach((b) => b.addEventListener('click', () => {
+    const same = tiles.find((t) => $('img', t).getAttribute('src').endsWith(b.dataset.open));
+    $$('.prev,.next', box).forEach((x) => { x.hidden = true; });
+    fill($('img', same), `<b>${$('figcaption b', same).innerHTML}</b>${$('.cap', same).innerHTML}`);
+    box.showModal();
+  }));
   $('.x', box).addEventListener('click', () => box.close());
   $('.prev', box).addEventListener('click', () => go(at - 1));
   $('.next', box).addEventListener('click', () => go(at + 1));
   box.addEventListener('click', (e) => { if (e.target === box) box.close(); });
   box.addEventListener('keydown', (e) => { if ($('.next', box).hidden) return; if (e.key === 'ArrowRight') go(at + 1); if (e.key === 'ArrowLeft') go(at - 1); });
+}
+
+/* --- the palette --- */
+{
+  const box = $('#palette'), input = $('input', box), ul = $('#found'), btn = $('#find');
+  const goTo = (h) => () => { location.href = h; };
+  const items = [
+    ...[['How it works', '#loop'], ['Start', '#start'], ['What you get', '#get'], ['Will it fit?', '#memory'], ['Proof', '#proof'], ['Evidence', '#evidence'], ['Machines and engines', '#hardware'], ['Where it stands', '#limits'], ['Install', '#install']].map(([n, h]) => ({ n, k: 'Section', go: goTo(h) })),
+    { n: 'Copy the install command', k: 'Command', go: async () => { try { await navigator.clipboard.writeText('pip install onpar'); } catch { location.hash = '#install'; } } },
+    { n: 'Switch light and dark', k: 'Command', go: flipTheme },
+    { n: 'Read it in plain words', k: 'Command', go: () => pickMode('plain') },
+    { n: 'Read it in technical words', k: 'Command', go: () => pickMode('tech') },
+    { n: 'All lessons', k: 'Learn', go: goTo('learn/') },
+    { n: 'Documentation', k: 'Docs', go: goTo('docs/') },
+    { n: 'Reference', k: 'Docs', go: goTo('lab/') },
+    { n: 'Is it ready?', k: 'Docs', go: goTo('docs/95-ga-readiness/') },
+    { n: 'Source on GitHub', k: 'Docs', go: goTo('https://github.com/dshakes/onpar') },
+  ];
+  let hits = [], at = 0, asked = false;
+  function draw() {
+    const q = input.value.trim().toLowerCase().split(/\s+/);
+    hits = items.filter((x) => q.every((w) => `${x.n} ${x.k} ${x.also || ''}`.toLowerCase().includes(w)));
+    at = Math.max(0, Math.min(at, hits.length - 1));
+    ul.innerHTML = hits.map((x, i) => `<li role="option" id="hit-${i}" aria-selected="${i === at}"><span>${esc(x.n)}</span><i>${x.k}</i></li>`).join('') || '<li class="none" role="option" aria-disabled="true" aria-selected="false">Nothing by that name</li>';
+    if (hits.length) { input.setAttribute('aria-activedescendant', `hit-${at}`); ul.children[at].scrollIntoView({ block: 'nearest' }); } else input.removeAttribute('aria-activedescendant');
+  }
+  const run = (x) => { box.close(); x?.go(); };
+  function open() {
+    if ($('dialog[open]')) return;
+    input.value = ''; at = 0; draw(); box.showModal(); input.focus();
+    // The lessons' names come from the course itself, the first time they are needed.
+    if (!asked) { asked = true; import('../learn/lessons.js').then((m) => { items.push(...m.default.map((l, i) => ({ n: `${i + 1}. ${l.title}`, k: 'Lesson', also: `${l.id} ${l.short}`, go: goTo(`learn/#${l.id}`) }))); draw(); }).catch(() => {}); }
+  }
+  btn.hidden = false;
+  if (!/Mac|iPhone|iPad/.test(navigator.platform)) $('kbd', btn).textContent = 'Ctrl K';
+  btn.addEventListener('click', open);
+  addEventListener('keydown', (e) => { if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') { e.preventDefault(); if (box.open) box.close(); else open(); } });
+  input.addEventListener('input', () => { at = 0; draw(); });
+  box.addEventListener('keydown', (e) => {
+    const n = hits.length, to = { ArrowDown: at + 1, ArrowUp: at - 1, Home: 0, End: n - 1 }[e.key];
+    if (e.key === 'Tab') e.preventDefault(); // one field: focus stays in it
+    else if (e.key === 'Enter') { e.preventDefault(); run(hits[at]); } else if (to !== undefined && n) { e.preventDefault(); at = (to + n) % n; draw(); }
+  });
+  ul.addEventListener('click', (e) => { const li = e.target.closest('[id^=hit-]'); if (li) run(hits[+li.id.slice(4)]); });
+  ul.addEventListener('pointermove', (e) => { const li = e.target.closest('[id^=hit-]'); if (li && +li.id.slice(4) !== at) { at = +li.id.slice(4); $$('li', ul).forEach((x, i) => x.setAttribute('aria-selected', String(i === at))); input.setAttribute('aria-activedescendant', li.id); } });
+  box.addEventListener('click', (e) => { if (e.target === box) box.close(); });
 }

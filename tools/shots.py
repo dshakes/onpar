@@ -167,13 +167,13 @@ SHOTS = (
          good=r"receipt still holds"),
 )  # fmt: skip
 
-#: (file, label, what it shows). Real screens of `onpar ui` at 1.7.0.
+#: (file, label, what it shows). Real screens of `onpar ui` at 1.8.0.
 SCREENS = (
     ("home-dark", "Say what you want", "The app's home screen with a plan waiting to be run."),
-    ("explore-dark", "Pick a model", "One model opened: what it needs, and the arithmetic."),
-    ("deploy-dark", "Start it", "The deploy screen."),
-    ("optimize-dark", "Tune it", "The optimize screen."),
-    ("use-dark", "Use it", "The use screen."),
+    ("explore-dark", "Pick a model", "Every model onpar knows, sized for this computer."),
+    ("deploy-dark", "Start it", "One model running, and the memory it takes."),
+    ("optimize-dark", "Tune it", "The Mac was busy, so onpar refused its own speed test."),
+    ("use-dark", "Use it", "One prompt, one reply, timed."),
     ("cost-light", "Price it", "The cost screen, in the light theme."),
 )
 
@@ -264,9 +264,7 @@ def draw(shot: Shot) -> str:
         f'<rect x=".5" y=".5" width="{w - 1}" height="{h - 1}" rx="12" fill="{d["surface"]}" '
         f'stroke="{d["line"]}"/>',
         f'<path d="M1 {BAR_H}H{w - 1}" stroke="{d["line"]}"/>',
-        f'<path d="M{PAD} 15h12" stroke="{d["ink"]}" stroke-width="2.4" stroke-linecap="round"/>'
-        f'<path d="M{PAD} 23c2-3 3.4 2.6 5.6 0h6.4" stroke="{d["accent"]}" stroke-width="2.4" '
-        'stroke-linecap="round" fill="none"/>',
+        brand.small_mark(PAD, 11, 16),
         f'<text class="d" x="{PAD + 24}" y="24">{escape(title)}</text>',
     ]
     for i, ln in enumerate(body):
@@ -312,7 +310,7 @@ def wall() -> str:
         )  # fmt: skip
     apps = [
         tile(f"assets/shots/app-{f}.png", 1440, 900, label, "app", cap,
-             "2026-12-25 · Apple M4 Max, 128 GB · onpar 1.7.0. Screenshot.",
+             "2026-12-25 · Apple M4 Max, 128 GB · onpar 1.8.0. Screenshot.",
              f"{REPO}/blob/main/docs/assets/app/{f}.png", "Original")
         for f, label, cap in SCREENS
     ]  # fmt: skip
@@ -322,6 +320,30 @@ def wall() -> str:
     for i in range(max(len(apps), len(rest))):
         order += apps[i : i + 1] + rest[2 * i : 2 * i + 2]
     return f'<ul class="wall" id="wall">{"".join(order)}</ul>'
+
+
+#: The recorded GPU runs above the wall: (capture, the figure in it, digits, unit).
+STRIP = (
+    ("vllm-load", r"aggregate +([\d.]+) output tok/s", 0, "tokens/s", "vLLM"),
+    ("sglang-load", r"aggregate +([\d.]+) output tok/s", 0, "tokens/s", "SGLang"),
+    ("four-l4-load", r"aggregate +([\d.]+) output tok/s", 0, "tokens/s", "vLLM, split"),
+    ("vllm-fixed", r"([\d.]+)x", 1, "full requests fit", "vLLM"),
+)
+
+
+def strip() -> str:
+    """Four figures, each read out of the capture it opens."""
+    out = ""
+    for name, rx, digits, unit, engine in STRIP:
+        shot = next(s for s in SHOTS if s.id == name)
+        text = "\n".join(lines_of(shot)[0])
+        value = float(re.findall(rx, text)[-1])
+        out += (
+            f'<li><button type="button" class="proofcard glow" data-open="term-{name}.svg">'
+            f'<b data-count="{value:.{digits}f}">{value:,.{digits}f}</b><span>{unit}</span>'
+            f"<i>{escape(shot.where[0].replace(' on EKS', ''))} · {engine}</i></button></li>"
+        )
+    return f'<ul class="strip">{out}</ul>'
 
 
 #: The loop's seven stops: which capture and which recorded lines each one shows.
@@ -375,6 +397,7 @@ def main() -> None:
         shutil.copyfile(APP / f"{f}.png", OUTS[1] / f"app-{f}.png")
     if PAGE.exists() and "<!-- gen:wall -->" in PAGE.read_text():
         inject(PAGE, "wall", wall())
+        inject(PAGE, "strip", strip())
         for stop in STOPS:
             inject(PAGE, f"stop-{stop}", stop_picture(stop))
     print(f"shots: {len(SHOTS)} captures, {len(SCREENS)} app screens")

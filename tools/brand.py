@@ -2,33 +2,28 @@
 """Generate onpar's brand: the mark, the wordmark, the icons, the animation and the tokens.
 
 Every brand file is written by this script. Nobody hand-edits an SVG under
-site/assets/brand/ or docs/assets/brand/; change the geometry or the palette
-here and run it again. Why it is shaped the way it is: docs/brand/README.md.
+site/assets/brand/ or docs/assets/brand/; change the geometry (tools/marks.py) or
+the palette (here) and run it again. Why it looks like this: docs/brand/README.md.
 
-    python3 tools/brand.py             # every SVG, the tokens, the checks
-    python3 tools/brand.py --raster    # also logo.gif (needs Chrome and ffmpeg)
+    python3 tools/brand.py                          # every SVG, the tokens, the checks
+    python3 tools/brand.py --raster                 # also logo.gif and og.png (Chrome, ffmpeg)
+    python3 tools/brand.py --concept parity --raster  # switch the logo, everywhere
+    python3 tools/brand.py --sheet                  # docs/brand/concepts.png, all eight
 
 Writes the same files to site/assets/brand/ (what the site serves) and
 docs/assets/brand/ (what the README links), plus site/public/favicon.svg for
-the Starlight docs. Then it re-reads every file it wrote and checks it, and
-checks every text colour pair against WCAG AA.
+the Starlight docs. `--concept` records the choice in docs/brand/concept.txt and also
+redraws what carries the mark: the app, the terminal captures and the social card.
+Then it re-reads every file it wrote and checks it, and checks every text colour
+pair against WCAG AA.
 
-## The idea
-
-The name is a claim: "on par", two things level. The straight bar is the closed
-model you pay for. The line below it is the open one: it starts out as a wave,
-settles, and runs level with the bar. That is the product in one drawing. The
-wordmark continues it: the bar is the letters' x-height and the settled line is
-their baseline, so the name sits between the two lines.
-
-In motion the lower line is a live wave that settles from right to left, holds
-level, and loops. It is SMIL path animation, because CSS cannot animate a path's
-`d` in every browser. A still copy replaces it under `prefers-reduced-motion`,
-and a renderer that ignores SMIL draws the still mark.
+Motion is CSS on `transform` and `opacity`, inside a `prefers-reduced-motion` query,
+so the file is small, runs inside an <img>, and holds the finished mark when still.
 """
 
 from __future__ import annotations
 
+import argparse
 import math
 import pathlib
 import re
@@ -37,9 +32,15 @@ import subprocess
 import sys
 import tempfile
 
+sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
+from marks import CONCEPTS, LOOP, Concept
+
 ROOT = pathlib.Path(__file__).resolve().parents[1]
 OUTS = (ROOT / "site" / "assets" / "brand", ROOT / "docs" / "assets" / "brand")
 FAVICON = ROOT / "site" / "public" / "favicon.svg"
+CHOICE = ROOT / "docs" / "brand" / "concept.txt"
+SHEET = ROOT / "docs" / "brand"
+APP = ROOT / "src" / "onpar"
 CHROME = "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome"
 
 # --- palette ------------------------------------------------------------------
@@ -58,6 +59,7 @@ DARK = {
     "accent-text": "#C8F53C",
     "accent-wash": "#1C2210",
     "violet": "#9D8CFF",
+    "mark-open": "#C8F53C",
     "amber": "#FFB547",
     "red": "#FF6B5E",
 }
@@ -74,6 +76,7 @@ LIGHT = {
     "accent-text": "#3B6E00",
     "accent-wash": "#EEF8D0",
     "violet": "#5B45E0",
+    "mark-open": "#5C9A00",
     "amber": "#9A5B00",
     "red": "#C4321F",
 }
@@ -95,94 +98,17 @@ LEGACY = {
     "alarm": "var(--red)",
 }
 
-# --- the mark, on a 32-unit grid ----------------------------------------------
-X0, X1 = 7.0, 25.0  # both lines
-Y_BAR, Y_WAVE = 11.5, 20.5
-STROKE = 3.2
-AMP, WAVELEN = 4.1, 9.4  # of the live wave
-SEGMENTS = 18
+# --- the mark -------------------------------------------------------------------
 
 
-def _path(y) -> str:
-    """A smooth cubic path through y(x) from X0 to X1. One structure for every
-    frame, which is what lets SMIL interpolate between them."""
-    h = (X1 - X0) / SEGMENTS
-
-    def slope(x: float) -> float:
-        return (y(x + 1e-3) - y(x - 1e-3)) / 2e-3
-
-    d = f"M{X0:g} {y(X0):.2f}"
-    for i in range(SEGMENTS):
-        a, b = X0 + i * h, X0 + (i + 1) * h
-        d += (
-            f"C{a + h / 3:.2f} {y(a) + slope(a) * h / 3:.2f} "
-            f"{b - h / 3:.2f} {y(b) - slope(b) * h / 3:.2f} {b:.2f} {y(b):.2f}"
-        )
-    return d
+def chosen() -> Concept:
+    return CONCEPTS[CHOICE.read_text().strip()]
 
 
-def _still(x: float) -> float:
-    """The resting mark: two swings, then level with the bar."""
-    s = (x - X0) / (X1 - X0)
-    fade = math.exp(-((s / 0.4) ** 2))
-    return Y_WAVE - AMP * 1.12 * fade * math.sin(2 * math.pi * (x - X0) / 9.6 - 0.75)
+def motion(css: str) -> str:
+    """The concept's CSS, for a reader who has not asked for less motion."""
+    return f"<style>@media (prefers-reduced-motion:no-preference){{{css}}}</style>"
 
-
-#: The loop, in seconds: a live wave, the settling, the hold, the restart.
-LOOP, LIVE, SETTLE, WAKE = 6.0, 1.3, 1.5, 0.7
-FPS = 10
-
-
-def _smooth(t: float) -> float:
-    t = min(1.0, max(0.0, t))
-    return t * t * (3 - 2 * t)
-
-
-def _moving(t: float):
-    """y(x) at time t. The right end settles first, as in the still mark."""
-
-    def y(x: float) -> float:
-        s = (x - X0) / (X1 - X0)
-        start = LIVE + (1 - s) * 0.7
-        amp = 1 - _smooth((t - start) / SETTLE)
-        amp = max(amp, _smooth((t - (LOOP - WAKE)) / WAKE))
-        # Nine whole periods per loop, so the last frame meets the first.
-        phase = 2 * math.pi * ((x - X0) / WAVELEN - 9 * t / LOOP)
-        return Y_WAVE - AMP * 0.92 * amp * math.sin(phase)
-
-    return y
-
-
-def frames() -> list[str]:
-    n = int(LOOP * FPS)
-    return [_path(_moving(i * LOOP / n)) for i in range(n + 1)]
-
-
-BAR = f"M{X0:g} {Y_BAR:g}H{X1:g}"
-STILL = _path(_still)
-
-
-def lines(bar: str, wave: str, animated: bool = False, stroke: float = STROKE) -> str:
-    """The two lines. `bar` and `wave` are colours."""
-    common = f'fill="none" stroke-linecap="round" stroke-linejoin="round" stroke-width="{stroke:g}"'
-    top = f'<path d="{BAR}" stroke="{bar}" {common}/>'
-    if not animated:
-        return top + f'<path d="{STILL}" stroke="{wave}" {common}/>'
-    vals = ";".join(frames())
-    return (
-        top
-        + f'<path class="onpar-live" d="{STILL}" stroke="{wave}" {common}>'
-        + f'<animate attributeName="d" dur="{LOOP:g}s" repeatCount="indefinite" values="{vals}"/>'
-        + "</path>"
-        + f'<path class="onpar-still" d="{STILL}" stroke="{wave}" {common}/>'
-    )
-
-
-MOTION_CSS = (
-    "<style>.onpar-still{display:none}"
-    "@media (prefers-reduced-motion:reduce){"
-    ".onpar-live{display:none}.onpar-still{display:inline}}</style>"
-)
 
 # --- the wordmark ---------------------------------------------------------------
 # "onpar" in Geist SemiBold (SIL OFL), tracked -28/1000 and converted to outlines
@@ -210,28 +136,37 @@ WORD_D = (
     "-430 Q2502 -484 2533 -509 Q2564 -534 2614 -534 H2663 V-424 H2613 Q2552 -424 2522 -396 "
     "Q2491 -369 2491 -308 V0 Z "
 )
-#: The bar's upper edge and the settled line's lower edge.
-TOP, BASE = Y_BAR - STROKE / 2, Y_WAVE + STROKE / 2
-WORD_SCALE = (BASE - TOP) / WORD_XH
-WORD_X = 38.5
+#: The letters sit level with the mark: the middle of their x-height is its middle.
+WORD_SCALE = 13.6 / WORD_XH
+WORD_X, WORD_BASE = 36.6, 16 + 13.6 / 2
 LOCKUP_W = WORD_X + WORD_W * WORD_SCALE + 1.5
 
-# (tile, bar, wave, word) per colourway. A tile of None leaves the lines bare.
+#: (closed half, open half, word) for each colourway. Violet is the closed model and
+#: green the open one, here as everywhere else.
 WAYS = {
-    "light": (DARK["bg"], DARK["ink"], DARK["accent"], LIGHT["ink"]),
-    "dark": (DARK["raised"], DARK["ink"], DARK["accent"], DARK["ink"]),
-    "black": (None, "#000000", "#000000", "#000000"),
-    "white": (None, "#ffffff", "#ffffff", "#ffffff"),
+    "light": (LIGHT["violet"], LIGHT["mark-open"], LIGHT["ink"]),
+    "dark": (DARK["violet"], DARK["mark-open"], DARK["ink"]),
+    "black": ("#000000", "#000000", "#000000"),
+    "white": ("#ffffff", "#ffffff", "#ffffff"),
 }
 
 
-def mark_body(way: str, animated: bool = False) -> str:
-    tile, bar, wave, _ = WAYS[way]
-    bg = f'<rect width="32" height="32" rx="8" fill="{tile}"/>' if tile else ""
-    return bg + lines(bar, wave, animated)
+def mark_body(way: str, animated: bool = False, c: Concept | None = None) -> str:
+    a, b, _ = WAYS[way]
+    text = (c or chosen()).art(a, b)
+    return text if animated else re.sub(r' class="om-[^"]*"', "", text)
 
 
-def word(color: str, x: float = WORD_X, base: float = BASE, scale: float = WORD_SCALE) -> str:
+def small_mark(x: float, y: float, size: float, way: str = "dark") -> str:
+    """The 16 px drawing as a nested <svg>, for a title bar in another picture."""
+    a, b, _ = WAYS[way]
+    return (
+        f'<svg x="{x:g}" y="{y:g}" width="{size:g}" height="{size:g}" viewBox="0 0 32 32">'
+        f"{chosen().small(a, b)}</svg>"
+    )
+
+
+def word(color: str, x: float = WORD_X, base: float = WORD_BASE, scale: float = WORD_SCALE) -> str:
     return (
         f'<path transform="translate({x:.3f} {base:.3f}) scale({scale:.5f})" '
         f'd="{WORD_D}" fill="{color}"/>'
@@ -249,32 +184,33 @@ def svg(w: float, h: float, body: str, vb: str | None = None, label: str = "onpa
     )
 
 
-def mark_svg(way: str, size: int = 64, animated: bool = False) -> str:
-    css = MOTION_CSS if animated else ""
-    return svg(size, size, css + mark_body(way, animated), vb="0 0 32 32")
+def mark_svg(way: str, size: int = 64, animated: bool = False, c: Concept | None = None) -> str:
+    c = c or chosen()
+    css = motion(c.css) if animated else ""
+    return svg(size, size, css + mark_body(way, animated, c), vb="0 0 32 32")
 
 
-def lockup_body(way: str, animated: bool = False) -> str:
-    return mark_body(way, animated) + word(WAYS[way][3])
+def lockup_body(way: str, animated: bool = False, c: Concept | None = None) -> str:
+    return mark_body(way, animated, c) + word(WAYS[way][2])
 
 
-def lockup_h_svg(way: str, animated: bool = False) -> str:
-    css = MOTION_CSS if animated else ""
+def lockup_h_svg(way: str, animated: bool = False, c: Concept | None = None) -> str:
+    css = motion((c or chosen()).css) if animated else ""
     w = round(LOCKUP_W)
-    return svg(w * 3, 96, css + lockup_body(way, animated), vb=f"0 0 {w} 32")
+    return svg(w * 3, 96, css + lockup_body(way, animated, c), vb=f"0 0 {w} 32")
 
 
 def lockup_v_svg(way: str) -> str:
     scale = 0.0185
     w = 60
     body = f'<g transform="translate({(w - 32) / 2:g} 1)">{mark_body(way)}</g>' + word(
-        WAYS[way][3], (w - WORD_W * scale) / 2, 48, scale
+        WAYS[way][2], (w - WORD_W * scale) / 2, 48, scale
     )
     return svg(w * 3, 54 * 3, body, vb=f"0 0 {w} 54")
 
 
 def lockup_group(way: str, x: float, y: float, scale: float) -> str:
-    """The lockup as a <g> with its tile's corner at (x, y), for composing into
+    """The lockup as a <g> with the mark's corner at (x, y), for composing into
     another SVG (the social card) without a second copy of the art."""
     return f'<g transform="translate({x:g} {y:g}) scale({scale:g})">{lockup_body(way)}</g>'
 
@@ -283,67 +219,69 @@ def app_icon_svg() -> str:
     body = (
         f'<rect width="32" height="32" rx="7.2" fill="{DARK["bg"]}"/>'
         f'<rect x=".25" y=".25" width="31.5" height="31.5" rx="6.95" fill="none" '
-        f'stroke="{DARK["line"]}" stroke-width=".5"/>' + lines(DARK["ink"], DARK["accent"])
+        f'stroke="{DARK["line"]}" stroke-width=".5"/>'
+        f'<g transform="translate(5.6 5.6) scale(.65)">{mark_body("dark")}</g>'
     )
     return svg(512, 512, body, vb="0 0 32 32")
 
 
 def favicon_svg() -> str:
-    # Redrawn for 16 px: whole-pixel bar, a heavier line and one clear swing, so
-    # the wave is still a wave when a pixel is two units wide.
-    c = 'fill="none" stroke-linecap="round" stroke-width="4"'
-    body = (
+    # At 16 px the tile leaves ten pixels for the mark, so it is drawn for ten: on the
+    # halves, three lines of two pixels with two-pixel gaps.
+    a, b, _ = WAYS["dark"]
+    c = chosen()
+    k = 22 / 28
+    art = (c.tiny or c.small)(a, b)
+    return svg(
+        32,
+        32,
         f'<rect width="32" height="32" rx="7" fill="{DARK["bg"]}"/>'
-        f'<path d="M7 10H25" stroke="{DARK["ink"]}" {c}/>'
-        f'<path d="M7 23.5C9 17.5 11.5 17.5 13.5 21.2S17 22 19 22H25" '
-        f'stroke="{DARK["accent"]}" {c}/>'
+        f'<g transform="translate({16 - 16 * k:.3f} {16 - 16 * k:.3f}) scale({k:.4f})">{art}</g>',
     )
-    return svg(32, 32, body)
 
 
 def banner_svg() -> str:
-    """The README's animated logo: the lockup on its own dark ground, so it reads
-    on a light or a dark page, with the wave running in from the left edge."""
-    w, h = 960, 260
-    s = 4.6
+    """The README's animated logo: the lockup on its own dark ground, so it reads on a
+    light or a dark page. To its left the closed side is one unbroken field; to its right
+    the open side is lines of tokens, still being written."""
+    w, h, s = 960, 260, 4.5
+    d = DARK
     x, y = (w - LOCKUP_W * s) / 2, (h - 32 * s) / 2
-    c = 'fill="none" stroke-linecap="round"'
-    bar_y, wave_y = y + Y_BAR * s, y + Y_WAVE * s
-    left, right = x + 1.5 * s, x + LOCKUP_W * s + 2 * s
-    rails = (
-        f'<path d="M0 {bar_y:.1f}H{left - 20:.1f}M{right + 6:.1f} {bar_y:.1f}H{w}" '
-        f'stroke="{DARK["violet"]}" stroke-opacity=".55" stroke-width="2" {c}/>'
-        f'<path d="M{right + 6:.1f} {wave_y:.1f}H{w}" stroke="{DARK["accent"]}" '
-        f'stroke-opacity=".55" stroke-width="2" {c}/>'
-    )
-
-    def lead(t: float) -> str:
-        """The candidate's line on its way in: rough far out, calmer near the mark."""
-        d, n = "", 60
-        for i in range(n + 1):
-            px = (left - 20) * i / n
-            swing = 26 * (1 - i / n) ** 1.2 + 1.5
-            py = wave_y - swing * math.sin(2 * math.pi * (px / 62 - 9 * t / LOOP))
-            d += f"{'M' if not i else 'L'}{px:.1f} {py:.1f}"
-        return d
-
-    n = 54
-    vals = ";".join(lead(i * LOOP / n) for i in range(n + 1))
-    wave = (
-        f'<path class="onpar-live" d="{lead(0)}" stroke="{DARK["accent"]}" stroke-opacity=".55" '
-        f'stroke-width="2" stroke-linejoin="round" {c}><animate attributeName="d" '
-        f'dur="{LOOP:g}s" repeatCount="indefinite" values="{vals}"/></path>'
-        f'<path class="onpar-still" d="{lead(0)}" stroke="{DARK["accent"]}" '
-        f'stroke-opacity=".55" stroke-width="2" {c}/>'
+    right = x + LOCKUP_W * s + 34
+    rows = ""
+    for i in range(4):
+        ty = y + (2 + 8 * i) * s
+        at, k = 0.0, i
+        toks = ""
+        # Two copies of one run, so moving by its length is seamless.
+        run = 360
+        while at < run - 30:
+            tw = (26, 58, 38, 84, 30, 48)[k % 6]
+            tw = min(tw, run - at - 8)
+            for off in (0, run):
+                toks += f'<rect x="{at + off:g}" y="{ty:g}" width="{tw:g}" height="{4 * s:g}"/>'
+            at += tw + 8
+            k += 1
+        rows += f'<g class="lane l{i}">{toks}</g>'
+    css = "@keyframes lane{from{transform:translateX(-360px)}to{transform:none}}" + "".join(
+        f".l{i}{{animation:lane {t}s linear infinite}}" for i, t in enumerate((26, 19, 23, 30))
     )
     body = (
-        MOTION_CSS
-        + f'<rect width="{w}" height="{h}" rx="20" fill="{DARK["bg"]}"/>'
-        + rails
-        + wave
-        + f'<g transform="translate({x:.1f} {y:.1f}) scale({s:g})">'
+        motion(chosen().css + css)
+        + f'<defs><linearGradient id="gl" x1="0" x2="1"><stop stop-color="{d["violet"]}" '
+        f'stop-opacity=".34"/><stop offset="1" stop-color="{d["violet"]}" stop-opacity="0"/>'
+        '</linearGradient><linearGradient id="gr" x1="0" x2="1"><stop stop-color="#fff" '
+        'stop-opacity="0"/><stop offset="1" stop-color="#fff" stop-opacity=".42"/>'
+        f'</linearGradient><mask id="m"><rect x="{right:.0f}" width="{w - right:.0f}" height="{h}" '
+        'fill="url(#gr)"/></mask>'
+        f'<clipPath id="c"><rect width="{w}" height="{h}" rx="20"/></clipPath></defs>'
+        f'<g clip-path="url(#c)"><rect width="{w}" height="{h}" fill="{d["bg"]}"/>'
+        f'<rect y="{y + 2 * s:g}" width="{x - 34:.0f}" height="{28 * s:g}" fill="url(#gl)"/>'
+        f'<g mask="url(#m)"><g transform="translate({right:.0f} 0)" fill="{d["accent"]}">'
+        f"{rows}</g></g>"
+        f'<g transform="translate({x:.1f} {y:.1f}) scale({s:g})">'
         + lockup_body("dark", animated=True)
-        + "</g>"
+        + "</g></g>"
     )
     return svg(w, h, body)
 
@@ -450,6 +388,7 @@ def files() -> dict[str, str]:
         "lockup-stacked.svg": lockup_v_svg("light"),
         "lockup-stacked-on-dark.svg": lockup_v_svg("dark"),
         "mark-animated.svg": mark_svg("dark", animated=True),
+        "mark-animated-on-light.svg": mark_svg("light", animated=True),
         "logo-animated.svg": lockup_h_svg("light", animated=True),
         "logo-animated-on-dark.svg": lockup_h_svg("dark", animated=True),
         "logo-banner.svg": banner_svg(),
@@ -498,44 +437,48 @@ def check(name: str, text: str) -> None:
     w, h = map(float, wh.groups())
     assert abs(w / h - vw / vh) < 0.01, f"{name}: {w}x{h} vs viewBox {vw}x{vh}"
     assert "<text" not in text, f"{name}: brand art carries no live text"
-    if "<animate" in text:
-        assert "prefers-reduced-motion" in text and "onpar-still" in text, name
+    assert "<animate" not in text, f"{name}: move it with CSS, which reduced motion can stop"
+    if "@keyframes" in text:
+        assert "prefers-reduced-motion:no-preference" in text, name
+
+
+def shoot(page: str, out: pathlib.Path, w: int, h: int) -> None:
+    """One screenshot of an HTML page, in headless Chrome."""
+    if not pathlib.Path(CHROME).exists():
+        sys.exit("this needs Google Chrome")
+    with tempfile.TemporaryDirectory() as tmp:
+        src = pathlib.Path(tmp) / "page.html"
+        src.write_text(f"<!doctype html><meta charset=utf-8>{page}")
+        subprocess.run(
+            [CHROME, "--headless=new", "--disable-gpu", "--hide-scrollbars",
+             f"--user-data-dir={tmp}/profile", f"--window-size={w},{h}",
+             f"--screenshot={out}", src.as_uri()],
+            check=True, capture_output=True, timeout=180,
+        )  # fmt: skip
 
 
 def raster() -> None:
-    """logo.gif: every frame drawn from the same function as the SVG, shot once
-    as a contact sheet in headless Chrome and cut apart by ffmpeg."""
-    if not (pathlib.Path(CHROME).exists() and shutil.which("ffmpeg")):
-        sys.exit("brand --raster needs Google Chrome and ffmpeg on PATH")
+    """logo.gif: the animated SVG itself, once per frame on one page with its clock
+    stopped at that frame's time, shot as a contact sheet and cut apart by ffmpeg."""
+    if not shutil.which("ffmpeg"):
+        sys.exit("brand --raster needs ffmpeg on PATH")
     fps, w, h, cols = 20, 640, 220, 10
-    n = int(LOOP * fps)
+    n = LOOP * fps
     rows = math.ceil(n / cols)
-    s = 5.2
-    x, y = (w - LOCKUP_W * s) / 2, (h - 32 * s) / 2
-    c = f'fill="none" stroke-linecap="round" stroke-linejoin="round" stroke-width="{STROKE}"'
-    cells = []
-    for i in range(n):
-        d = _path(_moving(i / fps))
-        cells.append(
-            f'<g transform="translate({(i % cols) * w + x:.1f} {(i // cols) * h + y:.1f}) '
-            f'scale({s})"><rect width="32" height="32" rx="8" fill="{DARK["raised"]}"/>'
-            f'<path d="{BAR}" stroke="{DARK["ink"]}" {c}/>'
-            f'<path d="{d}" stroke="{DARK["accent"]}" {c}/>{word(DARK["ink"])}</g>'
-        )
-    sheet = svg(
-        w * cols,
-        h * rows,
-        f'<rect width="100%" height="100%" fill="{DARK["bg"]}"/>' + "".join(cells),
+    s = 4.4
+    vw = round(LOCKUP_W)
+    one = svg(vw * s, 32 * s, lockup_body("dark", animated=True), vb=f"0 0 {vw} 32")
+    page = (
+        f"<style>{chosen().css}body{{margin:0;background:{DARK['bg']};display:grid;"
+        f"grid-template-columns:repeat({cols},{w}px);grid-auto-rows:{h}px}}"
+        "div{display:grid;place-items:center;overflow:hidden}</style>"
+        + f"<div>{one}</div>" * n
+        + "<script>document.querySelectorAll('div').forEach((d,i)=>d.getAnimations({subtree:true})"
+        f".forEach(a=>{{a.pause();a.currentTime=i*{1000 / fps:g}}}))</script>"
     )
     with tempfile.TemporaryDirectory() as tmp:
-        src, png = pathlib.Path(tmp) / "sheet.svg", pathlib.Path(tmp) / "sheet.png"
-        src.write_text(sheet)
-        subprocess.run(
-            [CHROME, "--headless=new", "--disable-gpu", "--hide-scrollbars",
-             f"--user-data-dir={tmp}/profile", f"--window-size={w * cols},{h * rows}",
-             f"--screenshot={png}", src.as_uri()],
-            check=True, capture_output=True, timeout=120,
-        )  # fmt: skip
+        png = pathlib.Path(tmp) / "sheet.png"
+        shoot(page, png, w * cols, h * rows)
         for out in OUTS:
             subprocess.run(
                 ["ffmpeg", "-y", "-loglevel", "error", "-i", str(png), "-vf",
@@ -545,9 +488,80 @@ def raster() -> None:
                 check=True,
             )  # fmt: skip
     print(f"brand: logo.gif, {n} frames at {fps} fps, {(OUTS[0] / 'logo.gif').stat().st_size} B")
+    card = ROOT / "site" / "assets" / "og-card.svg"
+    if card.exists():
+        shoot(f"<style>body{{margin:0}}svg{{display:block}}</style>{card.read_text()}",
+              card.with_name("og.png"), 1200, 630)  # fmt: skip
+
+
+def sheet() -> None:
+    """Every concept at 512, 128, 32 and 16 px, dark, light and one colour, with the word."""
+    art = SHEET / "concepts"
+    art.mkdir(exist_ok=True)
+    rows = ""
+    for c in CONCEPTS.values():
+        for name, text in (
+            (f"{c.name}.svg", mark_svg("dark", 256, c=c)),
+            (f"{c.name}-on-light.svg", mark_svg("light", 256, c=c)),
+            (f"{c.name}-animated.svg", mark_svg("dark", 256, animated=True, c=c)),
+        ):
+            check(name, text)
+            (art / name).write_text(text)
+        rows += f"<section><h2>{c.title}<i>{c.name}</i></h2>"
+        for ways, bg in ((("dark", "white"), DARK["bg"]), (("light", "black"), LIGHT["bg"])):
+            big = svg(512, 512, mark_body(ways[0], c=c), vb="0 0 32 32")
+            rows += f'<div style="background:{bg}">{big}<p>'
+            for way in ways:
+                a, b, _ = WAYS[way]
+                rows += "<span>" + svg(128, 128, mark_body(way, c=c), vb="0 0 32 32")
+                for px in (32, 16):
+                    rows += svg(px, px, c.small(a, b), vb="0 0 32 32")
+                rows += "</span>" + lockup_h_svg(way, c=c)
+            rows += "</p></div>"
+        rows += "</section>"
+    page = (
+        "<style>body{margin:0;background:#26292e;font:500 30px Geist,-apple-system,sans-serif;"
+        "color:#f2f3ee}section{display:grid;grid-template-columns:1fr 1fr;padding:22px 30px 10px}"
+        "h2{grid-column:1/-1;font-size:34px;margin:0 0 14px}i{font:400 24px ui-monospace,monospace;"
+        "opacity:.6;margin-left:18px}div{display:flex;gap:44px;padding:34px;align-items:center}"
+        "p{margin:0;display:grid;gap:22px}span{display:flex;align-items:end;gap:20px}</style>"
+        + rows
+    )
+    shoot(page, SHEET / "concepts.png", 2060, 690 * len(CONCEPTS))
+    print(f"brand: {len(CONCEPTS)} concepts -> docs/brand/concepts.png, docs/brand/concepts/")
+
+
+def inject(path: pathlib.Path, a: str, b: str, body: str) -> None:
+    text = path.read_text()
+    assert text.count(a) == text.count(b) == 1, f"{path.name}: expected one {a} and one {b}"
+    path.write_text(text[: text.index(a) + len(a)] + body + text[text.index(b) :])
+
+
+def app_mark() -> None:
+    """The mark inside the app. It is inline, because the app's policy allows no image,
+    and it moves only while `data-busy` is set: a finished mark means nothing is running."""
+    c = chosen()
+    body = (
+        '<svg class="logo" viewBox="0 0 32 32" aria-hidden="true">'
+        f"{c.art('var(--violet-mark)', 'var(--mark-open)')}</svg>"
+    )
+    for slot in ("locked", "nav"):
+        tag = f"gen:mark-{slot} -->"
+        inject(APP / "workbench.html", f"<!-- {tag}", f"<!-- /{tag}", body)
+    css = re.sub(r"(^|[},])\.om-", r"\1[data-busy] .logo .om-", c.css)
+    css = css.replace("@keyframes", "\n@keyframes").strip()
+    inject(APP / "workbench.css", "/* gen:mark */", "/* /gen:mark */", f"\n{css}\n")
 
 
 def main() -> None:
+    ap = argparse.ArgumentParser(description="Generate onpar's brand files.")
+    ap.add_argument("--concept", choices=CONCEPTS, help="switch the logo to this concept")
+    ap.add_argument("--raster", action="store_true", help="also logo.gif and og.png")
+    ap.add_argument("--sheet", action="store_true", help="the contact sheet of every concept")
+    ap.add_argument("--contrast", action="store_true", help="print the contrast table")
+    args = ap.parse_args()
+    if args.concept:
+        CHOICE.write_text(args.concept + "\n")
     out = files()
     for d in OUTS:
         d.mkdir(parents=True, exist_ok=True)
@@ -558,17 +572,27 @@ def main() -> None:
         for name in out:
             check(name, (d / name).read_text())
     check("favicon.svg", FAVICON.read_text())
-    # The loop must close: the last frame is the first.
-    f = frames()
-    assert f[0] == f[-1], "the animation jumps when it loops"
+    app_mark()
     failed = [r for r in contrast_table() if r[3] < 4.5]
     assert not failed, f"below WCAG AA: {failed}"
-    print(f"brand: {len(out)} files -> " + ", ".join(str(d.relative_to(ROOT)) for d in OUTS))
-    if "--contrast" in sys.argv:
+    for theme, pal in (("dark", DARK), ("light", LIGHT)):
+        for part in ("violet", "mark-open"):
+            assert contrast(pal[part], pal["bg"]) >= 3, f"{theme}: {part} is too faint for a logo"
+    print(f"brand: {chosen().name}, {len(out)} files -> "
+          + ", ".join(str(d.relative_to(ROOT)) for d in OUTS))  # fmt: skip
+    if args.contrast:
         for theme, ink, ground, ratio in contrast_table():
             print(f"  {theme:<6} {ink:<12} on {ground:<12} {ratio:5.2f}:1")
-    if "--raster" in sys.argv:
+    if args.concept:  # everything else that carries the mark
+        import diagrams
+        import shots
+
+        shots.main()
+        diagrams.og_card()
+    if args.raster:
         raster()
+    if args.sheet:
+        sheet()
 
 
 if __name__ == "__main__":

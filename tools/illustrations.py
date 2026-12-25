@@ -457,6 +457,95 @@ def check_recorded() -> None:
     assert f"aggregate   {r['tps']} output tok/s" in load.split(f"concurrency {r['streams']}:")[1]
 
 
+# --- the node: the landing page's hero, in isometric ------------------------------
+
+
+def node() -> str:
+    """Two GPU cards on a board, their memory in blocks in front, tokens leaving.
+
+    Drawn in the page's own classes (`n-*` in site.css), so it takes the theme. At rest
+    the lit blocks are the recorded L40S run, one shade for the model and one for the
+    conversations; the simulator relights them for the machine and job a reader picks."""
+    cx, cy = 0.866, 0.5
+
+    def at(x: float, y: float, z: float = 0) -> str:
+        return f"{(x - y) * cx:.1f} {(x + y) * cy - z:.1f}"
+
+    def slab(
+        x: float, y: float, z: float, w: float, d: float, h: float, cls: str, more: str = ""
+    ) -> str:
+        """A box: top, the side facing left, the side facing right."""
+        x1, y1, top = x + w, y + d, z + h
+        faces = (
+            ("n-l", ((x, y1, top), (x1, y1, top), (x1, y1, z), (x, y1, z))),
+            ("n-r", ((x1, y, top), (x1, y1, top), (x1, y1, z), (x1, y, z))),
+            ("n-t", ((x, y, top), (x1, y, top), (x1, y1, top), (x, y1, top))),
+        )
+        body = "".join(
+            f'<path class="{c}" d="M{"L".join(at(*q) for q in pts)}Z"/>' for c, pts in faces
+        )
+        return f'<g class="{cls}"{more}>{body}</g>'
+
+    def on_top(x: float, y: float, z: float, body: str) -> str:
+        """Put a flat drawing on a horizontal plane, so its circles are true ellipses."""
+        px, py = at(x, y, z).split()
+        return f'<g transform="matrix({cx} {cy} {-cx} {cy} {px} {py})">{body}</g>'
+
+    def blades(r: float, n: int = 9) -> str:
+        def pt(rad: float, a: float) -> str:
+            return f"{rad * r * math.cos(a):.1f} {rad * r * math.sin(a):.1f}"
+
+        d = ""
+        for i in range(n):
+            a = 2 * math.pi * i / n
+            d += (
+                f"M{pt(0.24, a)}Q{pt(0.66, a + 0.05)} {pt(0.9, a + 0.55)}"
+                f"L{pt(0.9, a + 0.95)}Q{pt(0.6, a + 0.62)} {pt(0.24, a + 0.5)}Z"
+            )
+        return d
+
+    w, d = 330, 268
+    lanes = (44, 74, 146, 176)
+    out = '<g class="n-back">'
+    for i, x in enumerate((60, 120, 210, 270)):  # requests, along the far axis
+        out += f'<path class="n-rail" d="M{at(x, -250)}L{at(x, 0)}"/>'
+        out += "".join(
+            slab(x - 7, -250, 0, 14, 34, 7, f"n-req n-q{(i * 3 + j * 4) % 8}") for j in range(2)
+        )
+    out += '</g><g class="n-body">' + slab(0, 0, -16, w, d, 16, "n-board")
+    out += "".join(f'<path class="n-trace" d="M{at(292, y)}L{at(w, y)}"/>' for y in lanes)
+    for x in range(32, 312, 24):
+        out += f'<path class="n-pin" d="M{at(x, 196)}L{at(x, 206)}"/>'
+    for k, y in enumerate((18, 108)):
+        out += slab(18, y, 6, 274, 78, 24, "n-card")
+        body = "".join(f'<path class="n-fin" d="M{196 + q * 7} 8V70"/>' for q in range(11))
+        body += "".join(
+            f'<g transform="translate({fx} 39)"><circle class="n-well" r="31"/>'
+            f'<g class="n-fan n-f{k}"><circle r="28.5" fill="none"/><path d="{blades(31)}"/></g>'
+            '<circle class="n-hub" r="6.2"/></g>'
+            for fx in (42, 118)
+        )
+        out += on_top(18, y, 30, body)
+    r, n = RECORDED, 24
+    model = round(n * r["weights"] / r["total"])
+    lit = round(n * (r["weights"] + r["kv"]) / r["total"])
+    for row in (1, 0):  # the far row first, so the near one covers it
+        for c in range(12):
+            i = (1 - row) * 12 + c
+            x, y = 24 + c * 24, 212 + (1 - row) * 25
+            state = (" on" if i < lit else "") + (" kv" if model <= i < lit else "")
+            out += slab(x, y, 0, 19, 20, 2, "n-slot")
+            more = f' data-i="{i}" style="--i:{i}"'
+            out += slab(x, y, 2, 19, 20, 15, f"n-cell{state}", more)
+    out += '</g><g class="n-out">'
+    for i, y in enumerate(lanes):
+        out += f'<path class="n-rail" d="M{at(w, y)}L{at(720, y)}"/>'
+        for j in range(4):
+            long = (30, 18, 40, 24)[(i + j) % 4]
+            out += slab(w, y - 6, 0, long, 12, 8, f"n-tok n-q{(i * 3 + j * 2) % 8}")
+    return out + "</g>"
+
+
 #: Shared by the standalone files and, unprefixed, by site/assets/site.css.
 CSS = (
     ".l,.g-l,.v-l{fill:none;stroke:var(--ink);stroke-width:3;stroke-linecap:round;"
@@ -557,11 +646,14 @@ def main() -> None:
     if PAGE.exists() and "<!-- gen:sprite -->" in PAGE.read_text():
         inject(PAGE, "sprite", sprite())
         check_recorded()
+        r = RECORDED
+        used = r["weights"] + r["kv"]
         inject(
             PAGE,
-            "inference",
-            '<svg viewBox="0 0 1200 200" role="img" aria-label="Requests stream into a GPU, its '
-            f'memory fills, and tokens stream out">{inference()}</svg>',
+            "node",
+            f'<svg id="node" viewBox="-250 -140 640 460" role="img" aria-label="A machine with '
+            f"two graphics cards. {used:.1f} of {r['total']:.1f} GiB of memory is filled, and "
+            f'tokens are streaming out">{node()}</svg>',
         )
     print(f"illustrations: {len(SET)} drawings -> docs/assets/illus, site/assets/illus")
 
