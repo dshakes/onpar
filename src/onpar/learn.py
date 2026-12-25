@@ -2086,7 +2086,7 @@ def _hosting_7(ctx: Context) -> LessonResult:
         "  gate.decide() on three cases, run now:",
         *rows,
         "",
-        "  A rollback is automatic. An advance is a proposal a human applies.",
+        "  A rollback needs no human sign-off. An advance is a proposal a human applies.",
         "  A judge alone may block a cluster but never moves traffic.",
     ]
     return LessonResult(

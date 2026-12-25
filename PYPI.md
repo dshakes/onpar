@@ -1,15 +1,17 @@
 # onpar
 
-**Prove which open model can replace your closed one — on your traffic, your hardware, your budget.**
+**Prove which open-weight model can replace your closed-model API, on your own traffic, hardware and budget. Then migrate with a quality gate and a rollback.**
 
-No config file. It reads your machine, sizes the KV cache per model, applies the
-licence gate, picks the engine, and sets the flags. Then it tells you whether the
-open model is actually good enough for *your* traffic, and hands you a receipt
-that says so.
+A public benchmark has never seen your tickets, so it cannot tell you whether a
+cheaper open model would do your job. onpar records your real traffic, tests a
+candidate on it per task, and gives you a verdict with its confidence interval,
+a serving command, and a cutover you can undo.
 
 ```bash
 uvx --from onpar onpar fit --context 32k --concurrency 8
 ```
+
+Two of the 19 rows that fit, on an M4 Max, 2026-12-24, release 1.6.0:
 
 ```
   M4 Max · 16 cores · 128 GB · 546 GB/s
@@ -23,67 +25,78 @@ uvx --from onpar onpar fit --context 32k --concurrency 8
   Phi-4 14B                 q8        13.7G   50.0G   66.3G   29.7G      18  MIT OK
 ```
 
-Every number answers `--explain`, which prints the arithmetic that produced it.
-Throughput is a memory-bandwidth roofline estimate, not a measurement, and says
-so wherever it appears.
+`--explain` prints the arithmetic behind every number. Throughput is a
+memory-bandwidth estimate, not a measurement, and the output says so.
 
-## Or just say what you're building
+## State a goal in one sentence
 
-`onpar` with no arguments opens a conversation — one question at a time, asked
-only when the answer would change the plan. Stop whenever you like and you still
-leave with the best answer so far. In a script or a CI step it stays a usage
-error rather than waiting on input.
+```bash
+onpar crew "a support agent with tool calls for 20 people"
+```
 
-## Then prove it, on your own traffic
+Four roles size and configure a deployment and tag every value as measured,
+derived or assumed. A deterministic solver makes each decision; the agents
+propose. Nothing moves traffic. `onpar` with no arguments asks one question at a
+time and does the same.
 
-Sizing tells you what fits. It cannot tell you whether the model is good enough,
-and no public benchmark can either, because it has never seen your traffic.
+## Then prove it on your own traffic
 
 ```bash
 onpar observe --upstream https://api.openai.com/v1   # record, redacted before storage
 onpar distill                                        # cluster it into an eval set
-onpar prove evalset.json --candidate-endpoint http://127.0.0.1:8000/v1 \
-    --incumbent-cost 2847 --candidate-cost 317 --traffic-window '14 days' --resume run
-onpar brief receipt.json --out brief.html            # one page for whoever signs off
+onpar prove evalset.json --candidate-endpoint http://127.0.0.1:8000/v1
+onpar migrate --candidate <model> --candidate-endpoint <url>   # shadow first
+onpar guard receipt.json                             # does the receipt still hold?
 ```
 
-The verdict is per task shape, never an average — a candidate can pass
-tool-calling and fail long-context, and one number hides that. Every claim
-carries a Wilson interval, and a cluster is proven only when its **whole**
-interval clears the bar.
+The verdict is per task shape, never one average. A shape is proven only when
+its whole 95% interval clears the bar. In one recorded run (197 captures, 7
+shapes) the weighted verdict was 94% [88–95], one shape was proven and moved
+20% of traffic, and one was held on the incumbent at 78% [63–89].
 
-The saving is a range, never a point: the share of traffic that moves is
-*measured*, so the dollars inherit its uncertainty. With no rate, no capture
-count, or under a week of traffic, it says the saving is unknown and names what
-would fix it.
+Two optional gates can only hold traffic back. `--require-non-inferior` also
+compares the candidate with the incumbent's own re-run. `--stop-early` stops
+asking about a shape once it is shown to be failing.
 
-## For agents
+## What else is in 1.6.0
 
-`onpar-mcp` speaks MCP over stdio with zero dependencies: nine read-only
-tools, receipts and eval sets as resources confined to one root, and three
-pre-built workflows. An agent can size, prove and guard a migration. It cannot
-cut over — not by policy, but because no such tool exists to call.
+- **28 models** in the catalogue, with memory counted per architecture.
+- **Use cases:** `onpar run <model> --use-case agent` picks the techniques that
+  apply and prints the native engine command. `--dry-run` starts nothing.
+- **A load benchmark:** `onpar measure --load 1,4,16` reports latency
+  percentiles and the share of requests that met your targets.
+- **A job API:** `onpar api` serves crew runs over HTTP with tokens, roles and
+  an audit log, for embedding in another platform. It has no open mode.
+- **For agents:** `onpar-mcp` speaks MCP over stdio with eleven read-only tools.
+  An agent can size, prove and guard a migration. No tool exists to cut over.
+- **Kubernetes:** native manifests for vLLM, SGLang and llm-d, with shared and
+  fractional GPUs sized by what a pod is given.
 
 ## Install
 
 ```bash
 uv tool install onpar
 pipx install onpar
+pip install onpar onpar-core onpar-gateway   # adds capture and proof
 ```
 
-The PyPI name is `onpar`; the command is `onpar`. `pip install
-onpar` installs an unrelated package.
+The package and the command are both `onpar`. On npm the package is `onpar-cli`.
 
-## Sizing, and the three ways it goes wrong
+## Sizing, and the four ways it goes wrong
 
-- **MoE** needs **total** parameters resident. Sparsity cuts compute, not memory.
-- **GQA** must use `kv_heads`, not attention heads — up to 8× out otherwise.
-- **MLA** stores a compressed latent — roughly 50× out if you use the GQA formula.
+- **MoE** needs total parameters in memory. Sparsity cuts compute, not memory.
+- **GQA** must use `kv_heads`, not attention heads. Otherwise up to 8× out.
+- **MLA** stores a compressed latent. The GQA formula is about 64× out.
+- **Hybrid attention** grows the cache only in some layers. Charging every
+  layer is up to 4× out, and more.
 
-## Status
+## Status: beta
 
-Pre-alpha, and honest about it: every number that is a projection says so, and a
-cell shows `?` rather than a fabricated score.
+Not verified: no run on a datacenter GPU, no run on a real cluster, no
+production traffic through `observe`. Memory sizing is checked against one
+engine, llama.cpp. Throughput is an estimate unless you run `onpar measure`. No
+published speedup is reproduced. A cell shows `?` when there is no evidence for
+a score. [The full list](https://github.com/dshakes/onpar#status-beta-and-what-is-not-verified).
 
 - **Source, docs and the full README:** https://github.com/dshakes/onpar
 - **Site:** https://dshakes.github.io/onpar/

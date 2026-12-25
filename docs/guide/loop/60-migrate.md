@@ -3,8 +3,10 @@
 How do you move real users to the open model without betting them on one eval?
 
 You climb a ladder, and the evidence decides each rung. A migration starts in
-shadow: the gateway mirrors each request to the candidate, scores its reply, and
-serves the incumbent's. Real users see the candidate only after shadow evidence
+shadow: the gateway mirrors each request to the candidate and serves the
+incumbent's reply. The mirror is timed and metered; its reply is not kept or
+scored. The grading comes from `onpar migrate`, which re-asks the candidate the
+requests you captured. Real users see the candidate only after shadow evidence
 supports it, and then a little at a time. The ladder in `src/onpar/prove/gate.py`
 is shadow, then canary at 5%, 25% and 50%, then the cut to 100%. It never jumps
 from shadow to a cut.
@@ -31,9 +33,10 @@ And where the migration stands, across every pass so far:
 The two directions follow different rules, because they cost different amounts
 when they are wrong.
 
-- **Rollback is the easy direction.** The gateway applies it from its own health
-  signals without asking `migrate`. Its control surface accepts any change that
-  lowers or keeps the candidate's share, so it works at 3am with nobody watching.
+- **Rollback is the easy direction.** The control surface accepts any change that
+  lowers or keeps the candidate's share without a human confirmation. Nothing
+  applies one for you today: the gateway does not change its own phase, and
+  `migrate` only reports `ROLL_BACK`. You or your own automation send it.
 - **Advancing needs a human.** The control surface refuses any increase in the
   candidate's share unless the request says a human confirmed it, and every
   change needs the admin token: `ONPAR_ADMIN_TOKEN` if you set one, otherwise
@@ -52,8 +55,9 @@ when they are wrong.
   which keeps the chance of a false advance at 5% across the whole migration.
   Each pass prints the look it is on and the z it had to clear. Rollback is not
   held to this. See [ADR-0021](../../adr/0021-an-advance-pays-for-every-look.md).
-- **Health beats quality.** A candidate that errors or crawls trips a rollback
-  before its grades are read.
+- **Health beats quality.** In the gate, a candidate that errors or crawls reads
+  as a rollback before its grades are read. `onpar migrate` does not yet feed
+  the gate any health numbers, so on a live stage it holds and says why.
 - **Startup cannot move traffic.** The gateway refuses a share above zero on its
   command line. A candidate starts in shadow, and escalation goes through the
   control surface, which records a reason.

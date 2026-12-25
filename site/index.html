@@ -454,7 +454,7 @@
         <i class="tl" style="background:#34d399"></i>
         <span class="termtitle">onpar · M4 Max · recorded 2026-12-24</span>
       </div>
-<pre><span class="ln" style="--d:0.00s"><span class="p">$</span> <span class="u">onpar fit --context 32k --concurrency 8</span></span><span class="ln" style="--d:0.10s">&nbsp;</span><span class="ln" style="--d:0.15s">  M4 Max · 128 GB · 546 GB/s       usable: <span class="k">96 GB</span></span><span class="ln" style="--d:0.25s">&nbsp;</span><span class="ln" style="--d:0.30s">  model                 quant  total   ~tok/s  licence</span><span class="ln" style="--d:0.40s">  <span class="c">─────────────────────────────────────────────────</span></span><span class="ln" style="--d:0.50s">  Qwen3 30B-A3B (MoE)   q8     56.2G   <span class="k">60</span>     Apache-2.0</span><span class="ln" style="--d:0.60s">  Phi-4 14B             q8     66.3G   <span class="k">18</span>      MIT</span><span class="ln" style="--d:0.70s">&nbsp;</span><span class="ln" style="--d:0.75s">  <span class="r">NOT FEASIBLE</span></span><span class="ln" style="--d:0.85s">  Kimi K3 (2.8T MoE)    <span class="c">weights alone need 1,467 GB at q4 —</span><span class="ln" style="--d:0.95s">                        sparsity cuts compute, not memory</span></span><span class="ln" style="--d:1.05s">&nbsp;</span><span class="ln" style="--d:1.10s"><span class="p">$</span> <span class="u">onpar receipt receipt.json</span></span><span class="ln" style="--d:1.20s">  Migration receipt · gpt-4o-mini → qwen3-30b-a3b</span><span class="ln" style="--d:1.30s">  <span class="w">NOT PROVEN either way — not enough evidence:</span></span><span class="ln" style="--d:1.40s">    · tool-calling (2 tools) 100% [76%–100%] over 12 items — needs 35</span><span class="ln" style="--d:1.50s">  <span class="k">Proven at or above the 90% bar:</span></span><span class="ln" style="--d:1.60s">    · structured JSON · &lt;=1k context 100% [91%–100%] over 40 items</span><span class="ln" style="--d:1.70s">  <span class="k">Movable: 20% of captured traffic</span></span><span class="ln" style="--d:1.60s">&nbsp;</span></pre>
+<pre><span class="ln" style="--d:0.00s"><span class="p">$</span> <span class="u">onpar fit --context 32k --concurrency 8</span></span><span class="ln" style="--d:0.10s">&nbsp;</span><span class="ln" style="--d:0.15s">  M4 Max · 128 GB · 546 GB/s       usable: <span class="k">96 GB</span></span><span class="ln" style="--d:0.25s">&nbsp;</span><span class="ln" style="--d:0.30s">  model                 quant  total   ~tok/s  licence</span><span class="ln" style="--d:0.40s">  <span class="c">─────────────────────────────────────────────────</span></span><span class="ln" style="--d:0.50s">  Qwen3 30B-A3B (MoE)   q8     56.2G   <span class="k">60</span>     Apache-2.0</span><span class="ln" style="--d:0.60s">  Phi-4 14B             q8     66.3G   <span class="k">18</span>      MIT</span><span class="ln" style="--d:0.70s">&nbsp;</span><span class="ln" style="--d:0.75s">  <span class="r">NOT FEASIBLE</span></span><span class="ln" style="--d:0.85s">  Kimi K3 (2.8T MoE)    <span class="c">weights alone need 1,467 GB at q4 —</span><span class="ln" style="--d:0.95s">                        sparsity cuts compute, not memory</span></span><span class="ln" style="--d:1.05s">&nbsp;</span><span class="ln" style="--d:1.10s"><span class="p">$</span> <span class="u">onpar receipt receipt.json</span></span><span class="ln" style="--d:1.20s">  Migration receipt · gpt-4o-mini → qwen3-30b-a3b</span><span class="ln" style="--d:1.25s">  <span class="w">MUST STAY on gpt-4o-mini — proven below the bar:</span></span><span class="ln" style="--d:1.28s">    · free text · &lt;=1k context #2  78% [63%–89%] over 37 items …</span><span class="ln" style="--d:1.30s">  <span class="w">NOT PROVEN either way — not enough evidence:</span></span><span class="ln" style="--d:1.40s">    · tool-calling (2 tools) … 100% [76%–100%] over 12 items … needs 35 …</span><span class="ln" style="--d:1.50s">  <span class="k">Proven at or above the 90% bar:</span></span><span class="ln" style="--d:1.60s">    · structured JSON · &lt;=1k context 100% [91%–100%] over 40 items</span><span class="ln" style="--d:1.70s">  <span class="k">Movable: 20% of captured traffic</span></span><span class="ln" style="--d:1.60s">&nbsp;</span></pre>
     </div>
   </div>
 
@@ -520,6 +520,17 @@
       <p>The Kubernetes operator sizes MIG, time-slicing and HAMi nodes. It refuses MPS, DRA and
         KAI or Run:ai fractions. None of this has run on a real cluster.</p>
     </div>
+    <div class="card">
+      <h3>Call it from your platform</h3>
+      <p><code>onpar api</code> serves crew runs over HTTP with tokens, roles and an audit log.
+        It has no open mode and no TLS or SSO of its own, and it has not run behind a real proxy.</p>
+    </div>
+    <div class="card">
+      <h3>Two gates that can only say no</h3>
+      <p><code>onpar prove</code> can also require the candidate to hold up against the incumbent's
+        own re-run, or stop asking early about a shape that is failing. Neither can move more
+        traffic, and neither has met a live incumbent.</p>
+    </div>
   </div>
 </div></section>
 
@@ -547,7 +558,7 @@
 <section id="refusals"><div class="wrap rise">
   <p class="eyebrow">It says no</p>
   <h2>Every stage can refuse.<br>Here are three it did.</h2>
-  <p class="sub">Each card quotes a recording from the run above. A refusal names the number that caused it and
+  <p class="sub">Each card quotes a recording made on the same machine and date. A refusal names the number that caused it and
     what would change the answer.</p>
   <div class="cards">
     <div class="card">
@@ -562,7 +573,7 @@
       <h3>A budget no flag can close</h3>
       <p>Asked for a 2 ms inter-token budget, the planner did not tune around it. It printed
         the gap under CANNOT MEET, with the flags it would have used:</p>
-      <p><code>inter-token budget is 2ms, but decode is a roofline estimate of 60 tok/s — about 17ms per token</code></p>
+      <p><code>inter-token budget is 2ms, but decode is a roofline estimate of 48 tok/s — about 21ms per token</code></p>
     </div>
     <div class="card">
       <div class="cardtop"><span class="ico">💭</span><span class="tag warn">thinking off</span></div>
@@ -611,8 +622,8 @@
     <div class="card">
       <div class="cardtop"><span class="ico">📋</span><span class="tag warn">the honest part</span></div>
       <h3>What it cannot set, it lists</h3>
-      <p>For the run above, MLX had no flag for four settings, and the plan said so:</p>
-      <p><code>context_length · speculative · memory_fraction · quantization</code></p>
+      <p>For <code>onpar build "support assistant for 20 agents"</code>, MLX had no flag for five settings, and the plan said so:</p>
+      <p><code>context_length · speculative · memory_fraction · tool_calling · quantization</code></p>
       <p>Each line under NOT EXPRESSED carries the reason, never a guessed flag.</p>
     </div>
   </div>
@@ -625,7 +636,7 @@
 <section id="explore"><div class="wrap rise">
   <p class="eyebrow"><i class="silmark"></i>Every catalogue model on every machine</p>
   <h2>Will it fit?</h2>
-  <p class="sub">The catalogue holds 28 models on <code>main</code>, 23 with a verified architecture.</p>
+  <p class="sub">The catalogue holds 28 models in release 1.6.0, 23 with a verified architecture.</p>
   <p class="sub">Pick a machine and a context. Every number is the solver's output for that
     machine, the same arithmetic <code>onpar fit</code> runs. Use
     <code>onpar fit --explain &lt;model&gt;</code> to see the full breakdown.</p>
@@ -782,6 +793,10 @@
     <li><code>observe</code> has never been pointed at production traffic.</li>
     <li>KV sizing was checked against llama.cpp only, one request at a time.</li>
     <li>Throughput is a roofline estimate until you measure it.</li>
+    <li>Moving traffic is by hand: <code>onpar migrate</code> proposes, and you apply each step, a rollback included. Nothing rolls back on its own.</li>
+    <li>Five of the 28 catalogue models have an unverified architecture.</li>
+    <li>No published speedup is reproduced.</li>
+    <li>Fractional GPU sizing has not run on a cluster. The job API has not run behind a real proxy.</li>
   </ul>
   <p class="sub"><a href="docs/95-ga-readiness/">GA readiness</a> ranks the blockers.</p>
 </div></section>

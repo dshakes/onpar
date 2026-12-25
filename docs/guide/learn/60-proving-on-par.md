@@ -11,8 +11,9 @@ The proof runs in two places.
 - **Offline**, `onpar prove` sends your recorded requests to the candidate and
   grades each reply against the incumbent's. The comparison is **paired**: both
   answer the same item.
-- **Live**, **shadow traffic** copies each request to the candidate and scores
-  its reply. Users still get the incumbent's answer.
+- **Live**, **shadow traffic** copies each request to the candidate while users
+  still get the incumbent's answer. The copy is timed, not graded: the grades
+  come from re-asking the candidate the requests you captured.
 
 Code grades first: is there an answer, is the JSON valid, was the same tool
 called. An LLM **judge** is asked only where code cannot decide.
