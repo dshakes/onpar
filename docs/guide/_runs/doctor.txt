@@ -1,17 +1,17 @@
 $ onpar doctor
 
 
-  onpar 1.6.0 · what this machine can do
+  onpar 1.7.0 · what this machine can do
 
   ✓ hardware              M4 Max · 128 GB, 96 GB usable
-  ✓ capture gateway       ~/workspace/onpar/target/release/onpar-gateway
-  ✓ compiled extension    _onpar_core 1.6.0
+  ✓ capture gateway       ~/workspace/onpar/.claude/worktrees/docs-170/target/release/onpar-gateway
+  ✓ compiled extension    _onpar_core 1.7.0
   ✓ serving engines       llama-server, ollama
   ✓ captured traffic      ~/.onpar/captures.log · 165,403 bytes
-  ✓ eval set              ~/workspace/onpar/evalset.json
+  ✓ eval set              ~/workspace/onpar/.claude/worktrees/docs-170/evalset.json
 
   next: onpar prove evalset.json --candidate-endpoint http://127.0.0.1:8000/v1
 
 
 
-# recorded 2026-12-24 on M4 Max · 128 GB · onpar 1.6.0
+# recorded 2026-12-25 on M4 Max · 128 GB · onpar 1.7.0

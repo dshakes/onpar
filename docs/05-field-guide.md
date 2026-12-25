@@ -4,7 +4,7 @@ The depth behind the [README](../README.md). Read the README for what onpar
 does. Read this for how each stage decides, and why it refuses more than it
 reports.
 
-<img src="assets/switch-loop.svg" alt="The seven stages, observe, distill, fit, prove, deploy, cut over, guard, turning $2,847/mo of closed-model spend into $317/mo of proven open-model inference." width="100%">
+<img src="assets/loop-animated.svg" alt="The seven stages, observe, distill, fit, prove, deploy, cut over and guard, each with its figure from one recorded run on an M4 Max. The proof cleared 20% of the traffic to move, and none was moved." width="100%">
 
 ---
 
@@ -31,13 +31,16 @@ Every layer of the inference stack has a good incumbent. The gap is the seam
 between them: nobody proves an open model is good enough for *your* traffic and
 then moves you across with a rollback button.
 
-<img src="assets/gap-map.svg" alt="Bar chart: tools that solve each of six migration steps. Deployment has six; hardware fit has one; four steps have none." width="100%">
+<img src="assets/landscape-2026.svg" alt="Coverage matrix from the 31 Oct 2026 scan: five adjacent products and onpar across capture, session replay, statistical verdict, hardware sizing, native serving config and a gated cutover. Two of the five cover one stage each, three cover none." width="100%">
+
+The sources are in the [landscape](10-landscape.md).
 
 Two questions stop a migration. **Will it run on our hardware?** Between "the
 weights are on Hugging Face" and "it is serving" sits KV-cache arithmetic that
-goes wrong four ways, seven engines with incompatible flag dialects,
-quantisation that means something different on MLX than on vLLM, and memory
-maths that must saturate rather than wrap. **Is it good enough for our
+goes wrong four ways, seven engines with incompatible flag dialects, and
+precision that means something different on MLX than on vLLM. vLLM does not
+quantise when it loads, so the published 16 bits are what you pay for
+([ADR-0031](adr/0031-weights-are-sized-at-the-precision-the-engine-loads.md)). **Is it good enough for our
 traffic?** The model that tops a leaderboard may fail your extraction schema,
 and the one ranked fortieth may be perfect at your four tasks.
 
@@ -186,10 +189,13 @@ does not run your tools ([ADR-0020](adr/0020-agentic-evals-replay-the-step-not-t
 
 ## The request path and the control loop
 
-<img src="assets/e2e.svg" alt="End-to-end: request path through the gateway and the control loop that decides what it may hit" width="100%">
+<img src="assets/e2e.svg" alt="Who answers at each stage: the paid model in shadow, then the open model for 5, 25, 50 and 100 percent. A person approves each step up. The gateway goes back to shadow by itself on errors or latency, not on a drop in quality." width="100%">
 
 The gateway is in the request path only while a migration is in flight
-([ADR-0015](adr/0015-in-the-path-only-while-migrating.md)). Redaction runs
+([ADR-0015](adr/0015-in-the-path-only-while-migrating.md)). It returns traffic to
+the incumbent by itself when the candidate fails or slows badly
+([ADR-0030](adr/0030-the-gateway-rolls-back-on-its-own-health-and-nothing-else.md)).
+Redaction runs
 inside the write path, so no code path appends a record that skipped it, and a
 redaction failure drops the capture. Export is an explicit command, never a
 background sync.
@@ -216,6 +222,10 @@ A killed run should not be bought twice.
 `--resume` re-buys only what is missing. A failure is never cached.
 
 ## One artifact, three machines
+
+`onpar box` solves each machine class when it builds the box. Solving again on
+a machine that differs is a rule in the Rust core that no command calls yet, so
+today that is a step you run.
 
 <img src="assets/in-a-box.svg" alt="One artifact landing on three machines and producing three outcomes: run as packed, re-solved with the changes reported, or refused" width="100%">
 

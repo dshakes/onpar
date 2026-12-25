@@ -23,7 +23,7 @@
 
 <text class="t kick" x="64" y="52">NOT A DASHBOARD</text>
 <text class="t h1"   x="64" y="88">A receipt is a file you can hand to someone who does not trust you</text>
-<text class="t lede" x="64" y="114">Self-contained, content-addressed, reproducible, and falsifiable later. Real output, unedited.</text>
+<text class="t lede" x="64" y="114">Self-contained and content-addressed. An example, with its three sections in the order they print.</text>
 
 <!-- ============ the receipt ============ -->
 <g filter="url(#lift)">

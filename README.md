@@ -71,7 +71,7 @@ onpar crew "a support agent with tool calls for 20 people"
 
 No AI model is involved in that plan by default. Each value is marked as computed, estimated, assumed or measured, and nothing starts until you run it.
 
-**The same thing in a window.** `onpar ui` opens an app in your browser, and on a Mac `onpar desktop` gives it its own window. You say what you want in a sentence; it shows the steps and the exact command behind each, and runs a step only when you press it. It answers only on your own machine and needs a key made at each start ([ADR-0032](docs/adr/0032-the-desktop-app-is-a-control-room-not-a-chat-product.md)). On `main`, not in 1.6.0. Not checked on Windows or Linux.
+**The same thing in a window.** `onpar ui` opens an app in your browser, and on a Mac `onpar desktop` gives it its own window. You say what you want in a sentence; it shows the steps and the exact command behind each, and runs a step only when you press it. It answers only on your own machine and needs a key made at each start ([ADR-0032](docs/adr/0032-the-desktop-app-is-a-control-room-not-a-chat-product.md)). Not checked on Windows or Linux.
 
 ![The onpar app: a goal box, the next step with its command, and a plan that waits to be run](docs/assets/app/home-dark.png)
 
@@ -90,16 +90,14 @@ $ onpar observe --upstream https://api.openai.com/v1
   point your base_url at http://127.0.0.1:8787/v1 and nothing else changes.
 ```
 
-`onpar distill` groups the captured requests by task. `onpar prove` replays them on the open model and writes a receipt. This one compares gpt-4o-mini with Qwen3 30B-A3B on an M4 Max, trimmed to one task per verdict:
+`onpar distill` groups the captured requests by task. `onpar prove` replays them on the open model and writes a receipt. This one compares gpt-4o-mini with Qwen3 30B-A3B on an M4 Max, trimmed to three of seven tasks:
 
 ```text
 $ onpar receipt receipt.json
 
-MUST STAY on gpt-4o-mini — proven below the bar:
-  · free text · <=1k context #2  78% [63%–89%] over 37 items (3 duplicate prompt(s) merged)
-
 NOT PROVEN either way — not enough evidence:
   · tools offered, unused · free text · <=1k context 100% [76%–100%] over 12 items — needs 35 to clear the bar at this rate
+  · free text · <=1k context #2  81% [66%–91%] over 37 items (3 duplicate prompt(s) merged)
 
 Proven at or above the 90% bar:
   · structured JSON · <=1k context 100% [91%–100%] over 40 items
@@ -107,9 +105,9 @@ Proven at or above the 90% bar:
 Movable: 20% of captured traffic
 ```
 
-A task passes only when its whole 95% interval clears the bar. That is why 12 perfect answers are not enough. The 197 requests came from a script that imitates a support product, and the report notes that the one pass would not survive a correction for testing seven tasks. [Read the whole run](docs/guide/start/30-walkthrough.md), or [see it in one picture](docs/assets/loop-animated.svg); its 20% is what the proof cleared, and no live traffic moved.
+A task passes only when its whole 95% interval clears the bar. That is why 12 perfect answers are not enough. The second task has 81% and no target, because at that rate more items will not help. The 197 requests came from a script that imitates a support product, and the report notes that the one pass would not survive a correction for testing seven tasks. [Read the whole run](docs/guide/start/30-walkthrough.md), or [see it in one picture](docs/assets/loop-animated.svg); its 20% is what the proof cleared, and no live traffic moved.
 
-**Then move gradually.** The open model first gets a copy of each request while users still get the old answers. After that it takes 5%, 25%, 50%, then all. A person approves every increase, and going back is one change ([how](docs/guide/loop/60-migrate.md)).
+**Then move gradually.** The open model first gets a copy of each request while users still get the old answers. After that it takes 5%, 25%, 50%, then all. A person approves every increase. Going back needs nobody: when the open model fails more often than the paid one, or answers much more slowly, the gateway returns its traffic to the paid model by itself ([how](docs/guide/loop/60-migrate.md), [the rule](docs/adr/0030-the-gateway-rolls-back-on-its-own-health-and-nothing-else.md)). A drop in answer quality does not trigger that; `onpar migrate` proposes it and a person decides.
 
 Give `prove` your costs and it prices the move as a range. These inputs are an example, not a result:
 
@@ -131,7 +129,7 @@ $ onpar prove evalset.json --candidate-endpoint http://127.0.0.1:8000/v1 \
 | Conversation memory | five allocations match to the MiB, after the run corrected two | llama.cpp, M4 Max ([ADR-0025](docs/adr/0025-kv-grows-only-in-full-attention-layers.md)) |
 | Capture gateway | +0.07 ms at p95, against a 15 ms budget | loopback, a lower bound ([test](onpar-gateway/tests/latency.rs)) |
 
-**The GPU run also found a mistake.** onpar planned 9.0 GB of weights and vLLM loaded 17.6, because that model is published at 16 bits and onpar had counted 8. The server had room for 4.9 full-length requests, not the 8 planned. The fix is on `main`. A second run the same day checked it on three GPU shapes: the same plan now leaves room for 15.0 full-length requests on the L40S and 13.3 across four L4s, and the same model is refused on a single L4 before anything is started ([recording](docs/guide/_runs/aws-second-run-2026-12-25/)). That run found three more mistakes, also fixed on `main`: speed was planned about a third too low on NVIDIA (30 tok/s planned, 44.5 measured), gpt-oss weights were planned 3 GiB under what loads, and a cordoned node was counted as available.
+**The GPU run also found a mistake.** onpar planned 9.0 GB of weights and vLLM loaded 17.6, because that model is published at 16 bits and onpar had counted 8. The server had room for 4.9 full-length requests, not the 8 planned. 1.7.0 fixes that. A second run the same day checked the fix on three GPU shapes: the same plan now leaves room for 15.0 full-length requests on the L40S and 13.3 across four L4s, and the same model is refused on a single L4 before anything is started ([recording](docs/guide/_runs/aws-second-run-2026-12-25/)). That run found three more mistakes, also fixed in 1.7.0: speed was planned about a third too low on NVIDIA (30 tok/s planned, 44.5 measured), gpt-oss weights were planned 3 GiB under what loads, and a cordoned node was counted as available.
 
 ## Hardware and engines
 
@@ -140,7 +138,7 @@ There are seven engines with adapters: vLLM, SGLang, llm-d, vLLM-TPU, llama.cpp,
 | Hardware | Sized profiles | Default engine | Run on it so far |
 |---|---|---|---|
 | Apple silicon | M1 to M4, 16 to 512 GB | MLX or llama.cpp | M4 Max |
-| NVIDIA | RTX 3060 to eight H200s, DGX Spark, Jetson | vLLM, SGLang or llm-d | one L40S |
+| NVIDIA | RTX 3060 to eight H200s, DGX Spark, Jetson | vLLM, SGLang or llm-d | L40S, L4 and four L4s |
 | AMD | MI300X, Radeon RX 7900 XTX and 9070 XT, Ryzen AI Max+ | vLLM or llama.cpp | none |
 | Intel | Arc A770 and B580 | llama.cpp | none |
 | Google TPU | v5e, v6e, v5p (planned with `where`, not detected) | vLLM-TPU | none |
@@ -165,7 +163,7 @@ None of the products in our [dated review](docs/10-landscape.md) (23 December 20
 
 ## Status: beta, and what is not verified
 
-- **No production traffic.** The capture gateway has never carried real users' requests. The rollback has met only stub servers.
+- **No production traffic.** The capture gateway has never carried real users' requests. Its automatic rollback has met only stub servers, and it does not see a stream that breaks after the first byte.
 - **Two NVIDIA GPU models, on one day.** An L40S, an L4 and a four-L4 node, one model per node, on one Kubernetes cluster. No AMD, Intel or TPU hardware, no llm-d routing, no two replicas across nodes, no MIG or HAMi sizing on a cluster. The last three fixes have not themselves been re-run on a GPU.
 - **Speeds are estimates** until you run `onpar measure`. onpar has reproduced none of the published speedups that `advise` lists.
 - **Conversation memory** is checked on llama.cpp for one request at a time, and on SGLang for one model. vLLM and MLX are unchecked.
@@ -174,7 +172,9 @@ None of the products in our [dated review](docs/10-landscape.md) (23 December 20
 - **The optional stricter checks** in `prove` have never met a live paid model, and `onpar api` has never run behind a real proxy.
 - **The Intel macOS wheel** has never run on an Intel Mac.
 
-**On `main`, not in 1.6.0:** the 16-bit weight fix, the gateway rolling back by itself when the open model fails ([ADR-0030](docs/adr/0030-the-gateway-rolls-back-on-its-own-health-and-nothing-else.md)), and 28 of the 48 hardware profiles with Intel detection. In 1.6.0, treat NVIDIA, AMD and TPU sizes as too small for models published at 16 bits.
+- **The app** has run on Apple silicon Macs only. Windows, Linux, a screen reader and a notarised build are untested.
+
+**Coming from 1.6.0:** 1.6.0 planned NVIDIA, AMD and TPU weights at 8 or 4 bits for models published at 16, so size those again before you rely on them. [What is new in 1.7.0](docs/50-roadmap.md#what-is-new-in-170).
 
 [GA readiness](docs/95-ga-readiness.md) ranks what is left.
 
@@ -186,11 +186,11 @@ You need Python 3.11 or newer. Sizing is one package with no dependencies. Captu
 pip install onpar                              # fit, run, measure, crew
 pip install onpar onpar-gateway onpar-core     # adds observe, distill and prove
 brew install dshakes/tap/onpar                 # macOS
-npx onpar-cli@1.6.0 fit                        # through npm
-uvx --from onpar==1.6.0 onpar fit              # one exact build
+npx onpar-cli@1.7.0 fit                        # through npm
+uvx --from onpar==1.7.0 onpar fit              # one exact build
 ```
 
-Unpinned commands fetch the newest release — currently **1.6.0**. `npx onpar-cli@1.6.0` runs `onpar` 1.6.0 and nothing else. Receipts written through 0.1.4 carry the wrong version. Fixed in 0.1.5, so a receipt now names the build that produced it.
+Unpinned commands fetch the newest release — currently **1.7.0**. `npx onpar-cli@1.7.0` runs `onpar` 1.7.0 and nothing else. Receipts written through 0.1.4 carry the wrong version. Fixed in 0.1.5, so a receipt now names the build that produced it.
 
 | Then run | You get |
 |---|---|

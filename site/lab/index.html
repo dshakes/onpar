@@ -313,48 +313,53 @@ proves the result on your traffic, and agents can drive every step.</p>
 
 <pre><span class="u">$ onpar build "coding assistant for 20 engineers"</span>
 
-Qwen3 30B-A3B (MoE) at q8 on M4 Max — 44.2 GB of 96.0 GB, 7 candidates fit. Engine: mlx.
+Qwen3.5 122B-A10B (MoE) at q4 on M4 Max — 75.9 GB of 96.0 GB, 21 candidates fit. Engine: mlx.
 
-  <span class="c">understood:</span>
-    · workload = interactive   <span class="c">(from "assistant")</span>
-    · concurrency = 4   <span class="c">(from "20 engineers — about a fifth in flight at once, since
-                        people read and think between requests")</span>
+  understood:
+    · workload = interactive   (from "assistant")
+    · concurrency = 4   (from "20 engineers — about a fifth in flight at once, since people read and
+      think between requests")
 
-  <span class="c">assuming:</span>
+  assuming:
     · concurrency = 4
     · context = 32768
 
-  <span class="u">? How many requests will be in flight at once?</span>
+  ? How many requests will be in flight at once?
 
-<span class="k">MODEL</span>     Qwen3 30B-A3B (MoE) @ q8   (44.2 GB)
+<span class="k">MODEL</span>     Qwen3.5 122B-A10B (MoE) @ q4   (75.9 GB)
 <span class="k">MACHINE</span>   M4 Max   (detected locally)
-<span class="k">ENGINE</span>    mlx   <span class="c">Apple silicon: the CUDA engines cannot run here at all. MLX has the
-                better batching story of the two Metal options.</span>
+<span class="k">ENGINE</span>    mlx   Apple silicon: the CUDA engines cannot run here at all. MLX has the better batching
+          story of the two Metal options.
 
 <span class="k">RUN</span>
-  mlx_lm.server --model Qwen/Qwen3-30B-A3B --decode-concurrency 32 --prompt-concurrency 32 --prefill-step-size 2048
+  mlx_lm.server --model Qwen/Qwen3.5-122B-A10B --decode-concurrency 32 --prompt-concurrency 32 --prefill-step-size 2048 --chat-template-args '{"enable_thinking":false}'
 
 <span class="k">NOT EXPRESSED</span>
-  · context_length: mlx_lm.server takes no context-length flag; context is bounded by the
-    model config and by unified memory
-  · speculative: --draft-model needs a draft model repo (org/name), not 'eagle3'; mlx has
-    no method-name speculative flag
+  · context_length: mlx_lm.server takes no context-length flag; context is bounded by the model config
+    and by unified memory
+  · speculative: --draft-model needs a draft model repo (org/name), not 'eagle3'; mlx has no method-name
+    speculative flag
   · memory_fraction: unified memory: there is no separate VRAM pool to reserve a fraction of
-  · quantization: mlx bakes precision into the weights: serve an -q8 repo rather than
-    converting at start-up
+  · quantization: mlx bakes precision into the weights: serve an -q4 repo rather than converting at
+    start-up
 
 <span class="k">WORTH CHANGING</span>
   <span class="r">[high]</span> Measure prefix sharing before accepting this plan.
-  <span class="w">[medium]</span> Try a higher-precision quantisation, or more context.
   <span class="c">[low]</span> State a TTFT or ITL budget.
 
 <span class="k">THEN PROVE IT</span>
-  onpar prove evalset.json --candidate qwen3-30b-a3b --incumbent &lt;your-current-model&gt;
+  onpar observe                       record real requests, redacted before storage
+  onpar distill                       turn them into an eval set
+  onpar prove evalset.json --candidate qwen3.5-122b-a10b \
+      --incumbent &lt;your-current-model&gt; --incumbent-cost &lt;$/mo&gt; \
+      --candidate-cost &lt;$/mo&gt; --traffic-window '14 days'
+  onpar brief receipt.json --out brief.html
 
 Nothing above has been run. Deployment is yours to trigger, and no
 eval result moves production traffic without a human.</pre>
 
-<p><strong>NOT EXPRESSED</strong> is the block worth reading twice. It is every knob the plan wanted
+<p>Run on an M4 Max on 25 December 2026, release 1.7.0, as are the other transcripts on this page unless marked as an example.
+  <strong>NOT EXPRESSED</strong> is the block worth reading twice. It is every knob the plan wanted
   that this engine has no flag for — stated, rather than silently emitted as a flag that would fail
   at start-up. Then <code>onpar run</code> starts it, or <code>onpar box</code> packages it for
   somewhere else.</p>
@@ -381,8 +386,8 @@ eval result moves production traffic without a human.</pre>
 <span class="u">$ pip install onpar</span>
 <span class="u">$ brew install dshakes/tap/onpar</span>                            <span class="c"># macOS, from the shared tap</span>
 
-<span class="u">$ uvx --from onpar==1.6.0 onpar fit</span>                     <span class="c"># pin a build that stays put</span>
-<span class="u">$ npx onpar-cli@1.6.0 fit</span>                                         <span class="c"># the same build, via npm</span>
+<span class="u">$ uvx --from onpar==1.7.0 onpar fit</span>                     <span class="c"># pin a build that stays put</span>
+<span class="u">$ npx onpar-cli@1.7.0 fit</span>                                         <span class="c"># the same build, via npm</span>
 <span class="u">$ onpar version</span>                                                <span class="c"># what you have, and where it came from</span>
 <span class="u">$ onpar upgrade</span>                                                <span class="c"># how to move, for the way you installed it</span>
 
@@ -402,8 +407,8 @@ eval result moves production traffic without a human.</pre>
   implementation — it execs <code>uvx --from onpar==&lt;version&gt; onpar</code> and falls
   back to <code>uv tool run</code> then <code>pipx run</code>, so one of those and Python 3.11+ are
   still required underneath. <code>npx</code> saves you naming the distribution, not installing
-  Python. The <code>==</code> is exact by design: <code>npx onpar-cli@1.6.0</code> runs
-  <code>onpar</code> 1.6.0 and nothing else, so the two registries cannot drift apart
+  Python. The <code>==</code> is exact by design: <code>npx onpar-cli@1.7.0</code> runs
+  <code>onpar</code> 1.7.0 and nothing else, so the two registries cannot drift apart
   under you.</p>
 </div>
 
@@ -541,13 +546,14 @@ eval result moves production traffic without a human.</pre>
   </tbody>
 </table></div>
 <div class="note stop">
-  <p><b>Three silent errors, all of them common.</b></p>
+  <p><b>Four silent errors, all of them common.</b></p>
   <p>① Using <em>attention heads</em> instead of <em>kv_heads</em> for a GQA model overestimates KV by
     up to 8×. ② Using the GQA formula on an MLA model overestimates by ~64×. ③ Sizing a
     Mixture-of-Experts model on <em>active</em> parameters instead of <em>total</em>: Kimi K3 activates
     50B of 2.8T per token, so people assume 50B of memory. All 2.8T must be resident.
-    <em>Sparsity cuts compute, not memory.</em></p>
-  <p>onpar gets all three right, and <code>--explain</code> shows the arithmetic so you can check.</p>
+    <em>Sparsity cuts compute, not memory.</em> ④ Charging every layer of a hybrid-attention model for the
+    whole context, when only its full-attention layers keep growing, overestimates KV by up to 4× and more.</p>
+  <p>onpar has a rule for each, and <code>--explain</code> shows the arithmetic so you can check.</p>
 </div>
 
 <h2 id="edu-batch"><i class="chip"></i>Learn: batching and throughput</h2>
@@ -568,11 +574,12 @@ eval result moves production traffic without a human.</pre>
 <div class="tablewrap"><table>
   <thead><tr><th>Runtime</th><th>Single stream</th><th>32 concurrent</th></tr></thead>
   <tbody>
-    <tr><td>llama.cpp (Metal)</td><td><strong>faster</strong></td><td>much slower</td></tr>
-    <tr><td>mlx (Metal)</td><td>~15% slower</td><td><strong>~27× higher aggregate</strong></td></tr>
+    <tr><td>llama.cpp (Metal)</td><td><strong>often faster</strong></td><td>lower aggregate</td></tr>
+    <tr><td>mlx (Metal)</td><td>often slower</td><td><strong>higher aggregate</strong></td></tr>
   </tbody>
 </table></div>
-<p>Neither is "better". <code>onpar fit --concurrency N</code> picks on the number you give it,
+<p>These are tendencies, not onpar measurements: the two have not been timed side by side here.
+  Neither is "better". <code>onpar fit --concurrency N</code> picks on the number you give it,
   which is why that flag matters more than it looks.</p>
 
 <h4>So how much of the GPU are you actually using?</h4>
@@ -678,16 +685,18 @@ eval result moves production traffic without a human.</pre>
 <div class="tablewrap"><table>
   <thead><tr><th>Level</th><th>Size vs fp16</th><th>Quality</th><th>Use when</th></tr></thead>
   <tbody>
-    <tr><td>fp16 / bf16</td><td>100%</td><td>reference</td><td>you have memory to burn — rarely worth it</td></tr>
-    <tr><td>q8 / fp8</td><td>50%</td><td>near-indistinguishable</td><td><strong>the default sweet spot</strong></td></tr>
+    <tr><td>fp16 / bf16</td><td>100%</td><td>reference</td><td>what vLLM and SGLang load for most repos</td></tr>
+    <tr><td>q8 / fp8</td><td>50%</td><td>near-indistinguishable</td><td><strong>first choice on MLX, llama.cpp and Ollama</strong></td></tr>
     <tr><td>q4</td><td>~28%</td><td>small but real degradation</td><td>the model otherwise won't fit</td></tr>
     <tr><td>q3 and below</td><td>&lt;25%</td><td>noticeable</td><td>last resort; re-prove before trusting</td></tr>
   </tbody>
 </table></div>
 <div class="note">
-  <p><b>Why we cap at 8-bit by default.</b> fp16 doubles bandwidth cost for quality gains that are
-  negligible at inference time. onpar picks the highest precision <em>at or below 8 bits</em> that
-  fits, and only goes to 16 when a model publishes nothing smaller.</p>
+  <p><b>The engine decides which row you get.</b> MLX, llama.cpp and Ollama load a converted file, so
+  onpar picks the highest precision <em>at or below 8 bits</em> that fits. vLLM, SGLang, llm-d and
+  vLLM-TPU load the weights as published, usually 16-bit, so that is what onpar counts for them.
+  <code>--quant q4</code> with one of those four is refused. To run smaller there, name a repo that
+  was published smaller. <a href="https://github.com/dshakes/onpar/blob/main/docs/adr/0031-weights-are-sized-at-the-precision-the-engine-loads.md">ADR-0031</a></p>
 </div>
 
 <h2 id="edu-training">Learn: pre-training vs post-training</h2>
@@ -800,8 +809,7 @@ eval result moves production traffic without a human.</pre>
   <p><b>It is not free at scale.</b> EAGLE-3's headline "2–3×" is a <em>single-stream</em> figure. At
   realistic serving concurrency expect ~1.3–1.8×, and past batch ~32 the acceptance rate falls far
   enough that you pay for two forward passes and <em>go slower</em>.</p>
-  <p>onpar disables it above that cliff automatically and prints why. In the walkthrough above,
-  it was enabled, measured, found to cost 8%, and reverted.</p>
+  <p>onpar disables it above that cliff automatically and prints why.</p>
 </div>
 
 <h2 id="edu-engines">Learn: the serving stack</h2>
@@ -819,7 +827,7 @@ eval result moves production traffic without a human.</pre>
   </tbody>
 </table></div>
 <div class="note stop">
-  <p><b>vLLM, SGLang and llm-d do not run on Apple Silicon.</b> They are CUDA/ROCm-first. On a Mac
+  <p><b>vLLM, SGLang and llm-d do not run on Apple Silicon.</b> They need CUDA or ROCm. On a Mac
   the real options are mlx, llama.cpp, and Ollama. Any guide telling a Mac user to
   <code>pip install vllm</code> has not checked.</p>
 </div>
@@ -937,7 +945,7 @@ eval result moves production traffic without a human.</pre>
 <span class="u">onpar kernel my-kernel</span>              <span class="c">a package, not a fork</span>
 <span class="c"># …write the kernel…</span>
 <span class="u">ncu --set full python bench.py</span>       <span class="c">measure, don't guess</span>
-<span class="u">onpar prove --against base.json</span>   <span class="c">did it change the OUTPUT?</span></pre>
+<span class="u">onpar prove evalset.json --versus base</span>   <span class="c">did it change the OUTPUT?</span></pre>
 <p class="sub">The last step is the one usually skipped, and the only one that can tell a
   genuine 1.4× win from an unreviewed model change. It is the same machinery that decides whether
   an entirely different model is equivalent — and a kernel is a far smaller perturbation than that,
@@ -949,36 +957,60 @@ eval result moves production traffic without a human.</pre>
   and your GPU doesn't know which model is good.</p>
 <pre><span class="u">$ onpar fit --context 32k --concurrency 8</span>
 
-  <span class="k">M4 Max</span> · 16 cores · 128 GB · 546 GB/s
+  M4 Max · 16 cores · 128 GB · 546 GB/s
   usable for inference: 96 GB
-  <span class="c">raise to ~118 GB with: sudo sysctl iogpu.wired_limit_mb=120586</span>
+  raise to ~118 GB with: sudo sysctl iogpu.wired_limit_mb=120586
 
   FEASIBLE at 32,768 context, concurrency 8
 
   model                     quant   weights      kv   total    free  ~tok/s  license
   ----------------------------------------------------------------------------------------
-  Qwen3 32B                 q4        17.2G   64.0G   84.1G   11.9G      21  <span class="g">Apache-2.0 OK</span>
-  <span class="g">Qwen3 30B-A3B (MoE)       q8        28.4G   24.0G   56.2G   39.8G     119  Apache-2.0 OK</span>
-  Mistral Small 24B         q8        22.0G   40.0G   65.2G   30.8G      17  <span class="g">Apache-2.0 OK</span>
-  Phi-4 14B                 q8        13.7G   50.0G   66.3G   29.7G      27  <span class="g">MIT OK</span>
-  Llama 3.1 8B              q8         7.5G   32.0G   41.6G   54.4G      49  <span class="w">Llama 3.1 !</span>
+  Qwen3.5 122B-A10B (MoE)   q4        65.5G    7.2G   79.4G   16.6G      48  <span class="g">Apache-2.0 OK</span>
+  Mistral Small 4 119B (Mo  q4        62.5G    4.5G   73.6G   22.4G      86  <span class="g">Apache-2.0 OK</span>
+  gpt-oss 120B (MoE)        q4        61.2G    9.2G   76.8G   19.2G      88  <span class="g">Apache-2.0 OK</span>
+  Qwen4 35B-A3B (MoE)       q8        52.9G    5.5G   64.1G   31.9G      67  <span class="g">Apache-2.0 OK</span>
+  Qwen3.6 35B-A3B (MoE)     q8        33.5G    5.5G   43.2G   52.8G      72  <span class="g">Apache-2.0 OK</span>
+  Qwen3 32B                 q4        17.2G   64.0G   84.1G   11.9G      15 slow  <span class="g">Apache-2.0 OK</span>
+  Gemma 4 31B               q8        29.2G   29.4G   62.4G   33.6G      11 slow  <span class="g">Apache-2.0 OK</span>
+  GLM-4.7 Flash (MoE, MLA)  q8        29.1G   11.8G   44.6G   51.4G      58  <span class="g">MIT OK</span>
+  Qwen3 30B-A3B (MoE)       q8        28.4G   24.0G   56.2G   39.8G      60  <span class="g">Apache-2.0 OK</span>
+  Qwen3.8 27B               q8        25.9G   17.2G   46.6G   49.4G      13 slow  <span class="g">Apache-2.0 OK</span>
+  Gemma 4 26B-A4B (MoE)     q8        24.0G    7.3G   34.8G   61.2G      73  <span class="g">Apache-2.0 OK</span>
+  Devstral Small 2 24B      fp8       22.4G   40.0G   65.6G   30.4G      13 slow  <span class="g">Apache-2.0 OK</span>
+  Mistral Small 24B         q8        22.0G   40.0G   65.2G   30.8G      14 slow  <span class="g">Apache-2.0 OK</span>
+  gpt-oss 20B (MoE)         q4        10.9G    6.1G   19.4G   76.6G     124  <span class="g">Apache-2.0 OK</span>
+  Phi-4 14B                 q8        13.7G   50.0G   66.3G   29.7G      18  <span class="g">MIT OK</span>
+  Qwen3.5 9B                q8         9.0G    8.4G   19.6G   76.4G      36  <span class="g">Apache-2.0 OK</span>
+  Granite 4.2 8B            q8         8.2G   40.0G   50.3G   45.7G      28  <span class="g">Apache-2.0 OK</span>
+  Llama 3.1 8B              q8         7.5G   32.0G   41.6G   54.4G      32  Llama 3.1 !
+  Qwen3.5 4B                q8         4.3G    8.4G   14.6G   81.4G      68  <span class="g">Apache-2.0 OK</span>
 
   <span class="r">NOT FEASIBLE</span>
 
-  Gemma 3 27B               weights fit (14 GB) but KV at 32,768 ctx x8 needs 124 GB more than available
-  Llama 3.3 70B             weights fit (37 GB) but KV at 32,768 ctx x8 needs 80 GB more than available
-  Qwen3 235B-A22B (MoE)     weights alone need 123 GB at q4 — MoE sparsity (22B of 235B active) cuts <span class="w">compute</span>, not <span class="w">memory</span>
-  DeepSeek V3 (MoE, MLA)    weights alone need 352 GB at q4 — MoE sparsity (37B of 671B active) cuts <span class="w">compute</span>, not <span class="w">memory</span>
-  GLM-5.2                   weights alone need 186 GB at q4 — MoE sparsity (32B of 355B active) cuts <span class="w">compute</span>, not <span class="w">memory</span>
-  Kimi K2.7 Code            weights alone need 524 GB at q4 — MoE sparsity (32B of 1000B active) cuts <span class="w">compute</span>, not <span class="w">memory</span>
-  Kimi K3 (2.8T MoE)        weights alone need 1,467 GB at q4 — MoE sparsity (50B of 2800B active) cuts <span class="w">compute</span>, not <span class="w">memory</span>
-  DeepSeek V4 Pro           weights alone need 838 GB at q4 — MoE sparsity (45B of 1600B active) cuts <span class="w">compute</span>, not <span class="w">memory</span>
-  MiniMax M3                weights alone need 239 GB at q4 — MoE sparsity (46B of 456B active) cuts <span class="w">compute</span>, not <span class="w">memory</span>
+  Gemma 3 27B               weights fit (14 GB) but KV at 32,768 ctx x8 (124 GB) puts it 45 GB over the
+                            96 GB available
+  Llama 3.3 70B             weights fit (37 GB) but KV at 32,768 ctx x8 (80 GB) puts it 25 GB over the
+                            96 GB available
+  Qwen3 235B-A22B (MoE)     weights alone need 123 GB at q4 — MoE sparsity (22B of 235B active) cuts
+                            compute, not memory
+  DeepSeek V3 (MoE, MLA)    weights alone need 352 GB at q4 — MoE sparsity (37B of 671B active) cuts
+                            compute, not memory
+  GLM-5.2                   weights alone need 186 GB at q4 — MoE sparsity (32B of 355B active) cuts
+                            compute, not memory
+  Kimi K2.7 Code            weights alone need 524 GB at q4 — MoE sparsity (32B of 1000B active) cuts
+                            compute, not memory
+  Kimi K3 (2.8T MoE)        weights alone need 1,467 GB at q4 — MoE sparsity (50B of 2800B active) cuts
+                            compute, not memory
+  DeepSeek V4 Pro           weights alone need 838 GB at q4 — MoE sparsity (45B of 1600B active) cuts
+                            compute, not memory
+  MiniMax M3                weights alone need 239 GB at q4 — MoE sparsity (46B of 456B active) cuts
+                            compute, not memory
 
-  runtime -> <span class="k">mlx</span>
-             continuous batching on Metal; at concurrency 8 aggregate throughput
-             dominates, despite ~15% lower single-stream than llama.cpp
+  runtime -&gt; mlx
+             Apple silicon: the CUDA engines cannot run here at all. MLX has the better
+             batching story of the two Metal options.
 
+  ~tok/s is a memory-bandwidth roofline, not a measurement — `onpar measure` measures.
   onpar fit --explain &lt;model-id&gt;   <span class="c"># show the arithmetic</span></pre>
 <p>The <strong>NOT FEASIBLE</strong> block is the useful half — it tells you <em>why</em>, which is
   usually the thing you actually needed to know. It separates the two failures that look identical
@@ -990,8 +1022,9 @@ eval result moves production traffic without a human.</pre>
 
 Qwen3 30B-A3B (MoE) @ q8, 32,768 ctx, concurrency 8
 
-  weights   30.5B params x 8 bits / 8           =   28.4 GB   <span class="c">(MoE: ALL experts resident)</span>
-  kv cache  98,304 B/tok x 32,768 tok x 8   =   24.0 GB   <span class="c">(GQA)</span>
+  weights   30.5B params x 8 bits / 8           =   28.4 GB   (MoE: ALL experts resident)
+            8 bits: mlx loads weights already converted to q8
+  kv cache  98,304 B/tok x 32,768 tok x 8   =   24.0 GB   (GQA)
   overhead  8% of weights + 1.5 GB floor      =    3.8 GB
   --------------------------------------------------------------
   required                                            56.2 GB
@@ -1003,40 +1036,57 @@ Qwen3 30B-A3B (MoE) @ q8, 32,768 ctx, concurrency 8
     kv cache   3.0 GB/token  (the whole cache, every token)
     total      6.1 GB/token at 72% of peak
   ~60 tok/s single-stream  <span class="c">(roofline estimate, not measured)</span>
+  ! MoE at batch 8: the weight read above is held at 3.3B, which is exact only at batch 1.
+    Sequences route to different experts, so the real read is between 3.3B and 26.4B — up to 8.0x.
+    The aggregate throughput and $/Mtok figures take the low end, so they flatter rather than warn.
 
-  <span class="g">verdict: FITS</span></pre>
+  verdict: FITS</pre>
 
 <h3>Leaderboard awareness <span class="pill soon">PLANNED</span></h3>
-<p>Capability rankings move weekly. onpar tracks published leaderboards and release feeds, then
-  filters them through <em>your</em> constraints — a model topping every chart is irrelevant if it
+<p>Capability rankings move weekly. The plan is to read published leaderboards, then
+  filter them through <em>your</em> constraints. A model topping every chart is irrelevant if it
   needs 1.4 TB of memory.</p>
 <div class="note">
   <p><b>Leaderboards build a shortlist, never a decision.</b> Public benchmarks are not your traffic.
-  They narrow 41 models to 7; <a href="#prove">stage ④</a> decides between those 7 using your own prompts.</p>
+  They can narrow a list. <a href="#prove">Proving</a> decides, using your own prompts.</p>
 </div>
 
 <h2 id="models">Managing models <span class="pill live">LIVE</span></h2>
 <p><strong>There is no <code>onpar pull</code>, and that is deliberate.</strong> The serving engine
   fetches its own weights — vLLM and MLX both do, and both do it better than a second downloader
   would. So onpar resolves <em>which</em> repo, and the engine moves the bytes.</p>
-<pre><span class="u">$ onpar models</span>          <span class="c"># the catalogue, with licences</span>
+<pre><span class="u">$ onpar models</span>
 
   id                       params   active       ctx  license
   ------------------------------------------------------------------
-  llama-3.1-8b              8.03B        -   131,072  <span class="w">Llama 3.1 !</span>
+  qwen3.5-4b                4.66B        -   262,144  <span class="g">Apache-2.0 OK</span>
+  llama-3.1-8b              8.03B        -   131,072  Llama 3.1 !
+  granite-4.2-8b            8.79B        -   131,072  <span class="g">Apache-2.0 OK</span>
+  qwen3.5-9b                9.65B        -   262,144  <span class="g">Apache-2.0 OK</span>
   phi-4-14b                 14.7B        -    16,384  <span class="g">MIT OK</span>
+  gpt-oss-20b               20.9B    4.19B   131,072  <span class="g">Apache-2.0 OK</span>
   mistral-small-24b         23.6B        -    32,768  <span class="g">Apache-2.0 OK</span>
-  gemma-3-27b               27.4B        -   131,072  <span class="w">Gemma !</span>
+  devstral-small-2-24b        24B        -   393,216  <span class="g">Apache-2.0 OK</span>
+  gemma-4-26b-a4b           25.8B     4.4B   262,144  <span class="g">Apache-2.0 OK</span>
+  gemma-3-27b               27.4B        -   131,072  Gemma !
+  qwen3.8-27b               27.8B        -   262,144  <span class="g">Apache-2.0 OK</span>
   qwen3-30b-a3b             30.5B     3.3B   131,072  <span class="g">Apache-2.0 OK</span>
+  glm-4.7-flash             31.2B    5.17B   202,752  <span class="g">MIT OK</span>
+  gemma-4-31b               31.3B        -   262,144  <span class="g">Apache-2.0 OK</span>
   qwen3-32b                 32.8B        -   131,072  <span class="g">Apache-2.0 OK</span>
-  llama-3.3-70b             70.6B        -   131,072  <span class="w">Llama 3.3 !</span>
+  qwen3.6-35b-a3b             36B    4.75B   262,144  <span class="g">Apache-2.0 OK</span>
+  qwen4-35b-a3b             56.8B    5.14B 1,048,576  <span class="g">Apache-2.0 OK</span>
+  llama-3.3-70b             70.6B        -   131,072  Llama 3.3 !
+  gpt-oss-120b             116.8B    5.75B   131,072  <span class="g">Apache-2.0 OK</span>
+  mistral-small-4-119b     119.4B    7.06B 1,048,576  <span class="g">Apache-2.0 OK</span>
+  qwen3.5-122b-a10b        125.1B   12.75B   262,144  <span class="g">Apache-2.0 OK</span>
   qwen3-235b-a22b            235B      22B   131,072  <span class="g">Apache-2.0 OK</span>
   glm-5.2                    355B      32B 1,000,000  <span class="g">MIT OK</span>
   minimax-m3                 456B      46B 1,000,000  <span class="g">MIT OK</span>
   deepseek-v3                671B      37B   131,072  <span class="g">MIT OK</span>
-  kimi-k2.7-code            1000B      32B   262,144  <span class="w">Modified MIT !</span>
+  kimi-k2.7-code            1000B      32B   262,144  Modified MIT !
   deepseek-v4-pro           1600B      45B 1,040,000  <span class="g">MIT OK</span>
-  kimi-k3                   2800B      50B 1,000,000  <span class="w">Modified MIT !</span></pre>
+  kimi-k3                   2800B      50B 1,000,000  Modified MIT !</pre>
 <p><code>OK</code> is a licence with nothing to accept. <code>!</code> is a
   conditional one — Llama's 700M monthly-active-user cap measured at the parent corporate entity,
   Gemma's use policy, Kimi's attribution clause. It is flagged before you plan around the model
@@ -1050,27 +1100,25 @@ Qwen3 30B-A3B (MoE) @ q8, 32,768 ctx, concurrency 8
 <pre><span class="u">$ onpar run qwen3-30b-a3b --dry-run</span>
 
   <span class="k">MODEL</span>     Qwen3 30B-A3B (MoE) @ q8   (44.2 GB of 96.0 GB usable)
-  <span class="k">WEIGHTS</span>   mlx-community/Qwen3-30B-A3B-8bit   <span class="c">(confirmed; 1 candidate(s) checked)</span>
-  <span class="k">ENGINE</span>    mlx   <span class="c">Apple silicon: the CUDA engines cannot run here at all. MLX has
-                  the better batching story of the two Metal options.</span>
+  <span class="k">WEIGHTS</span>   mlx-community/Qwen3-30B-A3B-8bit   (confirmed; 1 candidate(s) checked)
+  <span class="k">ENGINE</span>    mlx   Apple silicon: the CUDA engines cannot run here at all. MLX has the better batching
+            story of the two Metal options.
   <span class="k">ENDPOINT</span>  http://127.0.0.1:8000/v1
   <span class="k">SPEED</span>     ~60 tok/s single-stream   <span class="c">(roofline estimate, not measured)</span>
 
   <span class="k">RUN</span>
-    mlx_lm.server --model mlx-community/Qwen3-30B-A3B-8bit --decode-concurrency 32 --prompt-concurrency 32 --prefill-step-size 2048 --host 127.0.0.1 --port 8000
+    mlx_lm.server --model mlx-community/Qwen3-30B-A3B-8bit --decode-concurrency 32 --prompt-concurrency 32 --prefill-step-size 2048 --chat-template-args '{"enable_thinking":false}' --host 127.0.0.1 --port 8000
 
   <span class="k">NOT EXPRESSED</span>
-    · context_length: mlx_lm.server takes no context-length flag; context is bounded by the
-      model config and by unified memory
-    · speculative: --draft-model needs a draft model repo (org/name), not 'eagle3'; mlx has
-      no method-name speculative flag
+    · context_length: mlx_lm.server takes no context-length flag; context is bounded by the model config
+      and by unified memory
+    · speculative: --draft-model needs a draft model repo (org/name), not 'eagle3'; mlx has no
+      method-name speculative flag
     · memory_fraction: unified memory: there is no separate VRAM pool to reserve a fraction of
-    · quantization: mlx bakes precision into the weights: serve an -q8 repo rather than
-      converting at start-up
+    · quantization: mlx bakes precision into the weights: serve an -q8 repo rather than converting at
+      start-up
 
   <span class="k">NOTES</span>
-    · mlx is not installed here, so its flags could not be checked against the binary —
-      install it with `pip install mlx-lm`
     · weights repo came from the local cache; nothing was fetched to plan this
     · the engine downloads the weights itself on first start; this does not
 
@@ -1088,7 +1136,8 @@ Qwen3 30B-A3B (MoE) @ q8, 32,768 ctx, concurrency 8
 <h3 id="cache">What the engines left on your disk <span class="pill live">LIVE</span></h3>
 <p>Proving six candidates is a sweep, not a download: each launch costs 30–45 GB in Hugging Face's
   cache and nothing tracks it. <code>onpar cache</code> reads that cache — it is not a second
-  store — and can reclaim space without destroying the incumbent you are measuring against.</p>
+  store — and can reclaim space without destroying the incumbent you are measuring against. The listing below
+  is an example of the layout, not a recorded run.</p>
 <pre><span class="u">$ onpar cache</span>
 
   ~/.cache/huggingface/hub
@@ -1133,31 +1182,56 @@ Qwen3 30B-A3B (MoE) @ q8, 32,768 ctx, concurrency 8
   GLM-5.2 · 355B (32B active, MoE) · MIT
   at 32,768 context, concurrency 4
 
-  provider              shape                   quant     total  ~tok/s     $/hr   $/Mtok
-  ---------------------------------------------------------------------------------------
-  Hugging Face Inferen  4x H100 320 GB          q4       248.4G     476   $18.00   $10.51
-  Hugging Face Inferen  8x H200 1128 GB         fp8      404.6G     751   $40.00   $14.80
+  provider              shape                   engine     quant     total  ~tok/s     $/hr   $/Mtok
+  --------------------------------------------------------------------------------------------------
+  Hugging Face Inferen  8x H200 1128 GB         vllm       fp16     761.6G     437   $40.00    $9.44
 
   <span class="r">NOT AVAILABLE</span>
-  Hugging Face Spaces   FREE TIER — largest shape is ZeroGPU xlarge (full RTX PRO 6000, 96 GB)
-                        — 86 GB usable, and GLM-5.2 needs 248 GB at q4. Short by 162 GB
-  RunPod (Pods)         largest shape is B200 180 GB — 173 GB usable. Short by 76 GB
-  Modal                 largest shape is B200 180 GB — 173 GB usable. Short by 76 GB
-  Vast.ai               largest shape is H200 141 GB — 127 GB usable. Short by 121 GB
-  Together AI (Dedicat  largest shape is HGX B200 180 GB — 173 GB usable. Short by 76 GB
-  Fireworks AI (On-dem  largest shape is B200 180 GB — 173 GB usable. Short by 76 GB
-  Google Colab (free t  FREE TIER — excluded by Colab's own terms, not by its memory: the free
-                        tier disallows "file hosting, media serving, or other web service
-                        offerings not related to interactive compute with Colab". A tunnelled
-                        inference endpoint is exactly the disallowed shape
+  Hugging Face Spaces   FREE TIER — largest shape is ZeroGPU xlarge (full RTX PRO 6000, 96 GB) — 86 GB
+                        usable, and GLM-5.2 needs 762 GB at fp16 on vllm (32,768 ctx x4). Short by 675
+                        GB
+  RunPod (Pods)         largest shape is B200 180 GB — 173 GB usable, and GLM-5.2 needs 762 GB at fp16
+                        on vllm (32,768 ctx x4). Short by 589 GB
+  Modal                 largest shape is B200 180 GB — 173 GB usable, and GLM-5.2 needs 762 GB at fp16
+                        on vllm (32,768 ctx x4). Short by 589 GB
+  Vast.ai               largest shape is H200 141 GB — 127 GB usable, and GLM-5.2 needs 762 GB at fp16
+                        on vllm (32,768 ctx x4). Short by 635 GB
+  Together AI (Dedicat  largest shape is HGX B200 180 GB — 173 GB usable, and GLM-5.2 needs 762 GB at
+                        fp16 on vllm (32,768 ctx x4). Short by 589 GB
+  Fireworks AI (On-dem  largest shape is B200 180 GB — 173 GB usable, and GLM-5.2 needs 762 GB at fp16
+                        on vllm (32,768 ctx x4). Short by 589 GB
+  Google Colab (free t  FREE TIER — excluded by Colab's own terms, not by its memory: the free tier
+                        disallows 'file hosting, media serving, or other web service offerings not
+                        related to interactive compute with Colab', and terminates runtimes driven
+                        through a web UI rather than the notebook. A tunnelled inference endpoint is
+                        exactly the disallowed shape, so it is not offered here at any model size
 
-  <span class="c">Prices read 2026-07-28 from each provider's own page; every source URL is in the detail
-  below. They move. Re-read the source before committing spend — nothing here checks it for you.</span>
+  Prices read 2026-07-28 from each provider's own page; every source URL is in the detail below.
+  They move. Re-read the source before committing spend — nothing here checks it for you.
+  ? = no published rate. $/Mtok assumes the machine is busy at the requested concurrency; idle time is
+  what makes it optimistic.
+  Throughput figures are roofline estimates, not measurements.
+  MoE: the weight read is held at the active-parameter count, exact only at batch 1, so $/Mtok above is
+  the optimistic end of a band up to 4.0x wide.
 
-  onpar host glm-5.2 --write ./deploy   <span class="c"># emit the deploy artifact</span>
+  <span class="k">PICK</span>
+  Hugging Face Inference Endpoints · 8x H200 1128 GB
+    GLM-5.2 @ fp16 on vllm   761.6 GB of 1015.2 GB usable
+    $40.00/hr   as of 2026-07-28, https://huggingface.co/pricing
+    ~437 tok/s   <span class="c">(roofline estimate, not measured)</span>   ~$9.44/Mtok
+    MoE: weight read held at the active count — optimistic end of a band up to 4.0x wide at this batch
+    cold start: scale-to-zero is available per endpoint; a cold endpoint pays the weight load, a warm
+    one bills continuously
+    no generated config: the create-endpoint API's instance identifiers were
+    not confirmed, and a wrong one fails at deploy time. The steps above are
+    stated instead of guessed.
+    the only multi-GPU shapes in this registry with published prices, which
+    is what makes a 400B+ model reachable at all.
+
+  onpar host glm-5.2 --write ./deploy   <span class="c"># emit the deploy files</span>
   onpar host glm-5.2 --free-only        <span class="c"># only what costs nothing</span>
   Nothing was written, nothing was started, no provider was contacted.</pre>
-<p>The <code>$/Mtok</code> column assumes the machine is saturated single-stream, so
+<p>The <code>$/Mtok</code> column assumes the machine is busy at the concurrency you asked for, so
   real cost is higher. Throughput is a roofline estimate. Both are labelled that way in the output
   for the same reason the <strong>NOT FEASIBLE</strong> block exists: a number without its
   confidence is worse than no number.</p>
@@ -1174,15 +1248,16 @@ Qwen3 30B-A3B (MoE) @ q8, 32,768 ctx, concurrency 8
   <img src="../assets/in-a-box.svg" loading="lazy"
        alt="One artifact landing on three machines and producing three outcomes: run as packed, re-solved with the changes reported, or refused">
   <figcaption>It is deliberately not a container — a Linux container has no path to Apple's GPU, so
-    one image cannot span a CUDA server and a laptop. The box binds to the host on arrival.</figcaption>
+    one image cannot span a CUDA server and a laptop. It holds one set of files per kind of machine.</figcaption>
 </figure>
 <figure>
   <img src="../assets/degradation.svg" loading="lazy"
-       alt="The degradation ladder: quantisation reduced first, then context halved repeatedly, then refusal below a 2k floor">
+       alt="The degradation ladder: context halved down to a 2k floor, then concurrency halved, then refusal. Precision is not changed">
   <figcaption>The specified ladder for arrival-time re-solving: give something up rather than
     nothing — and name what was given up. A deployment serving 8k when it was built for 32k is fine
-    if you know, and an incident if you do not. Today <code>box</code> applies this at build time,
-    per host class; on arrival it is the operator's step.</figcaption>
+    if you know, and an incident if you do not. The rule is written and tested
+    in Rust, but no command calls it yet. <code>box</code> solves each host class as asked and leaves out the ones that do not fit.
+    On a different machine you re-solve yourself.</figcaption>
 </figure>
 <pre><span class="u">$ onpar box qwen3-30b-a3b --write ./deploy --ref ghcr.io/acme/triage:v3</span>
 
@@ -1190,39 +1265,37 @@ Qwen3 30B-A3B (MoE) @ q8, 32,768 ctx, concurrency 8
   <span class="k">PROOF</span>     none — no receipt was supplied, so this box carries no quality claim
 
   <span class="k">TARGETS</span>
-    linux-cuda    vllm @ q8 on NVIDIA H100 80 GB SXM
-                  ~370 tok/s single-stream — roofline estimate, not measured
-    linux-rocm    vllm @ q8 on AMD MI300X 192 GB
-                  ~585 tok/s single-stream — roofline estimate, not measured
+    linux-rocm    vllm @ fp16 on AMD MI300X 192 GB
+                  ~389 tok/s single-stream — roofline estimate, not measured
     darwin-metal  mlx @ q8 on Apple M4 Max 128 GB
                   ~60 tok/s single-stream — roofline estimate, not measured
+    linux-cuda    not built — Qwen3 30B-A3B (MoE) does not fit NVIDIA H100 80 GB SXM: even at fp16 it
+                  needs 86.9 GB against 72.0 GB usable, at 32,768 ctx x8. vllm does not quantise on
+                  load. Two ways out: (1) `onpar run qwen3-30b-a3b --engine llama.cpp` serves a GGUF at
+                  q8, which needs 56.2 GB and fits; (2) name a pre-quantised repo: an FP8 one needs 56.2
+                  GB and fits; `onpar catalog-add &lt;org/repo&gt; --quants fp8 --params-b 30.5 --network`
+                  adds it.
 
   <span class="k">WEIGHTS</span>
     Qwen/Qwen3-30B-A3B  @ ad44e777bcd1
     mlx-community/Qwen3-30B-A3B-8bit  @ 7d5b2e500d96
 
-  <span class="k">WROTE</span>  (12 file(s) to ./deploy)
-    manifest.yaml                         <span class="c">model, quant, tuned knobs, provenance</span>
-    weights.lock                          <span class="c">repos and revision SHAs — nothing vendored</span>
-    bench.json                            <span class="c">roofline estimates, explicitly not measurements</span>
-    README.md                             <span class="c">what was chosen and why</span>
-    targets/linux-cuda/Dockerfile
-    targets/linux-cuda/docker-compose.yml
-    targets/linux-cuda/kubernetes.yaml
-    targets/linux-rocm/Dockerfile
-    targets/linux-rocm/docker-compose.yml
-    targets/linux-rocm/kubernetes.yaml
-    targets/darwin-metal/launch.json
-    targets/darwin-metal/serve.sh
+  <span class="k">WROTE</span>  (9 file(s) to ./deploy)
+    deploy/manifest.yaml
+    deploy/weights.lock
+    deploy/bench.json
+    deploy/README.md
+    deploy/targets/linux-rocm/Dockerfile
+    deploy/targets/linux-rocm/docker-compose.yml
+    deploy/targets/linux-rocm/kubernetes.yaml
+    deploy/targets/darwin-metal/launch.json
+    deploy/targets/darwin-metal/serve.sh
 
   <span class="k">PUSH</span>
     cd ./deploy
-    oras push ghcr.io/acme/triage:v3 --artifact-type application/vnd.onpar.box.v1+json \
-      manifest.yaml:application/yaml weights.lock:application/yaml \
-      bench.json:application/json README.md:text/markdown targets
+    oras push ghcr.io/acme/triage:v3 --artifact-type application/vnd.onpar.box.v1+json manifest.yaml:application/yaml weights.lock:application/yaml bench.json:application/json README.md:text/markdown targets
     cosign sign ghcr.io/acme/triage:v3      <span class="c"># optional, and the reason OCI was chosen</span>
-    docker build -t ghcr.io/acme/triage:v3-linux-cuda targets/linux-cuda \
-      &amp;&amp; docker push ghcr.io/acme/triage:v3-linux-cuda
+    docker build -t ghcr.io/acme/triage:v3-linux-rocm targets/linux-rocm &amp;&amp; docker push ghcr.io/acme/triage:v3-linux-rocm
 
   Run these yourself. onpar holds no registry credential, reads no
   token, and has contacted no registry.</pre>
@@ -1233,9 +1306,10 @@ Qwen3 30B-A3B (MoE) @ q8, 32,768 ctx, concurrency 8
   its own.</p>
 </div>
 <p>A host class the model cannot fit is <strong>not built, and named</strong> —
-  <code>onpar box llama-3.3-70b</code> writes the ROCm target and reports <em>“linux-cuda: not
-  built — does not fit NVIDIA H100 80 GB SXM: even at q4 it needs 121.4 GB against 72.0 GB usable”</em>.
-  If no target fits at all, it errors rather than emitting an artifact that cannot run anywhere.</p>
+  as <code>linux-cuda</code> is above: vLLM loads this model at 16 bits, which needs 86.9 GB against
+  72.0 usable. If no target fits at all, it errors rather than emitting an artifact that cannot run
+  anywhere. <code>onpar box llama-3.3-70b</code> does that at these defaults, and says why for each
+  machine.</p>
 <div class="note">
   <p><b>Re-solve on arrival is the operator's step today.</b> Each target is tuned for the host class
   it names, and every file says which. The manifest's <code>RETUNE</code> header and the box README
@@ -1258,7 +1332,7 @@ Qwen3 30B-A3B (MoE) @ q8, 32,768 ctx, concurrency 8
 <div class="tablewrap"><table>
   <thead><tr><th>Knob</th><th>Derived from</th><th>Input that moves it</th></tr></thead>
   <tbody>
-    <tr><td>quantization</td><td>the memory solve: highest precision that fits</td><td><code>--quant q4</code></td></tr>
+    <tr><td>quantization</td><td>the engine, then memory: published precision on vLLM and SGLang, the highest that fits at 8 bits or below on MLX and llama.cpp</td><td><code>--quant q4</code></td></tr>
     <tr><td>engine (vLLM / SGLang / MLX)</td><td>platform, then prefix sharing — RadixAttention past the threshold</td><td><code>--prefix-sharing 0.8</code></td></tr>
     <tr><td>speculative decoding</td><td>concurrency; off past the acceptance cliff, where spare compute has run out</td><td><code>--concurrency 8</code></td></tr>
     <tr><td>prefix caching</td><td>the prefix-sharing rate you state, against a floor below which the bookkeeping costs more</td><td><code>--prefix-sharing 0.6</code></td></tr>
@@ -1279,34 +1353,30 @@ Qwen3 30B-A3B (MoE) @ q8, 32,768 ctx, concurrency 8
 <h3>What to change, and where production diverged</h3>
 <p><code>onpar advise</code> ranks the changes worth making. Feed it what you have actually
   observed with the <code>--seen-*</code> flags and it compares the plan against reality.</p>
-<pre><span class="u">$ onpar advise --context 32k --concurrency 8 --ttft-ms 400 \</span>
-<span class="u">    --seen-concurrency 31 --seen-kv-utilisation 0.97</span>
+<pre><span class="u">$ onpar advise --context 32k --concurrency 8 --ttft-ms 400 --seen-concurrency 31 --seen-kv-utilisation 0.97</span>
 
   M4 Max · mlx
 
   <span class="k">PRODUCTION DIVERGED FROM THE PLAN</span>
 
   <span class="r">[high]</span> Re-plan for concurrency 31.
-    <span class="c">because:</span> the plan assumes 8 in-flight requests; production is running 31. KV
-             cache, batch limits and the speculative decision were all derived from
-             the smaller number.
-    <span class="c">expect:</span>  settings that match the traffic. At this concurrency the current plan
-             is describing a different deployment.
+    <span class="c">because:</span> the plan assumes 8 in-flight requests; production is running 31. KV cache, batch limits and
+    the speculative decision were all derived from the smaller number.
+    <span class="c">expect:</span>  settings that match the traffic. At this concurrency the current plan is describing a
+             different deployment.
 
   <span class="r">[high]</span> Reduce context or concurrency before the cache starts evicting.
-    <span class="c">because:</span> KV cache is at 97% at peak. Past full, the scheduler preempts requests,
-             and the symptom is latency variance rather than an error anyone can grep
-             for.
+    <span class="c">because:</span> KV cache is at 97% at peak. Past full, the scheduler preempts requests, and the symptom is
+    latency variance rather than an error anyone can grep for.
     <span class="c">expect:</span>  stable tail latency instead of intermittent preemption.
 
   <span class="k">WORTH CHANGING</span>
 
   <span class="r">[high]</span> Measure prefix sharing before accepting this plan.
-    <span class="c">because:</span> prefix_sharing is 0.00, so prefix reuse is off. An agent or chat
-             deployment with a fixed system prompt is commonly 0.8+, and that prefix
-             is being recomputed on every request.
-    <span class="c">expect:</span>  if sharing is real, a large cut in prefill cost — the saving scales with
-             the shared fraction. Estimate, not measured: measure it.</pre>
+    <span class="c">because:</span> prefix_sharing is 0.00, so prefix reuse is off. An agent or chat deployment with a fixed
+    system prompt is commonly 0.8+, and that prefix is being recomputed on every request.
+    <span class="c">expect:</span>  if sharing is real, a large cut in prefill cost — the saving scales with the shared
+             fraction. Estimate, not measured: measure it.</pre>
 <p>Every item carries its <em>because</em> and its <em>expect</em>. Estimates pick the candidates;
   measurement decides — which is what <code>--seen-*</code> is for, and why nothing here claims a
   speed-up it has not been shown. <strong>It exits nonzero when production has diverged</strong> and
@@ -1314,8 +1384,8 @@ Qwen3 30B-A3B (MoE) @ q8, 32,768 ctx, concurrency 8
 
 <h2 id="gateway">Gateway &amp; routing <span class="pill live">LIVE</span></h2>
 <p>An OpenAI-compatible proxy that streams through without buffering, meters tokens in flight, and
-  can mirror traffic to a candidate model that is scored but never served.</p>
-<pre><span class="u">$ export OPENAI_BASE_URL=http://localhost:4000/v1</span>   <span class="c"># the whole integration</span></pre>
+  can mirror traffic to a candidate model whose replies are timed but never served.</p>
+<pre><span class="u">$ export OPENAI_BASE_URL=http://127.0.0.1:8787/v1</span>   <span class="c"># the whole integration</span></pre>
 <div class="tablewrap"><table>
   <thead><tr><th>Phase</th><th>Serves</th><th>Mirrors</th></tr></thead>
   <tbody>
@@ -1325,7 +1395,7 @@ Qwen3 30B-A3B (MoE) @ q8, 32,768 ctx, concurrency 8
     <tr><td><code>cut</code></td><td>candidate</td><td>—</td></tr>
   </tbody>
 </table></div>
-<p>The local console at <code>http://localhost:4000</code> shows request volume, per-backend rollup,
+<p>The local console at <code>http://127.0.0.1:8787</code> shows request volume, per-backend rollup,
   p95 latency, and shadow outcomes — including an explicit warning when the candidate is failing,
   because a rollout gated on evidence that isn't arriving would otherwise stall silently.</p>
 <div class="note">
@@ -1390,11 +1460,11 @@ Qwen3 30B-A3B (MoE) @ q8, 32,768 ctx, concurrency 8
 <span class="u">onpar cache</span>        what the engines downloaded, and what to evict
   pin / unpin REPO     never evict this one
   evict --budget 200G  show what would go; needs --yes to delete anything
-<span class="u">onpar ui</span>           launch the local workbench
+<span class="u">onpar ui</span>           open the local app in your browser: explore, deploy, optimize, use, prove
 <span class="u">onpar api</span>          crew runs over HTTP for a host platform; no open mode, moves no traffic
   --tokens FILE        who may call: token digests, each with a tenant and a role
   token                print a new token once, and the entry to paste into that file
-<span class="u">onpar desktop</span>      install a double-clickable launcher
+<span class="u">onpar desktop</span>      add the app to macOS, with its own window
 
 <span class="c">## trust</span>
 <span class="u">onpar observe</span>       capture your traffic through a local proxy; redacted before disk
@@ -1414,6 +1484,7 @@ Qwen3 30B-A3B (MoE) @ q8, 32,768 ctx, concurrency 8
   --load 1,4,16        concurrent streams: latency percentiles and goodput per level
   --requests N         requests per level; --slo-ttft-ms and --slo-itl-ms set what counts as good
 <span class="u">onpar migrate</span>       one step of the migration per run; --status says where it is
+  --gateway URL        take the stage and health from a running gateway
 <span class="u">onpar receipt</span>       render or verify a migration receipt
 <span class="u">onpar brief RECEIPT</span> one self-contained page for whoever signs off; what is unproven first
   --out FILE           write the page here instead of stdout
@@ -1443,7 +1514,8 @@ report.commercially_clean()   <span class="c"># permissive licence AND verified 
 <h2 id="mcp">MCP &amp; agents <span class="pill live">LIVE</span></h2>
 <pre><span class="u">$ onpar-mcp</span>   <span class="c"># JSON-RPC 2.0 over stdio, zero dependencies</span>
 
-  tools: onpar_fit · onpar_explain · onpar_catalog</pre>
+  tools: onpar_fit · onpar_where · onpar_explain · onpar_catalog · onpar_build · onpar_advise
+         onpar_distill · onpar_prove · onpar_receipt · onpar_guard · onpar_learn</pre>
 <div class="note">
   <p><b>Read-only by design.</b> <code>cutover_advance</code> and <code>deploy_apply</code> are not
   exposed, and a test asserts no tool name contains <em>cutover</em>, <em>apply</em>, <em>deploy</em>,
@@ -1453,11 +1525,11 @@ report.commercially_clean()   <span class="c"># permissive licence AND verified 
 
 <h2 id="arch">Architecture</h2>
 <figure>
-  <img src="../assets/e2e.svg" alt="End-to-end: request path through the gateway and the control loop that decides what it may hit">
+  <img src="../assets/e2e.svg" alt="End to end: the request path through the gateway, the loop that decides what it may reach, and the rollback the gateway makes by itself">
   <figcaption>Purple is the live request; green is the control loop. They never cross.</figcaption>
 </figure>
 <figure>
-  <img src="../assets/architecture.svg" alt="Thin datapath gateway, multi-model fleet, control plane, weights registry and local store">
+  <img src="../assets/architecture.svg" alt="The surfaces, the control plane, the capture gateway, the engines and the local files">
   <figcaption>The datapath is deliberately thin. Everything expensive happens off it.</figcaption>
 </figure>
 <p>Rust for the datapath and weights path — no GC pauses against a p95 budget, and explicit accounting

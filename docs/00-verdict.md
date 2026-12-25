@@ -1,6 +1,6 @@
 # Verdict: build vs. buy vs. don't
 
-**Date:** 2026-07-27 · **Status:** decided, and built (refreshed 2026-11-01 against 1.3.4) · **Author:** research pass 1
+**Date:** 2026-07-27 · **Status:** decided, and built (refreshed 2026-12-25 against 1.7.0) · **Author:** research pass 1
 
 You asked: *do I need this, or does it already exist?* Honest answer in three parts.
 
@@ -14,7 +14,7 @@ You asked: *do I need this, or does it already exist?* Honest answer in three pa
 | High-perf inference engine | vLLM, SGLang, TensorRT-LLM, LMDeploy | **Don't build.** You will never beat these. |
 | Speculative decoding / EAGLE-3 | Already shipped *inside* vLLM (`--speculative-config`), SGLang (`--speculative-algorithm EAGLE3`), and mlx-lm 0.21 | **Don't build. Configure it.** |
 | KV-cache-aware routing | [Gateway API Inference Extension](https://github.com/kubernetes-sigs/gateway-api-inference-extension) + llm-d Endpoint Picker. 3× output tok/s, 2× TTFT reduction, measured. | **Don't build. Adopt it.** |
-| Local one-click LLM | Ollama, LM Studio, Jan, GPT4All | **Don't build.** Ollama has 4,500+ models and a daemon. |
+| Local one-click LLM | Ollama, LM Studio, Jan, GPT4All | **Don't build a chat app.** Ollama has 4,500+ models and a daemon. onpar's app sizes, starts and measures a model ([ADR-0032](adr/0032-the-desktop-app-is-a-control-room-not-a-chat-product.md)). |
 | Multi-provider gateway | LiteLLM (self-host), OpenRouter, Portkey | **Don't build the multi-provider transport.** Solved. The gateway we ship is a thin capture datapath, not a router. |
 | Eval harness | lm-eval-harness, Inspect AI, promptfoo, DeepEval | **Don't build the benchmark runner.** We own the part they lack: grading on your own captured traffic. |
 | Chat UI / RAG | Open WebUI, AnythingLLM, Dify (140K stars) | **Don't build.** |
@@ -90,13 +90,16 @@ It also means: **you can dogfood the whole loop locally**, with 128 GB of unifie
 
 The reframe shipped as the seven-stage loop: observe, distill, fit, prove, deploy, cut over, guard.
 
-- **Size it.** `onpar fit` sizes every catalogue model on the host and gets MoE totals, GQA `kv_heads` and MLA `kv_lora_rank` right. Throughput is a roofline estimate, not measured.
+- **Size it.** `onpar fit` sizes every catalogue model on the host and gets MoE totals, GQA `kv_heads` MLA `kv_lora_rank` and hybrid attention right. Weights are counted at the precision the engine loads ([ADR-0031](adr/0031-weights-are-sized-at-the-precision-the-engine-loads.md)). Throughput is a roofline estimate, not measured.
 - **Tune it.** `onpar build` sets thirteen knobs per engine and gives each one a reason.
 - **Prove it.** `onpar prove` grades candidates on your captured traffic, with Wilson intervals, a disclosed judge and measured judge bias. Agentic traffic is replayed per step and per session ([ADR-0020](adr/0020-agentic-evals-replay-the-step-not-the-prompt.md)). `onpar label` has a human grade the judge, blind.
-- **Move it.** `onpar migrate` runs shadow, canary and rollback. Nothing but shadow mode authorises a cutover. A judge alone never promotes.
+- **Move it.** `onpar migrate` proposes each step from shadow to canary to cut, and a person applies it. The gateway rolls back by itself on errors or latency ([ADR-0030](adr/0030-the-gateway-rolls-back-on-its-own-health-and-nothing-else.md)). Nothing but shadow mode authorises a cutover. A judge alone never promotes.
+- **See it.** `onpar ui` is the same functions in a window.
 - **Learn it.** `onpar learn` teaches 36 lessons in five tracks on the host's own numbers. `onpar doctor` says what is installed and what to run next.
 
 The datapath is in the request path only while migrating ([ADR-0015](adr/0015-in-the-path-only-while-migrating.md)).
+
+The CUDA half has since run: vLLM and SGLang served from onpar's commands on NVIDIA GPUs on 2026-12-25 ([runs](guide/_runs/aws-second-run-2026-12-25/)). The proof half has not met production traffic ([GA readiness](95-ga-readiness.md)).
 
 ---
 

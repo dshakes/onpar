@@ -1,6 +1,6 @@
 # onpar — pitch
 
-Market data is dated 31 Oct 2026. Sources are in the [landscape](10-landscape.md). Product claims are what `main` does on 2026-12-24. The latest release, 1.6.0, includes the crew, the use cases and the 28-model catalogue.
+Market data is dated 31 Oct 2026. Sources are in the [landscape](10-landscape.md). Product claims are what release 1.7.0 does, checked on 2026-12-25.
 
 ---
 
@@ -38,12 +38,13 @@ Agents make this harder and more valuable. An agent request is one step in a loo
 
 Seven stages, one loop: observe, distill, fit, prove, deploy, cut over, guard.
 
-- **Size it.** `onpar fit` sizes all 28 catalogue models on the host. It handles MoE totals, GQA `kv_heads`, MLA `kv_lora_rank` and hybrid attention. Throughput is a roofline estimate, not measured.
-- **Serve it.** `onpar build` and `onpar run` pick the engine for the silicon and emit native config. Seven engines have adapters: vLLM, vLLM-TPU, SGLang, llm-d, llama.cpp, MLX and Ollama. The planner sets thirteen knobs and gives each a reason.
+- **Size it.** `onpar fit` sizes all 28 catalogue models on the host, at the precision the engine loads. It handles MoE totals, GQA `kv_heads`, MLA `kv_lora_rank` and hybrid attention. Throughput is a roofline estimate, not measured.
+- **Serve it.** `onpar build` and `onpar run` pick the engine for the silicon and emit native config. Seven engines have adapters: vLLM, vLLM-TPU, SGLang, llm-d, llama.cpp, MLX and Ollama. The planner sets thirteen knobs and gives each a reason. On an NVIDIA L40S, vLLM started from the printed command and held 1,006 output tokens a second across 32 streams ([run](guide/_runs/aws-l40s-2026-12-25/10-load.txt)).
 - **Capture it.** A Rust gateway records OpenAI chat, OpenAI Responses and Anthropic Messages as one record. Redaction runs before persistence and fails closed. Storage is XChaCha20-Poly1305. Measured overhead is +0.07 ms at p95 against a 15 ms budget.
 - **Prove it.** `onpar prove` uses Wilson intervals. The judge is disclosed, with position and length bias measured. `onpar label` has a human grade the judge, blind. Agentic traffic gets step replay, schema-validated tool arguments, tool-leak detection, Cohen's κ decision agreement and whole-session replay from the recording. A miss stops the run. It never makes a live tool call.
-- **Move it.** `onpar migrate` runs shadow, canary and rollback. Nothing authorises a cutover except shadow mode.
+- **Move it.** `onpar migrate` proposes each step from shadow to canary to cut, and a person applies it. The gateway rolls back by itself when the open model errors or slows ([ADR-0030](adr/0030-the-gateway-rolls-back-on-its-own-health-and-nothing-else.md)). Nothing authorises a cutover except shadow mode.
 - **Ask for it.** `onpar crew "<goal>"` turns a sentence into a sized, configured, checked deployment. It never moves traffic ([ADR-0024](adr/0024-agents-propose-the-solver-disposes.md)).
+- **Use a window instead.** `onpar ui` turns a sentence into steps and runs each on a press. `onpar desktop` puts it in a macOS window ([ADR-0032](adr/0032-the-desktop-app-is-a-control-room-not-a-chat-product.md)).
 - **Learn it.** `onpar learn` teaches 36 lessons from first principles, using the host's own numbers. `onpar doctor` says what is installed and what to run next.
 
 The output is a content-addressed, local receipt (format v3) that re-verifies. Example from the README: $2,847 a month on an incumbent, 400 captures over 14 days, and a saving of $2,506–$2,530 a month (about 89%) on traffic proven at or above the 90% bar.
@@ -64,7 +65,7 @@ Deployment is an output, not the product.
 
 ## Why us
 
-- **Sizing is auditable.** `onpar fit` is built around the four errors in the [field guide](05-field-guide.md). Hybrid-attention figures were checked on llama.cpp ([ADR-0025](adr/0025-kv-grows-only-in-full-attention-layers.md)).
+- **Sizing is auditable.** `onpar fit` is built around the four errors in the [field guide](05-field-guide.md). Hybrid-attention figures were checked on llama.cpp ([ADR-0025](adr/0025-kv-grows-only-in-full-attention-layers.md)). The first GPU run proved the weights wrong, and the second proved the fix ([ADR-0031](adr/0031-weights-are-sized-at-the-precision-the-engine-loads.md)).
 - **Everything is auditable.** `explain()` returns the arithmetic for every number. Estimates are labelled estimates.
 - **The invariants are tests.** The eleven-tool MCP surface has no tool that can move production traffic, and adding one fails the build.
 - **It runs with no install.** `uvx --from onpar onpar fit` sizes your machine with zero dependencies.
@@ -98,7 +99,7 @@ Why incumbents will not follow: Kitaru (316 stars, Apache-2.0) replays sessions 
 1. **Door one: `uvx --from onpar onpar fit`.** No account, no config, no traffic. It prints what runs on your machine. That is the shareable artifact. The `--from` is required on every `uvx` line.
 2. **Door two: MCP.** `onpar-mcp` gives Claude Code and Cursor eleven read-only tools. An agent can size, explain, advise, prove and read a receipt. A human pushes the button.
 3. **Door three: bare `onpar`.** A conversation that asks one question at a time and only when it changes the plan. In CI it is a usage error, exit 2.
-4. **Then the loop.** `pip install onpar onpar-gateway onpar-core` adds capture and proof. `npx onpar-cli@1.6.0 fit` covers JavaScript teams. `onpar learn` and the docs-site memory lab teach the model of inference that makes the verdict legible.
+4. **Then the loop.** `pip install onpar onpar-gateway onpar-core` adds capture and proof. `npx onpar-cli@1.7.0 fit` covers JavaScript teams. `onpar learn` and the docs-site memory lab teach the model of inference that makes the verdict legible.
 
 The gateway is in the request path only while migrating ([ADR-0015](adr/0015-in-the-path-only-while-migrating.md)). It is a datapath, not a load balancer.
 
@@ -129,9 +130,9 @@ Pricing anchors to spend migrated, not seats. The north-star metric is dollars o
 
 ## Status
 
-**Beta, built in the open.** Version 1.6.0. 3530 tests (3182 Python, 348 Rust). 32 ADRs. All three distributions are on PyPI (registry check at 1.6.0, see GA readiness). See [GA readiness](95-ga-readiness.md) for the ranked blockers.
+**Beta, built in the open.** Version 1.7.0. 3530 tests (3182 Python, 348 Rust). 32 ADRs. All three distributions are on PyPI. See [GA readiness](95-ga-readiness.md) for the ranked blockers.
 
-Nothing in the repo records a run on a datacenter GPU or on a real cluster.
+onpar has served models on an NVIDIA L40S, an L4 and four L4s in a real Kubernetes cluster, on one day ([runs](guide/_runs/aws-second-run-2026-12-25/)). It has not run on AMD, Intel or TPU hardware, or routed with llm-d.
 
 **Biggest open risk, stated plainly:** `observe` has not yet been run against real production traffic. The invariants are tested. The live run is the next proof, and it needs a real upstream and a willing team.
 
@@ -139,4 +140,4 @@ Nothing in the repo records a run on a datacenter GPU or on a real cluster.
 
 ## The 30-second version
 
-> Open models are good enough for some of your workload. Nobody switches because nobody can prove which part. onpar captures your real traffic, replays it step by step against open candidates, and returns a content-addressed receipt with intervals, a disclosed judge and a stated bar. It sizes the hardware, writes native serving config for seven engines, and moves traffic across behind shadow mode with a rollback button. Try it with one command: `uvx --from onpar onpar fit`.
+> Open models are good enough for some of your workload. Nobody switches because nobody can prove which part. onpar captures your real traffic, replays it step by step against open candidates, and returns a content-addressed receipt with intervals, a disclosed judge and a stated bar. It sizes the hardware, writes native serving config for seven engines, and moves traffic across behind shadow mode. If the open model fails, traffic goes back by itself. Try it with one command: `uvx --from onpar onpar fit`.

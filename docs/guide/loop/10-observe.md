@@ -52,7 +52,7 @@ would become a cluster in your eval set whose baseline answer is empty.
   `https://api.openai.com/v1`.
 - `--port N` sets the listening port. The default is 8787.
 - `--candidate URL` mirrors each request to a second backend, such as an open
-  model you started with `onpar run`. Its replies are scored, never served.
+  model you started with `onpar run`. Its replies are timed, never served and not scored.
   This is shadow mode, and it is the only thing that can later authorise moving
   traffic.
 - `--capture PATH` moves the log from `~/.onpar/captures.log`.

@@ -1,6 +1,6 @@
 # Competitive landscape
 
-**Dated 23 Dec 2026.** The 23 Dec pass added rightmodeler, llmfit, the agentic operators in section 6 and LM Studio's current feature list, from the linked pages. It did not re-check anything else. In the rest of the page, stars, release tags and release dates come from the GitHub API on that day, and ownership changes were checked at the acquirer's or the project's own page. Pricing, feature notes, the coverage matrix and the agentic-era section are from the 31 Oct 2026 scan and were not re-checked. Pricing is from the vendor page where one exists, otherwise a third-party tracker (marked 3P). onpar itself: v1.5.7; 1 star on 16 Dec.
+**Dated 23 Dec 2026.** The 23 Dec pass added rightmodeler, llmfit, the agentic operators in section 6 and LM Studio's current feature list, from the linked pages. It did not re-check anything else. In the rest of the page, stars, release tags and release dates come from the GitHub API on that day, and ownership changes were checked at the acquirer's or the project's own page. Pricing, feature notes, the coverage matrix and the agentic-era section are from the 31 Oct 2026 scan and were not re-checked. Pricing is from the vendor page where one exists, otherwise a third-party tracker (marked 3P). onpar itself: v1.7.0; 1 star on 25 Dec.
 
 **The finding:** none of the five products in the matrix covers more than one of its six capabilities, and three cover none. The nearest on proof, [rightmodeler](https://github.com/rightmodeler/rightmodeler), is newer than the matrix. It replays recorded steps and can abstain, but it sizes no hardware and moves no traffic. No product on this page ships the whole path from your traffic to a statistical verdict to a rollback.
 
@@ -82,7 +82,7 @@ LM Studio is more than a desktop model browser, as of 23 Dec:
 - [Bionic](https://lmstudio.ai/blog/introducing-lm-studio-bionic), an agent for code and documents with sandboxed projects, checkpoints and remote control (Jul 2026).
 - [Free, with Bionic+ at $20 and Pro at $100 a month](https://lmstudio.ai/pricing). Its [enterprise page](https://lmstudio.ai/enterprise) lists team organisations, SSO and SOC 2 Type 2, which is the vendor's claim.
 
-It is far better than onpar at chat, model browsing and running a model on a desktop, and onpar builds none of that. The pages read on 23 Dec show no proof against your incumbent on your own traffic, no statistical gate, no shadow or canary and no fleet sizing. Those are what onpar is for.
+It is far better than onpar at chat, model browsing and running a model on a desktop, and onpar does not compete there. Its app starts and measures a model and has a test bench, not a chat ([ADR-0032](adr/0032-the-desktop-app-is-a-control-room-not-a-chat-product.md)). The pages read on 23 Dec show no proof against your incumbent on your own traffic, no statistical gate, no shadow or canary and no fleet sizing. Those are what onpar is for.
 
 ## 5. Fit calculators
 
@@ -113,9 +113,7 @@ These tools choose or tune a serving setup. None of the pages read on 23 Dec sho
 | [dstack presets](https://dstack.ai/blog/presets/) (preview) | Your own `claude` or `codex` CLI [runs tuning trials](https://dstack.ai/docs/concepts/presets/) on your fleet, under limits you set, and may patch the engine | No model-quality gate found in the [source](https://github.com/dstackai/dstack) read on 23 Dec. Throughput figures come from the agent's own report | Measured tuning loop on real GPUs. `onpar crew` sizes and plans, and runs no trials |
 | [Modal Auto Endpoints](https://modal.com/blog/introducing-auto-endpoints) | One command creates a hosted endpoint from a recipe, with metrics and visible code | Hosted only. No comparison against your incumbent found. A self-improving loop is described as the goal | A running endpoint with no hardware of your own. onpar hosts no inference |
 | [NVIDIA AIConfigurator](https://github.com/ai-dynamo/aiconfigurator) | A deterministic [performance model plus search](https://arxiv.org/abs/2601.06288) over serving configs. No LLM | Predictions, not measurements. The repo is maintenance-only and points to [AISimulate](https://github.com/ai-dynamo/aisimulate) | Searches configurations in a performance model. onpar's throughput figure is a memory-bandwidth roofline |
-| [GPUStack](https://github.com/gpustack/gpustack) v2.3.1 | A self-hosted GPU cluster manager whose Auto Tune finds peak or SLO-bound load. An [Assistant](https://github.com/gpustack/gpustack/blob/main/docs/user-guide/assistant.md), documented on `main` and not in a release, diagnoses and proposes deploys behind a confirmation card | No output comparison or traffic proof found | Cluster management, and identity-scoped tool calls in the unreleased Assistant. onpar has no authentication or RBAC |
-
----
+| [GPUStack](https://github.com/gpustack/gpustack) v2.3.1 | A self-hosted GPU cluster manager whose Auto Tune finds peak or SLO-bound load. An [Assistant](https://github.com/gpustack/gpustack/blob/main/docs/user-guide/assistant.md), documented on `main` and not in a release, diagnoses and proposes deploys behind a confirmation card | No output comparison or traffic proof found | Cluster management, and identity-scoped tool calls in the unreleased Assistant. onpar has two roles on its job API and no user accounts or SSO |
 
 ---
 

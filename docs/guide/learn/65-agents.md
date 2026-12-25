@@ -21,7 +21,7 @@ default nobody stated) or `measured` (timed on a server).
 
 ## One worked example
 
-Run on 2026-12-23 on an Apple M4 Max with 128 GB. This is an excerpt: the list of models that fit, the technique lists and the run log path are left out.
+Run on 2026-12-25 on an Apple M4 Max with 128 GB. This is an excerpt: the list of models that fit, the technique lists and the run log path are left out.
 
 ```text
 $ onpar crew "a support agent with tool calls for 20 people"
@@ -46,7 +46,7 @@ $ onpar crew "a support agent with tool calls for 20 people"
   TUNER
     engine             mlx
       Apple silicon: the CUDA engines cannot run here at all. MLX has the better batching story of the two Metal options.
-    settings           context_length = 32768, max_concurrent = 32, prefill_chunk = 2048, prefix_reuse = True, speculative = eagle3, memory_fraction = 0.86, tool_calling = Qwen/Qwen3.5-122B-A10B, thinking = False, quantization = q4
+    settings           context_length = 32768, max_concurrent = 32, prefill_chunk = 2048, prefix_reuse = True, speculative = eagle3, memory_fraction = 0.87, tool_calling = Qwen/Qwen3.5-122B-A10B, thinking = False, quantization = q4
       `onpar run` turns these into the engine's own flags and checks they fit
     (not expressed) context_length: mlx_lm.server takes no context-length flag; context is bounded by the model config and by unified memory
     (not expressed) speculative: --draft-model needs a draft model repo (org/name), not 'eagle3'; mlx has no method-name speculative flag

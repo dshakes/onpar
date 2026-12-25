@@ -37,13 +37,25 @@ the one command to run next. This is a real run:
 Every stage after this one refuses to start without the piece it needs, and
 says which. You will not find out at the end that something was missing.
 
+## Or use the app
+
+```bash
+onpar ui          # opens in your browser
+onpar desktop     # macOS: builds onpar.app with its own window
+```
+
+You type what you want, it shows the steps and the command behind each, and it runs
+one when you press it. It answers only on your machine. The window is compiled on
+your Mac by `swiftc`, from the Xcode command-line tools; without them the app opens
+your browser. It has not been checked on Windows or Linux.
+
 ## Pin a build
 
 The commands above fetch the newest release. When a build has to stay put:
 
 ```bash
-uvx --from onpar==1.4.0 onpar fit
-npx onpar-cli@1.4.0 fit
+uvx --from onpar==1.7.0 onpar fit
+npx onpar-cli@1.7.0 fit
 ```
 
 `onpar version` prints the installed version from its metadata, and

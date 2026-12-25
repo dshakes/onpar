@@ -108,10 +108,10 @@ Both limits are set in `src/onpar/measure.py`. This run failed the load check:
 
 <!-- run: measure -->
 
-The samples spread by 6.7%, inside the 20% limit. The load was 1.49 per core
-before the samples and 2.05 after, over the 0.80 limit. So the output says
+The samples spread by 0.4%, well inside the 20% limit. The load was 1.44 per core
+before the samples and 1.41 after, over the 0.80 limit. So the output says
 `NOT A MEASUREMENT`, names the busy processes, and keeps the roofline estimate.
-The 35 tok/s median is not this model's speed. It is what one request got on a
+The 89 tok/s median is not this model's speed. It is what one request got on a
 busy machine, and `measure` exits 1 rather than let it be trusted later.
 
 The roofline on that output is 119 tok/s, not the 60 tok/s that `run` prints.

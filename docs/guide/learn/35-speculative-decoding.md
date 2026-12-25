@@ -51,12 +51,12 @@ for n in (8, 17):
 PY
 ```
 
-Run on 2026-12-23 on an Apple M4 Max with 128 GB:
+Run on 2026-12-25 on an Apple M4 Max with 128 GB:
 
 ```text
 --- 8 requests
-vllm serve meta-llama/Llama-3.1-8B-Instruct --max-model-len 32768 --max-num-seqs 32 --enable-chunked-prefill --max-num-batched-tokens 2048 --disable-prefix-caching --speculative-config {"method":"dflash","model":"z-lab/LLaMA3.1-8B-Instruct-DFlash-UltraChat","num_speculative_tokens":9} --kv-cache-dtype fp8_e4m3 --gpu-memory-utilization 0.66
-why: a dflash drafter trained for this model is published (z-lab/LLaMA3.1-8B-Instruct-DFlash-UltraChat), and its 2.1 GB of weights fit in the 30.4 GB the sizing leaves free. Published speedups were measured on other hardware: benchmark it on against off before keeping it.
+vllm serve meta-llama/Llama-3.1-8B-Instruct --max-model-len 32768 --max-num-seqs 32 --enable-chunked-prefill --max-num-batched-tokens 2048 --disable-prefix-caching --speculative-config {"method":"dflash","model":"z-lab/LLaMA3.1-8B-Instruct-DFlash-UltraChat","num_speculative_tokens":9} --kv-cache-dtype fp8_e4m3 --gpu-memory-utilization 0.77
+why: a dflash drafter trained for this model is published (z-lab/LLaMA3.1-8B-Instruct-DFlash-UltraChat), and its 2.1 GB of weights fit in the 22.3 GB the sizing leaves free. Published speedups were measured on other hardware: benchmark it on against off before keeping it.
 --- 17 requests
 vllm serve meta-llama/Llama-3.1-8B-Instruct --max-model-len 32768 --max-num-seqs 34 --enable-chunked-prefill --max-num-batched-tokens 2048 --disable-prefix-caching --kv-cache-dtype fp8_e4m3 --gpu-memory-utilization 0.95
 why: concurrency 17 is above 16: there is no spare compute for the draft pass, and published EAGLE numbers turn negative around batch 32.

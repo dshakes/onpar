@@ -2,7 +2,7 @@
 
 How the founding ADRs and every named capability were planned to be built. Milestones are ordered so each one **ships something usable** and each one **de-risks the next**.
 
-**Status refreshed 2026-12-24 (1.6.0).** Each milestone now says what was built. Where the plan was overtaken, it says what replaced it. "Done when" lines are the original targets, not claims that they were met. [GA readiness](95-ga-readiness.md) lists what is unverified.
+**Status refreshed 2026-12-25 (1.7.0).** Each milestone now says what was built. Where the plan was overtaken, it says what replaced it. "Done when" lines are the original targets, not claims that they were met. [GA readiness](95-ga-readiness.md) lists what is unverified.
 
 Traceability matrix at the bottom — every capability you've named maps to a milestone. Nothing is dropped.
 
@@ -32,10 +32,11 @@ src/onpar/               PYTHON: control plane and CLI
   distill/               cluster · shape · name · trajectory · importers
   prove/                 collect · graders · judge · equivalence · stats · gate
                          noise · agentic · replay · receipt · label · cost · flips
-  migrate · guard · watch                              cutover and after
+  migrate · gateway_read · guard · watch               cutover and after
   crew · api · events    agents and the job API
   k8s/                   controller · nodes · reconcile
-  cli · sdk · mcp · session · ui · learn               surfaces
+  cli · sdk · mcp · session · learn                    surfaces
+  ui · app · desktop · workbench.* · shell.swift       the app
 ```
 
 The planned `weights/`, `hw/`, `catalog/`, `tune/`, `box/`, `gateway/`, `capture/` and `cutover/` folders inside `onpar-core` were not built that way. The table above is what exists.
@@ -69,7 +70,7 @@ If an engine-specific type ever escapes `Runtime`, portability is gone and dogfo
 ## Milestones
 
 ### M0 · Hardware + catalogue *(2 wks — restored by [ADR-0008](adr/0008-build-from-scratch.md))*
-**Status:** built, in Python (`hardware.py`, `catalog.py`, `fit.py`). 28 models. Sizing on a datacenter GPU is unverified.
+**Status:** built, in Python (`hardware.py`, `catalog.py`, `fit.py`). 28 models, 48 hardware profiles. Weights are sized at the precision the engine loads ([ADR-0031](adr/0031-weights-are-sized-at-the-precision-the-engine-loads.md)), checked on NVIDIA L40S and L4. AMD, Intel and TPU are unverified.
 
 Detection across Apple / NVIDIA / AMD / Intel / CPU: memory, bandwidth, device count, backend. Catalogue with geometry, quant availability, licences. Bandwidth-roofline throughput estimation, **labelled as an estimate until a benchmark replaces it**.
 
@@ -89,7 +90,7 @@ Nothing downstream can run without local weights.
 **Done when:** `onpar pull glm-5.2 --quant q4` resumes after `^C`, verifies, and a second box reuses the cache.
 
 ### M2 · Runtimes — the Protocol and six backends *(3 wks)*
-**Status:** built. Adapters for seven engines in `engines.py`; the Rust trait covers vLLM, SGLang and llm-d. `onpar run` launches local engines. Not run on a CUDA box.
+**Status:** built. Adapters for seven engines in `engines.py`; the Rust trait covers vLLM, SGLang and llm-d. `onpar run` launches local engines. vLLM and SGLang have served on NVIDIA GPUs from its command. llm-d has not.
 
 - `Runtime` trait + `Feasibility`/`RuntimePlan`/`Endpoint` types
 - CUDA: **vLLM**, **SGLang**; multi-node: **llm-d** + GAIE `InferencePool`
@@ -161,7 +162,7 @@ Nothing downstream can run without local weights.
 **Longest milestone, deliberately.** Budget more time for grader calibration than for code.
 
 ### M9 · Cutover *(4 wks)*
-**Status:** built (`prove/gate.py`, `migrate.py`, the gateway's `control.rs`), without the TUI cockpit. No real cutover has been run.
+**Status:** built (`prove/gate.py`, `migrate.py`, the gateway's `control.rs`), without the TUI cockpit. The gateway rolls back by itself on errors or latency, not on an eval regression ([ADR-0030](adr/0030-the-gateway-rolls-back-on-its-own-health-and-nothing-else.md)). No real cutover has been run.
 
 Shadow → quality-gated canary → cut, auto-rollback `<10s` on **eval** regression, hybrid per-cluster routing, TUI cockpit.
 
@@ -171,7 +172,7 @@ Shadow → quality-gated canary → cut, auto-rollback `<10s` on **eval** regres
 Release watcher → auto re-prove on your set → promotion proposal with cost/quality delta. Also catches regressions from your own prompt changes.
 
 ### ‖ Surfaces *(continuous, not a phase)*
-**Status:** CLI, Python SDK, `onpar-mcp`, the `onpar ui` workbench, and since 1.6.0 `onpar crew` and `onpar api`. No TUI and no TypeScript SDK.
+**Status:** CLI, Python SDK, `onpar-mcp`, since 1.6.0 `onpar crew` and `onpar api`, and since 1.7.0 the app (`onpar ui`, and `onpar desktop` on macOS). No TUI and no TypeScript SDK.
 
 CLI from day one · TUI at M3 · web console at M8 (the matrix needs pixels) · MCP server at M4 · Python + TypeScript SDKs at M5.
 

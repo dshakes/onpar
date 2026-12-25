@@ -7,4 +7,4 @@ $ onpar observe --upstream https://api.openai.com/v1 --port 8788
   listening http://127.0.0.1:8788
   point your base_url at http://127.0.0.1:8788/v1 and nothing else changes.
 
-# recorded 2026-12-24 on M4 Max · 128 GB · onpar 1.6.0 (startup only, stopped after four seconds; no request was sent)
+# recorded 2026-12-25 on M4 Max · 128 GB · onpar 1.7.0 (startup only, stopped after four seconds; no request was sent)

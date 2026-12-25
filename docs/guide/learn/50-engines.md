@@ -8,10 +8,10 @@ and the names of their settings.
 
 | Engine | What onpar uses it for |
 |---|---|
-| vLLM | the default on NVIDIA and AMD; also the TPU path (`vllm-tpu`) |
+| vLLM | the default on NVIDIA and AMD Instinct; also the TPU path (`vllm-tpu`) |
 | SGLang | NVIDIA, when at least 55% of prompt tokens are shared |
 | llm-d | NVIDIA, batch work at 64 requests or more. It is a Kubernetes control plane that schedules vLLM pods |
-| llama.cpp | Apple silicon, one to three requests or when output must match a schema. Reads GGUF files |
+| llama.cpp | Apple silicon, one to three requests or when output must match a schema. Also a machine with no GPU, Intel Arc and consumer Radeon cards. Reads GGUF files |
 | MLX | Apple silicon, four or more requests |
 | Ollama | configured by environment variables; the planner does not pick it on its own |
 
@@ -36,7 +36,7 @@ get a server that starts cleanly and runs slower.
 
 The same model and load, on two machines. First, this Mac:
 
-Run on 2026-12-23 on an Apple M4 Max with 128 GB:
+Run on 2026-12-25 on an Apple M4 Max with 128 GB:
 
 ```text
 $ onpar run qwen3-30b-a3b --concurrency 8 --dry-run
@@ -81,9 +81,11 @@ the engine's own command. It runs with onpar uninstalled.
 ## What is not verified
 
 Flag names come from engine documentation, source and, for some engines, the
-installed binary. That does not show that a generated vLLM, SGLang or llm-d
-command serves a model on a GPU. SGLang and llm-d are treated as
-NVIDIA-only here. Engines change their flags often, so check the `SOURCES`
+installed binary. On 2026-12-25 vLLM 0.35.0 and SGLang 1.0.1 served a model on an
+NVIDIA L40S from the command onpar printed
+([recordings](../_runs/aws-l40s-2026-12-25/)). No generated llm-d or vLLM-TPU command
+has been run, and nothing has run on AMD or Intel hardware. SGLang and llm-d are
+treated as NVIDIA-only here. Engines change their flags often, so check the `SOURCES`
 dates in `src/onpar/engines.py`.
 
 Next: [sharing one GPU](55-gpu-sharing.md).

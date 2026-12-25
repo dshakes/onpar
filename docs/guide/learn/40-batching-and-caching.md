@@ -29,12 +29,12 @@ published studies of coding agents found 90% or more of prompt tokens served
 from cache
 ([GitHub Copilot traces](https://www.microsoft.com/en-us/research/wp-content/uploads/2026/08/ghcp_traces-6.pdf),
 [TraceLab](https://arxiv.org/abs/2606.30560)). Your figure can differ.
-onpar does not measure it for you today. Take it from your engine's cache
-metrics or your provider's usage report.
+`onpar distill` estimates it from your captured traffic, as a lower bound. Your
+engine's cache metrics give the real figure once you serve.
 
 ## One worked example
 
-Run on 2026-12-23 on an Apple M4 Max with 128 GB:
+Run on 2026-12-25 on an Apple M4 Max with 128 GB:
 
 ```text
 $ onpar learn serving 6 --no-quiz
@@ -49,15 +49,15 @@ $ onpar learn serving 6 --no-quiz
   holds its own KV cache.
 
   Qwen3.5 122B-A10B (MoE) at q4, 32k context, 96.0 GB usable:
-    c=1   KV    0.8 GB  total   73.0 GB  fits               49 tok/s
-    c=8   KV    6.0 GB  total   78.3 GB  fits              231 tok/s
-    c=32  KV   24.0 GB  total   96.3 GB  DOES NOT FIT      382 tok/s
+    c=1   KV    0.9 GB  total   73.2 GB  fits               48 tok/s
+    c=8   KV    7.2 GB  total   79.4 GB  fits              212 tok/s
+    c=32  KV   28.7 GB  total  100.9 GB  DOES NOT FIT      332 tok/s
 
   tok/s is aggregate across the batch, roofline estimate, not measured.
-  The KV budget runs out at 31 requests (fit.max_concurrency).
+  The KV budget runs out at 26 requests (fit.max_concurrency).
   For MoE the batched figure is optimistic: experts diverge per request.
 
-  answer: No: 96.3 GB needed against 96.0 GB usable. The ceiling is 31.
+  answer: No: 100.9 GB needed against 96.0 GB usable. The ceiling is 26.
 ```
 
 Eight requests cost far less than eight machines. At 32 the caches no longer

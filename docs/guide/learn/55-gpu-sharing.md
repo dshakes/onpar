@@ -28,8 +28,11 @@ It does not add replicas together, because two of them can land on the same
 card. It also writes this note: memory is not isolated, so the size is safe
 only if you know what else runs there.
 
-The logic is in `src/onpar/k8s/nodes.py`, which the Kubernetes operator uses.
-It was not run against a cluster for this page.
+The logic is in `src/onpar/k8s/nodes.py`, which the Kubernetes operator uses. On
+2026-12-25 it read a real L40S split into four time slices: it planned against one
+card and printed the warning
+([recording](../_runs/aws-l40s-2026-12-25/31-plan-timesliced.txt)). No pod was
+placed on that node.
 
 ## What onpar does with each
 
@@ -44,9 +47,9 @@ It was not run against a cluster for this page.
 | KAI or Run:ai fractions | refuses. The default mode limits no memory, and the mode is not published on nodes |
 | labels that do not add up | refuses the node |
 
-The last three rows are in
-[ADR-0027](../../adr/0027-fractional-gpus-are-sized-by-the-request.md). None
-of them has run on a real cluster.
+The HAMi, DRA and KAI rows are in
+[ADR-0027](../../adr/0027-fractional-gpus-are-sized-by-the-request.md). Those
+three and MIG have not run on a real cluster.
 
 One more trap: the memory label is documented in MiB, and some versions write
 bytes. onpar infers the unit from the size of the number and says so.

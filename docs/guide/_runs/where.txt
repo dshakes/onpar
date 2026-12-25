@@ -4,30 +4,58 @@ $ onpar where qwen3-30b-a3b --context 32k
   Qwen3 30B-A3B (MoE) · 30.5B (3.3B active, MoE) · Apache-2.0 OK
   at 32,768 context, concurrency 1
 
-  hardware                  quant     total  ~tok/s    $/hr   $/Mtok
-  ------------------------------------------------------------------
-  NVIDIA RTX 5090           q4        21.8G     254    0.55     0.60
-  NVIDIA L40S               q8        35.2G      95    0.80     2.33
-  NVIDIA A100 40 GB         q8        35.2G     172    1.10     1.78
-  NVIDIA A100 80 GB         q8        35.2G     225    1.80     2.22
-  AMD MI300X 192 GB         q8        35.2G     585    2.50     1.19
-  NVIDIA H100 80 GB SXM     q8        35.2G     370    2.90     2.18
-  NVIDIA H200 141 GB        q8        35.2G     530    3.60     1.89
-  NVIDIA B200 192 GB        q8        35.2G     883    5.50     1.73
-  2× NVIDIA H100            q8        35.2G     684    5.80     2.35
-  TPU v5e (8 chips)         q8        35.2G     659    9.60     4.05
-  4× NVIDIA H100            q8        35.2G    1313   11.60     2.45
-  TPU v5p (4 chips)         q8        35.2G    1084   16.80     4.31
-  TPU v6e Trillium (8 chip  q8        35.2G    1257   21.60     4.77
-  8× NVIDIA H200            q8        35.2G    3683   28.80     2.17
-  Apple M3 Ultra 512 GB     q8        35.2G      90       -        -
-  Apple M4 Max 128 GB       q8        35.2G      60       -        -
-  Apple M4 Pro 48 GB        q8        35.2G      30       -        -
-  CPU only (64 GB DDR5)     q8        35.2G       7       -        - slow
+  hardware                  engine     quant     total  ~tok/s    $/hr   $/Mtok
+  -----------------------------------------------------------------------------
+  NVIDIA A100 80 GB         vllm       fp16      65.9G     208    1.80     2.41
+  AMD MI300X 192 GB         vllm       fp16      65.9G     389    2.50     1.79
+  NVIDIA H100 80 GB SXM     vllm       fp16      65.9G     341    2.90     2.36
+  NVIDIA H200 141 GB        vllm       fp16      65.9G     489    3.60     2.05
+  NVIDIA B200 192 GB        vllm       fp16      65.9G     815    5.50     1.88
+  2× NVIDIA H100            vllm       fp16      65.9G     631    5.80     2.55
+  TPU v5e (8 chips)         vllm-tpu   fp16      65.9G     438    9.60     6.09
+  4× NVIDIA H100            vllm       fp16      65.9G    1211   11.60     2.66
+  TPU v5p (4 chips)         vllm-tpu   fp16      65.9G     720   16.80     6.49
+  TPU v6e Trillium (8 chip  vllm-tpu   fp16      65.9G     835   21.60     7.19
+  8× NVIDIA H200            vllm       fp16      65.9G    3397   28.80     2.36
+  Apple M3 Ultra 512 GB     llama.cpp  q8        35.2G      90       -        -
+  Apple M4 Max 128 GB       llama.cpp  q8        35.2G      60       -        -
+  Apple M4 Max 64 GB        llama.cpp  q8        35.2G      60       -        -
+  Apple M4 Max 36 GB        llama.cpp  q4        21.8G      58       -        -
+  Apple M1 Max 64 GB        llama.cpp  q8        35.2G      44       -        -
+  Apple M2 Max 64 GB        llama.cpp  q8        35.2G      44       -        -
+  Apple M3 Max 48 GB        llama.cpp  q8        35.2G      44       -        -
+  Apple M4 Pro 48 GB        llama.cpp  q8        35.2G      30       -        -
+  Apple M2 Pro 32 GB        llama.cpp  q4        21.8G      28       -        -
+  AMD Ryzen AI Max+ 395 12  llama.cpp  q8        35.2G      28       -        -
+  NVIDIA DGX Spark          vllm       fp16      65.9G      28       -        -
+  Apple M3 Pro 36 GB        llama.cpp  q4        21.8G      21       -        -
+  Snapdragon X Elite 32 GB  llama.cpp  q4        21.8G      19       -        -
+  CPU only (64 GB DDR5)     llama.cpp  q8        35.2G       7       -        - slow
 
   WILL NOT RUN
-  NVIDIA L4                 short by 160 MB — weights fit, but KV at 32,768 ctx x1 does not
-  NVIDIA RTX 4090           short by 160 MB — weights fit, but KV at 32,768 ctx x1 does not
+  NVIDIA L4                 weights alone need 57 GB at fp16, 22 GB usable
+  NVIDIA RTX 4090           weights alone need 57 GB at fp16, 22 GB usable
+  NVIDIA RTX 5090           weights alone need 57 GB at fp16, 29 GB usable; fits at q4 with --engine llama.cpp
+  NVIDIA L40S               weights alone need 57 GB at fp16, 43 GB usable; fits at q8 with --engine llama.cpp
+  NVIDIA A100 40 GB         weights alone need 57 GB at fp16, 36 GB usable; fits at q8 with --engine llama.cpp
+  NVIDIA RTX 3060 12 GB     weights alone need 57 GB at fp16, 11 GB usable
+  NVIDIA RTX 3090           weights alone need 57 GB at fp16, 22 GB usable
+  NVIDIA RTX 4060 Ti 16 GB  weights alone need 57 GB at fp16, 14 GB usable
+  NVIDIA RTX 4070 Ti Super  weights alone need 57 GB at fp16, 14 GB usable
+  NVIDIA RTX 4080 Super     weights alone need 57 GB at fp16, 14 GB usable
+  NVIDIA RTX 5070 Ti        weights alone need 57 GB at fp16, 14 GB usable
+  NVIDIA RTX 5080           weights alone need 57 GB at fp16, 14 GB usable
+  AMD Radeon RX 7900 XTX    short by 160 MB — weights fit, but KV at 32,768 ctx x1 does not
+  AMD Radeon RX 9070 XT     weights alone need 16 GB at q4, 14 GB usable
+  Intel Arc A770 16 GB      weights alone need 16 GB at q4, 14 GB usable
+  Intel Arc B580            weights alone need 16 GB at q4, 11 GB usable
+  Apple M1 16 GB            weights alone need 16 GB at q4, 12 GB usable
+  Apple M1 Pro 16 GB        weights alone need 16 GB at q4, 12 GB usable
+  Apple M2 16 GB            weights alone need 16 GB at q4, 12 GB usable
+  Apple M3 16 GB            weights alone need 16 GB at q4, 12 GB usable
+  Apple M4 16 GB            weights alone need 16 GB at q4, 12 GB usable
+  Apple M4 Pro 24 GB        short by 3.8 GB — weights fit, but KV at 32,768 ctx x1 does not
+  NVIDIA Jetson AGX Orin 6  weights alone need 57 GB at fp16, 48 GB usable; fits at q8 with --engine llama.cpp
 
   $/Mtok assumes the machine is busy at the requested concurrency;
   a box at 10% utilisation costs about ten times this per token.
@@ -35,4 +63,4 @@ $ onpar where qwen3-30b-a3b --context 32k
 
 
 
-# recorded 2026-12-24 on M4 Max · 128 GB · onpar 1.6.0
+# recorded 2026-12-25 on M4 Max · 128 GB · onpar 1.7.0

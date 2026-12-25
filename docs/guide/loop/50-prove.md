@@ -42,21 +42,24 @@ started by hand with the flags `onpar run` prints, but with fewer slots
   the form grammar-constrained engines enforce. Had the server ignored it, the
   warning line would say so, and the shape would score as a server finding,
   not a model verdict.
-- **The weighted verdict is `94% [88–95]`.** It is a sum over shapes, each counted
+- **The weighted verdict is `95% [89–96]`.** It is a sum over shapes, each counted
   by its share of traffic. The multiplicity line is the honest footnote: seven
   shapes scored against one bar, and under Bonferroni the one that clears it
   would not.
 - **Free text #1 scored `92% [80–97]`.** It needs 525 graded items to clear a 90%
   bar at that rate.
-- **Free text #2 is off par at `78% [63–89]`.** The whole interval is below the
-  bar, so the report says to keep the incumbent for it.
+- **Free text #2 scored `81% [66–91]`.** Its rate is below the bar, so more items
+  will not clear it. The interval still reaches past 90%, so it is not proven off
+  par either. On 2026-12-24 the same model and eval set gave `78% [63–89]`, one
+  answer fewer, and the report called it off par. Two runs can differ by an answer,
+  and that is enough to move a label. The shape stays on the incumbent both times.
 - **Free text #3 scored `100% [88–100]` over 29.** It needs 35 items, so 6 more.
 - **26 duplicate prompts were collapsed.** A prompt repeated within a shape is
   one observation asked twice. Every interval assumes independent items, so the
   copies merge, and an item passes only if every copy passed.
 - **The judge was not used.** Every verdict above comes from deterministic
   graders.
-- **COLLECTED reads 158 s** for 197 replies. `--resume` records each one under
+- **COLLECTED reads 82 s** for 197 replies. `--resume` records each one under
   that prefix as it lands, so a second run asks nothing twice.
 
 The engine probe confirms, in three requests to the same server, that it
@@ -123,12 +126,12 @@ server, scoring the candidate against the incumbent.
 The cells did not move, and the three judge lines say why. The judge agreed with
 the deterministic graders on all 79 items both could score, so it is calibrated.
 Its human agreement is unmeasured, so nothing it says can advance a cluster. And
-it produced no decisive verdict at all. The ledger `--judge-sample` wrote shows
-what happened: across 370 comparisons, each pair asked in both orders, the judge
-chose position A 148 times and position B never, and called the rest ties. No
-preference survived the swap. For 64 pairs it picked the first reply in both
-orders. For 20 it picked the first reply in one order and called a tie in the
-other. The swap check turned all of them into "uncertain". A 30B model with
+it produced one decisive verdict in the whole run. The ledger `--judge-sample` wrote shows
+what happened: across 374 comparisons, each pair asked in both orders, the judge
+chose position A 153 times, position B once, and called the rest ties. One
+preference survived the swap. For 67 pairs it picked the first reply in both
+orders. For 18 it picked the first reply in one order and called a tie in the
+other. The swap check turned all of those into "uncertain". A 30B model with
 thinking off, judging its own family, leans to whatever it was shown first. The
 product's answer to that is the right one: count nothing.
 
@@ -214,8 +217,8 @@ sessions to the end, and five shapes at 100%. The verdict moves 20% of traffic,
 the one shape with 40 items, and holds the rest.
 
 A perfect score over 12 items is a lower bound of 76%, not a pass. Each open
-shape says how many more graded items would settle it. Free text #2 is not open:
-it is off par at 78% [63–89], and the report says to keep the incumbent.
+shape says how many more graded items would settle it. Free text #2 is the
+exception: at 81% [66–91] more items will not clear it.
 The saving reads unknown because no cost was passed.
 
 ## What the incumbent scores against its own bar
