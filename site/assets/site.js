@@ -310,17 +310,17 @@ $$('.bento .b-dial').forEach((el) => { if (still.matches) $('.n', el).style.tran
   const sect = $('#loop'), track = $('#track'), svg = $('.path', track), items = $$('.stops>li', track), nodes = items.map((li) => $('.node', li)), last = nodes.length - 1;
   const roomy = matchMedia('(min-width: 1081px) and (min-height: 780px)');
   let at = -1, geo = null, timer = 0, pinned = false;
-  const GAP = 96;
   const mark = (share) => { const l = $('.lit', svg); if (l) l.style.strokeDashoffset = 100 - 100 * share; };
   function layout(w) {
     const wide = w > 820, n = nodes.length, H = pinned ? 312 : 344, TOP = pinned ? 28 : 34;
     // The open model's path settles until it runs level with the paid one.
+    const gap = nodes[0].offsetHeight + 8; // the disc and its label, so no step covers the next
     const f = wide
       ? (s) => [60 + s * (w - 120), (pinned ? 152 : 172) + 58 * Math.exp(-2.1 * s) * Math.cos(s * Math.PI * (n - 1))]
-      : (s) => [w * 0.45 + w * 0.24 * Math.exp(-2.1 * s) * Math.cos(s * Math.PI * (n - 1)), 48 + s * (n - 1) * GAP];
+      : (s) => [w * 0.45 + w * 0.24 * Math.exp(-2.1 * s) * Math.cos(s * Math.PI * (n - 1)), 48 + s * (n - 1) * gap];
     let d = '';
     for (let i = 0; i <= 160; i++) { const [x, y] = f(i / 160); d += `${i ? 'L' : 'M'}${x.toFixed(1)} ${y.toFixed(1)}`; }
-    const h = wide ? H : 48 + (n - 1) * GAP + 90;
+    const h = wide ? H : 48 + (n - 1) * gap + 90;
     const [ex, ey] = f(1), [sx, sy] = f(0);
     svg.setAttribute('viewBox', `0 0 ${w} ${h}`);
     svg.style.height = `${h}px`;
