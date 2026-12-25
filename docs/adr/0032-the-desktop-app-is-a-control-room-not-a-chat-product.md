@@ -108,6 +108,19 @@ the build conversation.
   Safari and WebKit, a screen reader, Linux and Windows, an interrupted download
   that resumes, a sharded download, and vLLM or SGLang under the app.
 
+## The window
+
+On macOS `onpar desktop` compiles `src/onpar/shell.swift` into the `.app` with
+the `swiftc` the Xcode command-line tools install: about a hundred lines that
+start `onpar ui --app`, show the loopback address it prints, refuse to navigate
+anywhere else, and close the server's stdin on quit. Without `swiftc` the
+bundle opens the same page in the browser, as before. Nothing is downloaded and
+nothing unsigned is shipped. Checked on 2026-12-25 on an M4 Max: the window
+opened, the server started as its child, and quitting stopped both.
+
+Not verified: Intel Macs, a notarised build for people without `swiftc`, and
+Windows or Linux, which still get the browser.
+
 ## References
 
 - [ADR-0008](0008-build-from-scratch.md), [ADR-0015](0015-in-the-path-only-while-migrating.md), [ADR-0026](0026-an-authenticated-job-api-with-no-open-mode.md)
