@@ -5,18 +5,15 @@ One generator rather than eight hand-drawn files, because consistency across a
 teaching set matters more than any individual picture: the same hue must mean the
 same thing in every diagram, or the reader has to relearn the legend each time.
 
-## The palette is computed, not chosen
+## The palette is the brand's
 
-Both modes were validated with the dataviz skill's checker against the real
-surfaces, all-pairs (not merely adjacent):
+Colours come from tools/brand.py, so a diagram, the site and the logo cannot
+drift apart. Slot 0 is the open model or something proven, slot 1 the paid model,
+slot 2 an estimate, slot 3 a refusal. A teaching diagram with no models in it uses
+the same four as plain categories and labels each one directly. Every pair is
+checked for contrast by `python3 tools/brand.py --contrast`.
 
-    dark  #0e9bbd #8b5cf6 #c2820b #e0405f   on #0d1320  → all checks pass
-    light #0369a1 #7e22ce #b45309 #15803d   on #fcfcfb  → all checks pass
-
-Four slots, not five. A fifth passed on adjacent pairs and failed all-pairs
-(emerald↔rose ΔE 4.1 under deuteranopia), and in a teaching diagram every series
-is compared against every other, not just its neighbour. So the categorical set
-is capped at four and anything beyond that is faceted instead.
+Four slots, not five: anything beyond that is faceted.
 
 Run: `python tools/diagrams.py` — writes into docs/assets/.
 """
@@ -25,6 +22,11 @@ from __future__ import annotations
 
 import math
 import pathlib
+import sys
+
+sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
+import brand
+import illustrations as art
 
 ROOT = pathlib.Path(__file__).resolve().parents[1]
 # Both trees, because they are served by different things: docs/assets/ is what
@@ -34,12 +36,19 @@ OUTS = (ROOT / "docs" / "assets", ROOT / "site" / "assets")
 
 # --- the design system, in one place ------------------------------------------
 
-SERIES = ("#0e9bbd", "#8b5cf6", "#c2820b", "#e0405f")
-SERIES_LIGHT = ("#0369a1", "#7e22ce", "#b45309", "#15803d")
-SURFACE, PANEL = "#0d1320", "#111a2b"
-INK, INK_2, MUTED, GRID = "#eef4ff", "#9fb0cc", "#63758f", "#1c2534"
-FONT = "ui-sans-serif,-apple-system,'Segoe UI',Inter,system-ui,sans-serif"
-MONO = "ui-monospace,'SF Mono',Menlo,monospace"
+SERIES, SERIES_LIGHT = (
+    tuple(p[k] for k in ("accent-text", "violet", "amber", "red"))
+    for p in (brand.DARK, brand.LIGHT)
+)
+FONT = "Geist,ui-sans-serif,-apple-system,'Segoe UI',Inter,system-ui,sans-serif"
+MONO = "'Geist Mono',ui-monospace,'SF Mono',Menlo,monospace"
+
+
+def surfaces(p: dict[str, str]) -> str:
+    return (
+        f"--bg:{p['bg']};--panel:{p['surface']};--ink:{p['ink']};--ink2:{p['ink2']};"
+        f"--muted:{p['ink2']};--grid:{p['line-strong']};--on:{p['bg']};"
+    )
 
 
 def head(w: int, h: int, title: str, desc: str) -> list[str]:
@@ -59,16 +68,13 @@ def head(w: int, h: int, title: str, desc: str) -> list[str]:
         "<style>",
         ":root{"
         + "".join(f"--s{i}:{c};" for i, c in enumerate(SERIES))
-        + f"--bg:{SURFACE};--panel:{PANEL};--ink:{INK};--ink2:{INK_2};"
-        f"--muted:{MUTED};--grid:{GRID};}}",
+        + surfaces(brand.DARK)
+        + "}",
         "@media (prefers-color-scheme:light){:root:not([data-theme=dark]){"
         + light
-        + "--bg:#fcfcfb;--panel:#f4f4f2;--ink:#0b0b0b;--ink2:#52514e;"
-        "--muted:#7a7975;--grid:#e3e3e0;}}",
-        ":root[data-theme=light]{"
-        + light
-        + "--bg:#fcfcfb;--panel:#f4f4f2;--ink:#0b0b0b;--ink2:#52514e;"
-        "--muted:#7a7975;--grid:#e3e3e0;}",
+        + surfaces(brand.LIGHT)
+        + "}}",
+        ":root[data-theme=light]{" + light + surfaces(brand.LIGHT) + "}",
         ".t{fill:var(--ink);font-size:15px;font-weight:650}"
         ".sub{fill:var(--ink2);font-size:11.5px}"
         ".lb{fill:var(--ink2);font-size:11px}"
@@ -212,13 +218,13 @@ def chip(
                 f'stroke="{body}" stroke-width="1.1" opacity="0.45"/>'
             )
         # Not a decorative graph in one colour. The ring runs through this
-        # product's own two poles — warm for the incumbent you are paying for,
-        # cool for the candidate you are proving — so the die shows a migration
+        # product's own two poles — violet for the incumbent you are paying for,
+        # green for the candidate you are proving — so the die shows a migration
         # *happening on it* rather than a generic neural-network sticker. The
         # centre node is the gate the traffic crosses.
         for i, (px, py) in enumerate(pts):
             moved = i >= len(pts) // 2
-            paint = "var(--s0)" if moved else "var(--s2)"
+            paint = "var(--s0)" if moved else "var(--s1)"
             a = f' class="light" style="animation-delay:{0.9 + i * 0.12:.2f}s"' if anim else ""
             out.append(f'<circle{a} cx="{px:.1f}" cy="{py:.1f}" r="{nr:.1f}" fill="{paint}"/>')
         ac = ' class="light" style="animation-delay:1.6s"' if anim else ""
@@ -228,7 +234,7 @@ def chip(
         bx, by, br = x + w - 4, y + h - 4, min(w, h) * 0.19
         out.append(
             f'<circle cx="{bx:.1f}" cy="{by:.1f}" r="{br:.1f}" fill="var(--bg)"/>'
-            f'<circle cx="{bx:.1f}" cy="{by:.1f}" r="{br - 2:.1f}" fill="#2ea567"/>'
+            f'<circle cx="{bx:.1f}" cy="{by:.1f}" r="{br - 2:.1f}" fill="var(--s0)"/>'
             f'<path d="M {bx - br * 0.42:.1f} {by:.1f} l {br * 0.28:.1f} {br * 0.30:.1f} '
             f'l {br * 0.58:.1f} {-br * 0.62:.1f}" fill="none" stroke="#fff" '
             f'stroke-width="{max(1.6, br * 0.17):.1f}" stroke-linecap="round" '
@@ -1722,9 +1728,9 @@ def money_range() -> None:
     )
     x0, bar_w = 250, 470
     rows = [
-        ("4,000 requests", 0.985, 0.999, "#0e9bbd"),
-        ("400 requests", 0.95, 0.999, "#8b5cf6"),
-        ("40 requests", 0.87, 1.0, "#c2820b"),
+        ("4,000 requests", 0.985, 0.999, "var(--s0)"),
+        ("400 requests", 0.95, 0.999, "var(--s1)"),
+        ("40 requests", 0.87, 1.0, "var(--s2)"),
     ]
     incumbent, candidate = 2847.0, 317.0
 
@@ -1877,23 +1883,23 @@ def brief_anatomy() -> None:
         (
             "Must stay on gpt-4o",
             "measured, and below the bar — moving these is a known regression",
-            "#e0405f",
+            "var(--s3)",
         ),
         (
             "Not proven either way",
             "not failures and not passes: unanswered, and shown as unanswered",
-            "#c2820b",
+            "var(--s2)",
         ),
         (
             "Safe to move",
             "cleared the bar across the whole interval, not just on average",
-            "#0e9bbd",
+            "var(--s0)",
         ),
-        ("What it saves", "a range with the sample it was measured on, or a refusal", "#8b5cf6"),
+        ("What it saves", "a range with the sample it was measured on, or a refusal", "var(--s1)"),
         (
             "Verify this yourself",
             "the receipt's own JSON, so the page need not be trusted",
-            "#63758f",
+            "var(--muted)",
         ),
     ]
     for i, (title, sub, colour) in enumerate(blocks):
@@ -1963,10 +1969,10 @@ def agent_surface() -> None:
     # The wall.
     p.append(
         f'<rect x="40" y="288" width="{W - 80}" height="54" rx="8" fill="none" '
-        f'stroke="#e0405f" stroke-width="1.5" stroke-dasharray="6 4"/>'
+        f'stroke="var(--s3)" stroke-width="1.5" stroke-dasharray="6 4"/>'
     )
     p.append(
-        '<text x="60" y="312" class="t" style="font-size:13px;fill:#e0405f">'
+        '<text x="60" y="312" class="t" style="font-size:13px;fill:var(--s3)">'
         "cutover, deploy, route, promote</text>"
     )
     p.append(
@@ -2001,11 +2007,11 @@ def agentic_replay() -> None:
     # Left panel: the prefix that goes back, then the graded move.
     p.append(f'<text x="40" y="66" {small}>One step, teacher-forced</text>')
     turns = [
-        ("system", "You are the refunds desk. Use tools.", "#63758f"),
-        ("user", "refund order 42", "#0e9bbd"),
-        ("assistant", '→ lookup({"order_id": 42})', "#8b5cf6"),
-        ("tool", '{"status": "delivered", "amount": 80}', "#c2820b"),
-        ("tools offered", "lookup · refund · escalate", "#63758f"),
+        ("system", "You are the refunds desk. Use tools.", "var(--muted)"),
+        ("user", "refund order 42", "var(--s0)"),
+        ("assistant", '→ lookup({"order_id": 42})', "var(--s1)"),
+        ("tool", '{"status": "delivered", "amount": 80}', "var(--s2)"),
+        ("tools offered", "lookup · refund · escalate", "var(--muted)"),
     ]
     for i, (role, body, colour) in enumerate(turns):
         y = 84 + i * 40
@@ -2017,7 +2023,7 @@ def agentic_replay() -> None:
     y = 312
     p.append(
         f'<rect x="40" y="{y}" width="370" height="34" rx="6" fill="none" '
-        f'stroke="#0e9bbd" stroke-width="1.5"/>'
+        f'stroke="var(--s0)" stroke-width="1.5"/>'
     )
     p.append(f'<text x="54" y="{y + 22}" class="lb">candidate</text>')
     move = '→ refund({"order_id": 42, "amount": 80})'
@@ -2035,10 +2041,16 @@ def agentic_replay() -> None:
     x0 = 450
     p.append(f'<text x="{x0}" y="66" {small}>Whole session, from the recording</text>')
     steps = [
-        ("step 1", "lookup", "same call → recorded result fed back", "#0e9bbd", True),
-        ("step 2", "refund", "same call → recorded result fed back", "#0e9bbd", True),
-        ("step 3", "escalate", "incumbent answered in text; candidate escalated", "#e0405f", False),
-        ("step 4", "—", "not reached: the recording cannot answer that call", "#63758f", None),
+        ("step 1", "lookup", "same call → recorded result fed back", "var(--s0)", True),
+        ("step 2", "refund", "same call → recorded result fed back", "var(--s0)", True),
+        (
+            "step 3",
+            "escalate",
+            "incumbent answered in text; candidate escalated",
+            "var(--s3)",
+            False,
+        ),
+        ("step 4", "—", "not reached: the recording cannot answer that call", "var(--muted)", None),
     ]
     for i, (label, tool, note, colour, ok) in enumerate(steps):
         y = 84 + i * 62
@@ -2081,12 +2093,12 @@ def conversation() -> None:
         f'<rect x="40" y="80" width="{W - 80}" height="{H - 132}" rx="9" fill="var(--panel)"/>'
     )
     lines = [
-        ("> a support chatbot for 20 agents", "#0e9bbd", 0),
+        ("> a support chatbot for 20 agents", "var(--s0)", 0),
         ("Qwen3 30B-A3B at q8 — 44.2 GB of 96.0 GB. Engine: mlx.", "", 1),
         ("understood:  concurrency = 4  (from \u201c20 agents\u201d)", "", 2),
         ("assuming:    context = 32,768", "", 3),
         ("? How long are the prompts \u2014 thousands of tokens, or tens of thousands?", "", 4),
-        ("> mostly short", "#0e9bbd", 5),
+        ("> mostly short", "var(--s0)", 5),
         ("Nothing you did not ask about would change this.", "", 6),
         ("MODEL / MACHINE / ENGINE / RUN \u2014 the command, handed over", "", 7),
     ]
@@ -2095,9 +2107,7 @@ def conversation() -> None:
         # One `style` attribute, not two. Emitting `fill` and `animation-delay`
         # separately produced duplicate attributes and an SVG no parser accepts —
         # which renders as nothing at all in a browser, silently.
-        style = f"animation-delay:{i * 0.75:.2f}s"
-        if colour:
-            style += f";fill:{colour}"
+        style = f"animation-delay:{i * 0.75:.2f}s;fill:{colour or 'var(--ink)'}"
         # `pop` fades each line in and holds it, so the whole exchange reads as a
         # replay rather than a wall of text arriving at once.
         p.append(f'<text x="66" y="{y}" class="mono pop" style="{style}">{text}</text>')
@@ -2123,11 +2133,11 @@ def resume_ledger() -> None:
         "`--resume` appends each reply as it lands. The ledger is keyed by the whole "
         "question, so a different model or a changed prompt reuses nothing.",
     )
-    x0, bar_w = 150, 640
+    x0, bar_w = 150, 530
     rows = [
-        ("first run", 380, 400, "#0e9bbd", "killed at 380"),
-        ("without --resume", 400, 400, "#e0405f", "re-buys all 400"),
-        ("with --resume", 20, 400, "#1f6f43", "buys the missing 20"),
+        ("first run", 380, 400, "var(--s0)", "killed at 380"),
+        ("without --resume", 400, 400, "var(--s3)", "re-buys all 400"),
+        ("with --resume", 20, 400, "var(--s0)", "buys the missing 20"),
     ]
     for i, (label, bought, total, colour, note) in enumerate(rows):
         y = 116 + i * 62
@@ -2636,10 +2646,10 @@ def architecture() -> None:
                 "split 5, 25, 50, then 100%: a person approves",
                 "error rate or latency bad: back to shadow, by itself",
             ],
-            1,
+            None,
         )
     )
-    p.append(_box(686, 262, 246, 62, "Paid model", ["what you use today"], 2))
+    p.append(_box(686, 262, 246, 62, "Paid model", ["what you use today"], 1))
     p.append(_box(686, 350, 246, 62, "Open model", ["on the engine below"], 0))
     p.append(_arrow(200, 337, 264, 337))
     p.append(_arrow(600, 318, 682, 295))
@@ -2711,7 +2721,7 @@ def end_to_end() -> None:
         f"is more than {LATENCY_REGRESSION_RATIO:g} times higher.",
     )
     p.append(ARROW_DEFS)
-    p.append(legend(28, 58, [(2, "paid model answers"), (0, "open model answers")]))
+    p.append(legend(28, 58, [(1, "paid model answers"), (0, "open model answers")]))
     stages = [
         ("Shadow", 0, "open model gets a copy"),
         ("Canary", 5, "copies go on"),
@@ -2731,7 +2741,7 @@ def end_to_end() -> None:
         full = w - 28
         paid = full * (100 - pct) / 100
         if paid:
-            p.append(bar(x + 14, y + 40, paid - (2 if pct else 0), 22, 2))
+            p.append(bar(x + 14, y + 40, paid - (2 if pct else 0), 22, 1))
         if pct:
             p.append(bar(x + 14 + paid, y + 40, full - paid, 22, 0))
         p.append(f'<text x="{x + 14}" y="{y + 84}" class="sub">{sub}</text>')
@@ -2788,13 +2798,45 @@ def end_to_end() -> None:
     save("e2e.svg", p)
 
 
+def live(w: int, h: int, title: str, desc: str, css: str = "") -> list[str]:
+    """Open a picture that carries its own large type and no corner title."""
+    names = (
+        "bg",
+        "surface",
+        "raised",
+        "ink",
+        "ink2",
+        "line",
+        "accent-text",
+        "violet",
+        "amber",
+        "red",
+    )
+    dark, light = ("".join(f"--{k}:{p[k]};" for k in names) for p in (brand.DARK, brand.LIGHT))
+    return [
+        f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {w} {h}" width="{w}" '
+        f'height="{h}" role="img" aria-labelledby="t d" font-family="{FONT}">',
+        f"<title id='t'>{title}</title><desc id='d'>{desc}</desc>",
+        f"<style>:root{{{dark}}}@media (prefers-color-scheme:light){{:root{{{light}}}}}"
+        ".big{fill:var(--ink);font-size:27px;font-weight:600;letter-spacing:-.03em}"
+        ".say{fill:var(--ink2);font-size:18px}.ok{fill:var(--accent-text)}.est{fill:var(--amber)}"
+        f"{art.CSS}{css}</style>",
+        f'<rect width="{w}" height="{h}" rx="24" fill="var(--bg)"/>',
+    ]
+
+
+def icon(name: str, x: float, y: float, size: float) -> str:
+    return (
+        f'<svg x="{x:g}" y="{y:g}" width="{size:g}" height="{size:g}" viewBox="0 0 96 96">'
+        f"{art.SET[name][0]()}</svg>"
+    )
+
+
 def og_card() -> None:
     """The 1200x630 social card, rasterized to site/assets/og.png.
 
-    Every number on it is imported, so the card cannot advertise an engine
-    count or a tool count the code no longer has. Written to site/assets only:
-    it is never embedded in the docs, and docs/assets is where the orphan test
-    looks.
+    Written to site/assets only: it is never embedded in the docs, and
+    docs/assets is where the orphan test looks.
 
     Reproduce the PNG (from the repo root, after `python3 tools/diagrams.py`):
 
@@ -2802,72 +2844,195 @@ def og_card() -> None:
           --headless=new --disable-gpu --hide-scrollbars --window-size=1200,630 \\
           --screenshot="$PWD/site/assets/og.png" "file://$PWD/site/assets/og-card.svg"
     """
-    import sys
-
-    sys.path.insert(0, str(ROOT / "src"))
-    from onpar.catalog import load
-    from onpar.engines import adapter_for
-    from onpar.hardware_catalog import PROFILES
-    from onpar.plan import Engine
-
-    engines = sum(adapter_for(e.value) is not None for e in Engine)
-    chips = [
-        (str(engines), "engines"),
-        (str(len(load())), "models"),
-        (str(len(PROFILES)), "hardware profiles"),
-        # Test-pinned wording; keep it verbatim.
-        ("+0.07 ms", "added p95, measured"),
-    ]
-
-    W, H = 1200, 630
-    sub = (
-        "Shows which models fit your machine, starts one, and measures it. Then "
-        "replays your own prompts to check it against the paid one."
-    )
-    headline = ("Run open-weight AI models,", "tested against your paid API")
-    p = head(W, H, " ".join(headline), f"onpar. {sub}")
-    # Rasterized, so there is no reader preference to honour: pin the designed
-    # dark mode, and drop head()'s 15px corner title in favour of the brand row.
-    p[0] = p[0].replace("<svg ", '<svg data-theme="dark" ', 1)
-    p.pop()
-
-    # Brand: the on-dark lockup from tools/brand.py, the same art as the site nav.
-    import brand
-
-    p.append(brand.lockup_group("dark", 72, 64, 0.9))
-    p.append(chip(1000, 60, 120, 120, accent=0, proven=True))
-
-    for i, ln in enumerate(headline):
+    title = "onpar. Run your own AI. Prove it is on par."
+    p = live(1200, 630, title, "A GPU takes requests in and streams tokens out.")
+    # Rasterized: pin the dark palette and the still frame, and fill the corners.
+    p[2] = p[2].replace("prefers-color-scheme:light", "not all")
+    p[2] = p[2].replace("prefers-reduced-motion:no-preference", "not all")
+    p[3] = '<rect width="1200" height="630" fill="var(--bg)"/>'
+    p.append(brand.lockup_group("dark", 72, 60, 2.1))
+    for i, line in enumerate(("Run your own AI.", "Prove it\u2019s on par.")):
         p.append(
-            f'<text x="72" y="{258 + i * 76}" style="fill:var(--ink);font-size:66px;'
-            f'font-weight:750;letter-spacing:-0.02em">{ln}</text>'
+            f'<text x="68" y="{248 + i * 100}" style="fill:var(--ink);font-size:104px;'
+            f'font-weight:600;letter-spacing:-.045em">{line}</text>'
         )
-    words, line, lines = sub.split(), "", []
-    for w in words:
-        if len(line) + len(w) + 1 > 74:
-            lines.append(line)
-            line = w
-        else:
-            line = f"{line} {w}".strip()
-    lines.append(line)
-    for i, ln in enumerate(lines):
-        p.append(
-            f'<text x="72" y="{396 + i * 40}" style="fill:var(--ink2);font-size:29px">{ln}</text>'
-        )
-
-    # ponytail: pill width from a per-character estimate; Chrome render is the check.
-    x = 72
-    for value, label in chips:
-        w = 48 + int(len(value) * 14.5 + len(label) * 11.8)
-        p.append(
-            f'<rect x="{x}" y="500" width="{w}" height="58" rx="29" fill="var(--panel)" '
-            'stroke="var(--grid)" stroke-width="1.5"/>'
-            f'<text x="{x + 20}" y="538" style="font-size:25px">'
-            f'<tspan style="fill:#2fd4c4;font-weight:700">{value}</tspan>'
-            f'<tspan style="fill:var(--ink2)"> {label}</tspan></text>'
-        )
-        x += w + 16
+    p.append(f'<g transform="translate(0 410)">{art.inference()}</g>')
     save("og-card.svg", p, outs=(ROOT / "site" / "assets",))
+
+
+def inference_live() -> None:
+    """Requests in, memory filling, tokens out, with the recorded L40S figures."""
+    art.check_recorded()
+    r = art.RECORDED
+    desc = (
+        f"{r['streams']} requests at once into an NVIDIA L40S running Qwen3.5 9B on vLLM: "
+        f"{r['weights']} GiB of model and {r['kv']} GiB of conversation memory on a card with "
+        f"{r['total']} GiB, {r['tps']} tokens a second out. Recorded 2026-12-25."
+    )
+    p = live(1200, 330, "Requests in, tokens out", desc)
+    p.append(f'<g transform="translate(0 28)">{art.inference()}</g>')
+    for x, anchor, big, small in (
+        (32, "start", f"{r['streams']} requests at once", "a load test, one short prompt"),
+        (
+            600,
+            "middle",
+            f"{r['weights']:.1f} GiB model + {r['kv']} GiB memory",
+            "NVIDIA L40S, vLLM",
+        ),
+        (1168, "end", f"{round(r['tps']):,} tokens a second", "measured 2026-12-25"),
+    ):
+        p.append(
+            f'<text x="{x}" y="274" text-anchor="{anchor}" class="big">{big}</text>'
+            f'<text x="{x}" y="302" text-anchor="{anchor}" class="say">{small}</text>'
+        )
+    save("inference-live.svg", p)
+
+
+def crew_live() -> None:
+    """The four agents working one goal. Every result is what `run_crew` printed."""
+    import re
+
+    import site_data
+
+    c = site_data.crew()
+    words, roles = c["words"], c["roles"]
+    machine, goal = "m4-max-128", "chat"
+    title_goal = next(g["goal"] for g in c["goals"] if g["id"] == goal)
+    facts = {}
+    for role, _kind, name, value, *_ in c["runs"][f"{machine}/{goal}"]:
+        got = [words[i] for i in value] if isinstance(value, list) else value
+        facts[roles[role], words[name]] = got
+
+    def fact(role: str, name: str):
+        v = facts[role, name]
+        return v[0] if isinstance(v, list) and len(v) == 1 else v
+
+    model, quant = fact("scout", "candidate").split(" at ")
+    name = re.sub(r" \(.*", "", c["models"][model])
+    tps = round(fact("scout", "decode tok/s"))
+    agents = [
+        (
+            "profiler",
+            "Profiler",
+            f"{fact('profiler', 'concurrency')} at once",
+            "reads the goal",
+            "",
+        ),
+        ("scout", "Scout", name, f"about {tps} tokens a second", "estimate, not measured"),
+        (
+            "tuner",
+            "Tuner",
+            str(fact("tuner", "engine")),
+            f"{len(facts['tuner', 'settings'])} settings",
+            "",
+        ),
+        ("critic", "Critic", "Ready to start", "not proven yet", ""),
+    ]
+    n, cyc = len(agents), 8
+    css = (
+        "@media (prefers-reduced-motion:no-preference){"
+        f".lit{{animation:c-lit {cyc}s linear infinite both}}"
+        f".trip{{animation:c-trip {cyc}s linear infinite both}}}}"
+        "@keyframes c-lit{0%{opacity:0}4%,92%{opacity:1}100%{opacity:0}}"
+        "@keyframes c-trip{0%{opacity:0;transform:none}2%{opacity:1;transform:none}"
+        "12%{opacity:1;transform:translateX(180px)}14%,100%{opacity:0;transform:translateX(180px)}}"
+    )
+    p = live(
+        1200,
+        430,
+        "Four agents, one plan",
+        "On an Apple M4 Max with 128 GB: "
+        + ". ".join(f"{a[1]}: {a[2]}, {a[3]}" for a in agents)
+        + ". The speed is an estimate, not measured.",
+        css,
+    )
+    p.append(
+        f'<text x="600" y="56" text-anchor="middle" style="fill:var(--ink);font-family:{MONO};'
+        f'font-size:22px"><tspan class="say" style="font-size:22px">$ </tspan>'
+        f"onpar crew \u201c{title_goal}\u201d</text>"
+    )
+    for i, (key, label, big, small, est) in enumerate(agents):
+        cx, d = 150 + i * 300, f"animation-delay:{i * 1.3:g}s"
+        if i < n - 1:
+            p.append(
+                f'<path d="M{cx + 72} 162H{cx + 228}" class="l thin dash"/>'
+                f'<path d="M{cx + 72} 162H{cx + 228}" class="g-l lit" '
+                f'style="animation-delay:{i * 1.3 + 0.9:g}s"/>'
+                f'<circle class="g trip" cx="{cx + 60}" cy="162" r="8" opacity="0" '
+                f'style="animation-delay:{i * 1.3 + 0.6:g}s"/>'
+            )
+        p.append(
+            f'<circle cx="{cx}" cy="162" r="60" fill="var(--surface)"/>'
+            f'<circle class="g-l lit" cx="{cx}" cy="162" r="60" style="{d}"/>'
+            + icon(key, cx - 36, 126, 72)
+            + f'<text x="{cx}" y="262" text-anchor="middle" class="say">{label}</text>'
+            f'<g class="lit" style="{d}"><text x="{cx}" y="300" text-anchor="middle" '
+            f'class="big{" ok" if i == n - 1 else ""}">{big}</text>'
+            f'<text x="{cx}" y="332" text-anchor="middle" class="{"est" if est else "say"}" '
+            f'style="font-size:18px">{small}</text>'
+            + (
+                f'<text x="{cx}" y="358" text-anchor="middle" class="est" '
+                f'style="font-size:18px">{est}</text>'
+                if est
+                else ""
+            )
+            + "</g>"
+        )
+    p.append(
+        '<text x="600" y="404" text-anchor="middle" class="say">'
+        "What it printed for an Apple M4 Max "
+        "with 128 GB. Plain code, no AI model involved.</text>"
+    )
+    save("crew-live.svg", p)
+
+
+def proof() -> None:
+    """Seven tasks from the recorded `prove` run: rate, 95% interval, the bar."""
+    import site_data
+
+    d = site_data.proof()
+    rows, top, left, right = d["tasks"], 84, 330, 1140
+    H = top + len(rows) * 52 + 56
+
+    def x(v: float) -> float:
+        return left + (v - 20) / 80 * (right - left)
+
+    p = live(
+        1200,
+        H,
+        "What the recorded test proved",
+        f"{d['requests']} requests. "
+        + " ".join(
+            f"{t['plain']}: {t['rate']}% over {t['n']}, 95% interval {t['low']} to {t['high']}, "
+            f"{'proven' if t['proven'] else 'not proven'}."
+            for t in rows
+        ),
+    )
+    p.append(
+        f'<rect x="{x(d["bar"]):.1f}" y="64" width="{x(100) - x(d["bar"]):.1f}" height="{H - 110}" '
+        'fill="var(--accent-text)" opacity=".12"/>'
+        f'<path d="M{x(100):g} 64V{H - 46}" stroke="var(--violet)" stroke-width="3"/>'
+        f'<path d="M{x(d["bar"]):.1f} 64V{H - 46}" class="l dash" style="stroke-width:2px"/>'
+        f'<text x="{x(100):g}" y="28" text-anchor="end" class="say" style="fill:var(--violet)">'
+        "the paid model</text>"
+        f'<text x="{x(d["bar"]) - 10:.1f}" y="54" text-anchor="end" '
+        f'class="say">{d["bar"]}% bar</text>'
+    )
+    for i, t in enumerate(rows):
+        y, c = top + i * 52 + 14, "accent-text" if t["proven"] else "ink2"
+        p.append(
+            f'<text x="32" y="{y + 6}" style="font-size:20px;font-weight:500;'
+            f'fill:var(--{c if t["proven"] else "ink"})">{t["plain"]}</text>'
+            f'<path d="M{x(t["low"]):.1f} {y}H{x(t["high"]):.1f}" stroke="var(--{c})" '
+            f'stroke-width="{8 if t["proven"] else 4}" stroke-linecap="round"/>'
+            f'<circle cx="{x(t["rate"]):.1f}" cy="{y}" r="{10 if t["proven"] else 8}" '
+            f'fill="var(--{c if t["proven"] else "bg"})" stroke="var(--{c})" stroke-width="3"/>'
+        )
+    p.append(
+        f'<text x="32" y="{H - 18}" class="say">Each line is where the true score could be. '
+        "Only a line that is wholly past the bar counts.</text>"
+    )
+    save("proof.svg", p)
 
 
 FIGURES = ROOT / "docs" / "guide" / "_runs" / "figures.json"
@@ -2986,9 +3151,9 @@ def loop_animated(figures: pathlib.Path = FIGURES, outs: tuple[pathlib.Path, ...
     for i, (name, does, num, label, extra) in enumerate(stages):
         cx = x0 + i * step
         hero = name == "Prove"
-        # Warm for the incumbent you pay for, cool for the candidate you prove:
+        # Violet for the incumbent you pay for, green for the candidate you prove:
         # the same two poles as the chip motif.
-        slot = 2 if i == 0 else 0
+        slot = 1 if i == 0 else 0
         delay = f'style="animation-delay:{i - cycle}s"'
         p.append(
             f'<circle cx="{cx:.0f}" cy="{ty}" r="13" fill="var(--panel)" stroke="var(--s{slot})"/>'
@@ -3020,13 +3185,13 @@ def loop_animated(figures: pathlib.Path = FIGURES, outs: tuple[pathlib.Path, ...
     by = 304
     p.append(
         f'<rect x="28" y="{by}" width="440" height="72" rx="11" fill="var(--panel)" '
-        'stroke="var(--s2)" stroke-opacity="0.5"/>'
+        'stroke="var(--s1)" stroke-opacity="0.5"/>'
         f'<rect x="732" y="{by}" width="440" height="72" rx="11" fill="var(--panel)" '
         'stroke="var(--s0)" stroke-opacity="0.5"/>'
         f'<path d="M482 {by + 36} H718" stroke="var(--grid)" stroke-width="1.5" '
         'stroke-dasharray="4 4"/>'
     )
-    p.append(f'<text x="50" y="{by + 24}" class="kk" style="fill:var(--s2)">INCUMBENT</text>')
+    p.append(f'<text x="50" y="{by + 24}" class="kk" style="fill:var(--s1)">INCUMBENT</text>')
     p.append(f'<text x="50" y="{by + 50}" class="num">{f["incumbent"]}</text>')
     p.append(
         f'<text x="50" y="{by + 64}" class="cap">'
@@ -3083,6 +3248,9 @@ if __name__ == "__main__":
     crew_flow()
     architecture()
     end_to_end()
+    inference_live()
+    crew_live()
+    proof()
     og_card()  # then rasterize to site/assets/og.png, see og_card()
 
     # fit-explorer.json — precomputed solver output for the site's "Will it fit?"
@@ -3091,6 +3259,7 @@ if __name__ == "__main__":
     import site_data
 
     site_data.write(site_data.generate())
+    site_data.write_page_data()
 
     # Last: it refuses without a recorded run, and must not block the rest.
     loop_animated()
