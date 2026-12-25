@@ -31,12 +31,12 @@ function mapSvg(N) {
     h('circle', { k: 'token', r: 5, c: 'traveller', style: `offset-path:path('${road}')` }),
     ...LESSONS.map((l, i) => {
       const st = status(l.id), [x, y] = at[i];
-      return h('a', { k: l.id, href: `#${l.id}`, c: `stop ${st}${i === next ? ' next' : ''}`, 'aria-label': `Lesson ${i + 1}: ${l.title}. ${l.min} minutes, ${statusWord[st]}` }, [
+      return h('a', { k: l.id, href: `#${l.id}`, c: `stop ${st}${i === next ? ' next' : ''}`, 'aria-label': `${i + 1}. ${N ? l.short : l.title}, ${l.min} min, ${statusWord[st]}` }, [
         G('g', x, y, [
           i === next && h('circle', { k: 'halo', r: r + 7, c: 'halo' }), h('circle', { k: 'disc', r, c: 'disc' }),
           h('path', { k: 'ic', d: glyph[l.id], c: 'fn ic', transform: `scale(${N ? 1.25 : 1.45})` }),
           st === 'done' && h('circle', { k: 'okc', cx: r * 0.72, cy: -r * 0.72, r: 12, c: 'fa ring' }), st === 'done' && P('ok', `M${r * 0.72 - 5} ${-r * 0.72}l4 4 6-8`, 'fn tickd'),
-          T(0, r + 24, `${i + 1}. ${N ? l.short : l.title}`, 'mid stopname'), T(0, r + 42, `${l.min} min`, 'mid small dim'),
+          T(0, r + 24, `${i + 1}. ${N ? l.short : l.title} `, 'mid stopname'), T(0, r + 42, `${l.min} min`, 'mid small dim'),
         ]),
       ]);
     }),

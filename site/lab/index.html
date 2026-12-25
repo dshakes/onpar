@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="en">
+<html lang="en" data-theme="dark">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -19,17 +19,17 @@
 <link rel="stylesheet" href="../assets/brand/tokens.css">
 <link rel="stylesheet" href="../assets/learn/theme.css">
 <script>
-// Theme, set before paint: the reader's choice (shared with the landing page),
-// else dark. The toggle in the nav flips and remembers it.
+// Theme, set before paint: the reader's choice (shared with the landing page), else the system's.
 (() => {
-  const root = document.documentElement, KEY = 'onpar-theme';
+  const root = document.documentElement, KEY = 'onpar-theme', light = matchMedia('(prefers-color-scheme: light)');
   let saved = null; try { saved = localStorage.getItem(KEY); } catch {}
-  root.setAttribute('data-theme', saved || 'dark');
-  document.addEventListener('click', e => {
+  const follow = () => { if (!saved) root.dataset.theme = light.matches ? 'light' : 'dark'; };
+  if (saved) root.dataset.theme = saved;
+  follow(); light.addEventListener('change', follow);
+  document.addEventListener('click', (e) => {
     if (!e.target.closest('#theme')) return;
-    const next = root.getAttribute('data-theme') === 'light' ? 'dark' : 'light';
-    root.setAttribute('data-theme', next);
-    try { localStorage.setItem(KEY, next); } catch {}
+    saved = root.dataset.theme = root.dataset.theme === 'light' ? 'dark' : 'light';
+    try { localStorage.setItem(KEY, saved); } catch {}
   });
 })();
 </script>
@@ -56,24 +56,24 @@
   header{position:sticky;top:0;z-index:50;backdrop-filter:blur(14px);
          background:color-mix(in srgb,var(--void) 80%,transparent);border-bottom:1px solid var(--line)}
   nav{display:flex;align-items:center;height:60px;max-width:1400px;margin:0 auto;padding:0 24px;gap:22px}
-  @media(max-width:420px){nav{gap:15px;padding:0 20px}}
+  @media(max-width:420px){nav{gap:11px;padding:0 16px}}
   /* The lockup (assets/brand/, tools/brand.py), one image per theme. */
-  .brand{display:flex;align-items:center}
+  .brand{display:flex;align-items:center;min-height:44px}
   .brand img{height:26px;width:auto;vertical-align:middle}
   .brand:hover{text-decoration:none}
   .themetoggle{display:inline-flex;align-items:center;justify-content:center;
-    flex:none;width:32px;height:32px;border-radius:var(--r-sm);border:1px solid var(--line2);
+    flex:none;width:44px;height:44px;border-radius:var(--r-sm);border:1px solid var(--line2);
     background:transparent;color:var(--ink2);cursor:pointer;font-size:14px;line-height:1}
   .themetoggle:hover{color:var(--ink);border-color:var(--candidate)}
   nav .sp{flex:1}
-  nav a.n{color:var(--ink2);font-size:13.5px}
+  nav a.n{display:inline-flex;align-items:center;min-height:44px;color:var(--ink2);font-size:13.5px}
 
   .shell{display:grid;grid-template-columns:270px minmax(0,1fr);gap:44px;max-width:1400px;
          margin:0 auto;padding:0 24px}
   aside{position:sticky;top:60px;height:calc(100vh - 60px);overflow-y:auto;padding:30px 0 60px}
   aside h4{font-size:14px;color:var(--ink);font-weight:600;margin:22px 0 8px}
   aside h4:first-child{margin-top:0}
-  aside a{display:block;color:var(--ink2);font-size:13.5px;padding:5px 12px;border-radius:7px;
+  aside a{display:flex;align-items:center;min-height:44px;color:var(--ink2);font-size:13.5px;padding:5px 12px;border-radius:7px;
           }
   aside a:hover{color:var(--ink);background:color-mix(in srgb,var(--candidate) 6%,transparent);text-decoration:none}
   aside a.on{color:var(--cyan);background:color-mix(in srgb,var(--candidate) 8%,transparent)}
@@ -90,6 +90,8 @@
   li{margin:5px 0}
   p code,td code{white-space:nowrap}
   p strong{color:var(--ink)}
+  p a,li a,.note a,.lede a{text-decoration:underline;text-underline-offset:3px}
+  .lessons{list-style:none;margin-left:0}.lessons li{margin:0}.lessons a{display:inline-flex;align-items:center;min-height:44px}
   em{color:var(--ink);font-style:normal;font-weight:600}
   hr{border:0;border-top:1px solid var(--line);margin:44px 0}
 
@@ -115,7 +117,7 @@
   .cards{display:grid;gap:14px;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));margin:18px 0}
   .card{background:var(--panel);border:1px solid var(--line);
         border-radius:12px;padding:17px}
-  .card h4{margin:0 0 5px} .card p{font-size:13.5px;margin:0}
+  .card h3{margin:0 0 5px} .card p{font-size:13.5px;margin:0}
 
   .pill{display:inline-block;font-size:10.5px;font-weight:700;letter-spacing:.07em;padding:2px 8px;
         border-radius:999px;border:1px solid var(--line2);color:var(--ink3);vertical-align:middle}
@@ -227,16 +229,16 @@
 our traffic, and here is the rollback." It makes three promises: it solves local inference, it
 proves the result on your traffic, and agents can drive every step.</p>
 <div class="cards">
-  <div class="card"><h4>Size</h4><p>What actually runs on your silicon, at your context and
+  <div class="card"><h3>Size</h3><p>What actually runs on your silicon, at your context and
     concurrency. MoE on total params, GQA on kv_heads, MLA on kv_lora_rank, and the arithmetic
     printed for every number.</p></div>
-  <div class="card"><h4>Serve</h4><p>One of seven engines: vLLM, vLLM-TPU, SGLang, llm-d,
+  <div class="card"><h3>Serve</h3><p>One of seven engines: vLLM, vLLM-TPU, SGLang, llm-d,
     llama.cpp, MLX or Ollama. Native config with thirteen knobs set, runnable with onpar
     uninstalled.</p></div>
-  <div class="card" id="prove"><h4>Prove</h4><p>Your traffic becomes a private benchmark, agent loops
+  <div class="card" id="prove"><h3>Prove</h3><p>Your traffic becomes a private benchmark, agent loops
     replayed step by step. Every score carries an interval, and thin evidence shows
     <code>?</code>.</p></div>
-  <div class="card"><h4>Delegate</h4><p>Describe it in a sentence, or give an agent the eleven
+  <div class="card"><h3>Delegate</h3><p>Describe it in a sentence, or give an agent the eleven
     read-only MCP tools. Nothing authorises a cutover except shadow mode.</p></div>
 </div>
 
@@ -644,15 +646,15 @@ Qwen3 30B-A3B (MoE) @ q8, 32,768 ctx, concurrency 8
 <p>You name a model. onpar works out <a href="#tuning">every knob</a>. There is no
   <code>--target</code> flag: <code>onpar box</code> solves <em>every</em> kind of machine at once and
   writes the ones that fit.</p>
-<h4>Inference in a box</h4>
+<h3>Inference in a box</h3>
 <p>A <em>box</em> is a folder you can ship: a manifest, the exact weights versions, one set of files per
   kind of machine, and the proof if you have one. It goes through any OCI registry.</p>
-<figure tabindex="0" role="group" aria-label="Diagram">
+<figure tabindex="0" aria-label="Diagram">
   <img src="../assets/in-a-box.svg" loading="lazy"
        alt="One box for Qwen3 30B-A3B with a folder per kind of machine: AMD MI300X gets vLLM at 16 bits, Apple M4 Max gets MLX at 8 bits, and NVIDIA H100 80 GB is left out because the model does not fit">
   <figcaption>The figures are from the run below.</figcaption>
 </figure>
-<figure tabindex="0" role="group" aria-label="Diagram">
+<figure tabindex="0" aria-label="Diagram">
   <img src="../assets/degradation.svg" loading="lazy"
        alt="What is given up on a smaller machine, in order: context halved down to a 2k floor, then requests halved, then refusal. Every published precision is tried at each step">
   <figcaption>The rule for a box that lands on a smaller machine. It is written and tested in Rust, but no command
@@ -910,11 +912,11 @@ report.commercially_clean()   <span class="c"># permissive licence AND verified 
 </div>
 
 <h2 id="arch">Architecture</h2>
-<figure tabindex="0" role="group" aria-label="Diagram">
+<figure tabindex="0" aria-label="Diagram">
   <img src="../assets/e2e.svg" loading="lazy" alt="Who answers your users in shadow, at 5, 25 and 50 percent, and at cut, and the rollback the gateway makes by itself">
   <figcaption>Violet is traffic the paid model answers. Lime is traffic the open model answers.</figcaption>
 </figure>
-<figure tabindex="0" role="group" aria-label="Diagram">
+<figure tabindex="0" aria-label="Diagram">
   <img src="../assets/architecture.svg" loading="lazy" alt="The surfaces, the control plane, the capture gateway, the engines and the local files">
   <figcaption>Your requests pass through onpar only while you migrate.</figcaption>
 </figure>

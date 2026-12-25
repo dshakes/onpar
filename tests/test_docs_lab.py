@@ -2151,3 +2151,20 @@ def test_the_published_diagram_count_matches_the_generator():
     assert int(m.group(1)) == len(names), (
         f"landing says {m.group(1)} diagrams; the generator writes {len(names)} into docs/assets"
     )
+
+
+def test_the_course_and_reference_keep_their_accessibility_basics():
+    """Found by an axe-core audit: each of these was wrong once."""
+    lab = (ROOT / "site/lab/index.html").read_text()
+    learn = (ROOT / "site/learn/index.html").read_text()
+    for name, page in (("lab", lab), ("learn", learn)):
+        assert "prefers-color-scheme: light" in page, f"{name} ignores the system theme"
+    main = lab[lab.index("<main") :]
+    levels = [int(n) for n in re.findall(r"<h([1-6])[ >]", main)]
+    jumps = [(a, b) for a, b in zip(levels, levels[1:], strict=False) if b > a + 1]
+    assert levels[0] == 1 and not jumps, f"lab headings skip a level: {jumps}"
+    assert re.search(r"p a,li a[^{]*\{text-decoration:underline", lab)
+    assert learn.count('media="(prefers-reduced-motion: reduce)"') == 2, "the logo moves regardless"
+    # The map's spoken name must begin with the words on the map.
+    js = (ROOT / "site/learn/learn.js").read_text()
+    assert "'aria-label': `${i + 1}. ${N ? l.short : l.title}, ${l.min} min" in js
