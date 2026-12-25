@@ -1,5 +1,5 @@
 # See the arithmetic
-# recorded 2026-12-25 on Apple M4 Max, 128 GB · onpar 1.8.0 · commit 8ac50c8 with local changes · 25.0 s
+# recorded 2026-12-25 on Apple M4 Max, 128 GB · onpar 1.9.1 · commit f5b2ee1 · 26.0 s
 
 $ onpar fit --context 32k --concurrency 8 --quiet
   ◐ onpar fit · what runs on this machine

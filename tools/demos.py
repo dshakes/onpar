@@ -324,7 +324,8 @@ class Screen:
                     self._csi(*m.groups())
                     i = m.end()
                     continue
-                if len(text) - i < 16:  # cut in the middle; the next read has the rest
+                # A colour escape runs to 22 characters; 16 called a cut one unknown.
+                if len(text) - i < 24:  # cut in the middle; the next read has the rest
                     self._rest = text[i:]
                     return
                 raise ValueError(f"terminal: unknown escape {text[i : i + 12]!r}")

@@ -6,10 +6,10 @@
       "about": "Type onpar and pick a goal. Four agents plan it for this computer and say what is not proven. Nothing is downloaded or started.",
       "date": "2026-12-25",
       "hardware": "Apple M4 Max, 128 GB",
-      "onpar": "1.8.0",
-      "commit": "fcdf977",
+      "onpar": "1.9.1",
+      "commit": "f5b2ee1",
       "model": "none was run",
-      "seconds": 24.2,
+      "seconds": 25.1,
       "commands": [
         "onpar"
       ],
@@ -17,10 +17,10 @@
       "sped_up": [],
       "facts": {},
       "bytes": {
-        "mp4": 782443,
-        "webm": 1039268,
-        "gif": 379757,
-        "jpg": 192983
+        "mp4": 762840,
+        "webm": 959087,
+        "gif": 395900,
+        "jpg": 188412
       }
     },
     {
@@ -29,10 +29,10 @@
       "about": "Type a goal in the app. Each agent shows its result, and Why opens the values behind it.",
       "date": "2026-12-25",
       "hardware": "Apple M4 Max, 128 GB",
-      "onpar": "1.8.0",
-      "commit": "8ac50c8 with local changes",
+      "onpar": "1.9.1",
+      "commit": "f5b2ee1",
       "model": "none was run",
-      "seconds": 33.3,
+      "seconds": 34.0,
       "commands": [
         "onpar ui"
       ],
@@ -40,10 +40,10 @@
       "sped_up": [],
       "facts": {},
       "bytes": {
-        "mp4": 1698607,
-        "webm": 1353580,
-        "gif": 1295745,
-        "jpg": 158083
+        "mp4": 1749021,
+        "webm": 1520229,
+        "gif": 1389272,
+        "jpg": 171571
       }
     },
     {
@@ -133,10 +133,10 @@
       "about": "onpar lists what fits this computer, then opens one model and shows every sum behind its memory and speed estimate.",
       "date": "2026-12-25",
       "hardware": "Apple M4 Max, 128 GB",
-      "onpar": "1.8.0",
-      "commit": "8ac50c8 with local changes",
+      "onpar": "1.9.1",
+      "commit": "f5b2ee1",
       "model": "none was run",
-      "seconds": 25.0,
+      "seconds": 26.0,
       "commands": [
         "onpar fit --context 32k --concurrency 8 --quiet",
         "onpar fit --explain qwen3-30b-a3b --context 32k --concurrency 8"
@@ -145,10 +145,10 @@
       "sped_up": [],
       "facts": {},
       "bytes": {
-        "mp4": 834983,
-        "webm": 1042257,
-        "gif": 250744,
-        "jpg": 188351
+        "mp4": 827475,
+        "webm": 1256807,
+        "gif": 260673,
+        "jpg": 186196
       }
     },
     {
@@ -157,24 +157,24 @@
       "about": "197 test requests, answered earlier by gpt-4o-mini, are asked again of an open model running here. A script wrote 196 of them. The receipt says which kinds of work are proven and which are not.",
       "date": "2026-12-25",
       "hardware": "Apple M4 Max, 128 GB",
-      "onpar": "1.8.0",
-      "commit": "8ac50c8 with local changes",
+      "onpar": "1.9.1",
+      "commit": "f5b2ee1",
       "model": "Qwen3 30B-A3B, 8-bit, on llama.cpp, against recorded gpt-4o-mini replies",
-      "seconds": 41.9,
+      "seconds": 45.4,
       "commands": [
         "onpar distill --capture ~/.onpar/captures.log --out evalset.json",
-        "onpar prove evalset.json --candidate-endpoint http://127.0.0.1:57886/v1 --candidate qwen3-30b-a3b --candidate-model Qwen/Qwen3-30B-A3B-GGUF:Q8_0 --incumbent gpt-4o-mini --collect-workers 4 --out receipt.json",
+        "onpar prove evalset.json --candidate-endpoint http://127.0.0.1:54542/v1 --candidate qwen3-30b-a3b --candidate-model Qwen/Qwen3-30B-A3B-GGUF:Q8_0 --incumbent gpt-4o-mini --collect-workers 4 --out receipt.json",
         "onpar receipt receipt.json"
       ],
       "before_recording": [
-        "served first, in another terminal: onpar run qwen3-30b-a3b --structured-output --port 57886"
+        "served first, in another terminal: onpar run qwen3-30b-a3b --structured-output --port 54542"
       ],
       "sped_up": [
         {
-          "from_s": 14.7,
-          "to_s": 24.5,
+          "from_s": 15.4,
+          "to_s": 27.8,
           "times": 12,
-          "real_seconds": 118.4
+          "real_seconds": 149.2
         }
       ],
       "facts": {
@@ -184,10 +184,10 @@
         "unproven_tasks": 6
       },
       "bytes": {
-        "mp4": 1237382,
-        "webm": 2019315,
-        "gif": 518127,
-        "jpg": 260157
+        "mp4": 1234831,
+        "webm": 1867142,
+        "gif": 556823,
+        "jpg": 255780
       }
     }
   ]

@@ -1,5 +1,5 @@
 # Ask for something, get a plan
-# recorded 2026-12-25 on Apple M4 Max, 128 GB · onpar 1.8.0 · commit fcdf977 · 24.2 s
+# recorded 2026-12-25 on Apple M4 Max, 128 GB · onpar 1.9.1 · commit f5b2ee1 · 25.1 s
 
 $ onpar
 

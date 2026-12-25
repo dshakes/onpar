@@ -29,9 +29,9 @@
 <a href="../assets/demos/start.mp4">Download the recording</a></video>
 <div class="say"><h2>Ask for something, get a plan</h2><p>Type onpar and pick a goal. Four agents plan it for this computer and say what is not proven. Nothing is downloaded or started.</p>
 <pre tabindex="0"><code>onpar</code></pre>
-<dl><div><dt>Length</dt><dd>24 s, real time throughout</dd></div><div><dt>Model</dt><dd>none was run</dd></div><div><dt>Computer</dt><dd>Apple M4 Max, 128 GB</dd></div><div><dt>Recorded</dt><dd>2026-12-25, onpar 1.8.0, commit fcdf977</dd></div></dl>
+<dl><div><dt>Length</dt><dd>25 s, real time throughout</dd></div><div><dt>Model</dt><dd>none was run</dd></div><div><dt>Computer</dt><dd>Apple M4 Max, 128 GB</dd></div><div><dt>Recorded</dt><dd>2026-12-25, onpar 1.9.1, commit f5b2ee1</dd></div></dl>
 <details><summary>Read the transcript</summary><pre tabindex="0" role="region" aria-label="Transcript: Ask for something, get a plan"><code># Ask for something, get a plan
-# recorded 2026-12-25 on Apple M4 Max, 128 GB · onpar 1.8.0 · commit fcdf977 · 24.2 s
+# recorded 2026-12-25 on Apple M4 Max, 128 GB · onpar 1.9.1 · commit f5b2ee1 · 25.1 s
 
 $ onpar
 
@@ -138,17 +138,17 @@ $</code></pre>
 <a href="../assets/demos/app-agents.mp4">Download the recording</a></video>
 <div class="say"><h2>The same thing with buttons</h2><p>Type a goal in the app. Each agent shows its result, and Why opens the values behind it.</p>
 <pre tabindex="0"><code>onpar ui</code></pre>
-<dl><div><dt>Length</dt><dd>33 s, real time throughout</dd></div><div><dt>Model</dt><dd>none was run</dd></div><div><dt>Computer</dt><dd>Apple M4 Max, 128 GB</dd></div><div><dt>Recorded</dt><dd>2026-12-25, onpar 1.8.0, commit 8ac50c8 with local changes</dd></div></dl>
+<dl><div><dt>Length</dt><dd>34 s, real time throughout</dd></div><div><dt>Model</dt><dd>none was run</dd></div><div><dt>Computer</dt><dd>Apple M4 Max, 128 GB</dd></div><div><dt>Recorded</dt><dd>2026-12-25, onpar 1.9.1, commit f5b2ee1</dd></div></dl>
 <details><summary>Read the transcript</summary><pre tabindex="0" role="region" aria-label="Transcript: The same thing with buttons"><code># The same thing with buttons
-# recorded 2026-12-25 on Apple M4 Max, 128 GB · onpar 1.8.0 · commit 8ac50c8 with local changes · 33.3 s
+# recorded 2026-12-25 on Apple M4 Max, 128 GB · onpar 1.9.1 · commit f5b2ee1 · 34.0 s
 
-[  2.7 s] click: the question box
+[  2.8 s] click: the question box
 [  2.9 s] type: a helpdesk assistant for 20 people
-[  5.6 s] click: Plan it
-[ 12.0 s] on screen:
+[  5.7 s] click: Plan it
+[ 12.3 s] on screen:
           Profiler
           Done
-          You want a chat assistant, for 4 people at once and conversations of about 24,000 words.
+          You want a chat assistant for 20 people, with conversations of about 24,000 words. I plan for 4 of them waiting for an answer at the same moment, because most people are reading or typing. That is an assumption, 1 in 5; say “20 at once” to plan for everyone.
           Why
           Scout
           Done
@@ -163,7 +163,7 @@ $</code></pre>
           It will run. Whether its answers are as good as the paid AI you use now is not proven.
           Not proven
           Why
-[ 12.0 s] on screen:
+[ 12.3 s] on screen:
           Your plan
           Qwen3.5 122B-A10B
           The largest model that runs well here, using MLX
@@ -182,18 +182,19 @@ $</code></pre>
           Not proven
           Nothing here shows its answers are as good as the paid AI you use now. Only a test on your own requests can.
           Assumed, because you did not say
+          4 of your 20 people waiting at the same moment, 1 in 5; say “20 at once” to plan for everyone
           Conversations of about 24,000 words
           To change it, say it in the bar above, like “for 20 people”.
-[ 16.6 s] click: Why, on the Critic
-[ 21.8 s] on screen:
+[ 16.9 s] click: Why, on the Critic
+[ 22.2 s] on screen:
           Looks for what is not proven. It took 0 ms. No language model was asked: this is arithmetic and tables, on this computer.
           Verdict
           Verdict
           READY TO SERVE, NOT TO CUT OVER
-          Sized and configured. UNPROVEN: nothing here says this model is on par with the one you pay for. Only a receipt from onpar prove on your own traffic does. Assumed, not stated: context.
-[ 23.4 s] click: Close
-[ 24.8 s] click: Why, on the Scout
-[ 31.5 s] click: Close</code></pre>
+          Sized and configured. UNPROVEN: nothing here says this model is on par with the one you pay for. Only a receipt from onpar prove on your own traffic does. Assumed, not stated: concurrency, context.
+[ 23.9 s] click: Close
+[ 25.4 s] click: Why, on the Scout
+[ 32.3 s] click: Close</code></pre>
 <p class="fine"><a href="../assets/demos/app-agents.txt">Transcript as a text file</a></p></details></div>
 </article>
 <article id="app-run-measure">
@@ -337,9 +338,9 @@ onpar fit \
   --explain qwen3-30b-a3b \
   --context 32k \
   --concurrency 8</code></pre>
-<dl><div><dt>Length</dt><dd>25 s, real time throughout</dd></div><div><dt>Model</dt><dd>none was run</dd></div><div><dt>Computer</dt><dd>Apple M4 Max, 128 GB</dd></div><div><dt>Recorded</dt><dd>2026-12-25, onpar 1.8.0, commit 8ac50c8 with local changes</dd></div></dl>
+<dl><div><dt>Length</dt><dd>26 s, real time throughout</dd></div><div><dt>Model</dt><dd>none was run</dd></div><div><dt>Computer</dt><dd>Apple M4 Max, 128 GB</dd></div><div><dt>Recorded</dt><dd>2026-12-25, onpar 1.9.1, commit f5b2ee1</dd></div></dl>
 <details><summary>Read the transcript</summary><pre tabindex="0" role="region" aria-label="Transcript: See the arithmetic"><code># See the arithmetic
-# recorded 2026-12-25 on Apple M4 Max, 128 GB · onpar 1.8.0 · commit 8ac50c8 with local changes · 25.0 s
+# recorded 2026-12-25 on Apple M4 Max, 128 GB · onpar 1.9.1 · commit f5b2ee1 · 26.0 s
 
 $ onpar fit --context 32k --concurrency 8 --quiet
   ◐ onpar fit · what runs on this machine
@@ -419,18 +420,18 @@ $</code></pre>
   --capture ~/.onpar/captures.log \
   --out evalset.json
 onpar prove evalset.json \
-  --candidate-endpoint http://127.0.0.1:57886/v1 \
+  --candidate-endpoint http://127.0.0.1:54542/v1 \
   --candidate qwen3-30b-a3b \
   --candidate-model Qwen/Qwen3-30B-A3B-GGUF:Q8_0 \
   --incumbent gpt-4o-mini \
   --collect-workers 4 \
   --out receipt.json
 onpar receipt receipt.json</code></pre><p class="fine">The requests come from <a href="https://github.com/dshakes/onpar/blob/main/tools/story_traffic.py">story_traffic.py</a>. To make your own copy you need an OpenAI key and a few cents. The port will differ.</p>
-<dl><div><dt>Length</dt><dd>42 s, real time, except 118 s of waiting shown at ×12 and marked</dd></div><div><dt>Model</dt><dd>Qwen3 30B-A3B, 8-bit, on llama.cpp, against recorded gpt-4o-mini replies</dd></div><div><dt>Computer</dt><dd>Apple M4 Max, 128 GB</dd></div><div><dt>Recorded</dt><dd>2026-12-25, onpar 1.8.0, commit 8ac50c8 with local changes</dd></div><div><dt>Note</dt><dd>served first, in another terminal: onpar run qwen3-30b-a3b --structured-output --port 57886</dd></div></dl>
+<dl><div><dt>Length</dt><dd>45 s, real time, except 149 s of waiting shown at ×12 and marked</dd></div><div><dt>Model</dt><dd>Qwen3 30B-A3B, 8-bit, on llama.cpp, against recorded gpt-4o-mini replies</dd></div><div><dt>Computer</dt><dd>Apple M4 Max, 128 GB</dd></div><div><dt>Recorded</dt><dd>2026-12-25, onpar 1.9.1, commit f5b2ee1</dd></div><div><dt>Note</dt><dd>served first, in another terminal: onpar run qwen3-30b-a3b --structured-output --port 54542</dd></div></dl>
 <details><summary>Read the transcript</summary><pre tabindex="0" role="region" aria-label="Transcript: Test it against the paid model"><code># Test it against the paid model
-# recorded 2026-12-25 on Apple M4 Max, 128 GB · onpar 1.8.0 · commit 8ac50c8 with local changes · 41.9 s
-# before recording: served first, in another terminal: onpar run qwen3-30b-a3b --structured-output --port 57886
-# waiting sped up x12: 118.4 s of real time
+# recorded 2026-12-25 on Apple M4 Max, 128 GB · onpar 1.9.1 · commit f5b2ee1 · 45.4 s
+# before recording: served first, in another terminal: onpar run qwen3-30b-a3b --structured-output --port 54542
+# waiting sped up x12: 149.2 s of real time
 
 $ onpar distill --capture ~/.onpar/captures.log --out evalset.json
   ◐ onpar distill · turn a capture log into an eval set
@@ -467,27 +468,27 @@ l-call parser for the model, so calls come back as calls rather than text; --str
 $ clear
 
 
-$ onpar prove evalset.json --candidate-endpoint http://127.0.0.1:57886/v1 --candidate qwen3-30b-a3b --candidat
+$ onpar prove evalset.json --candidate-endpoint http://127.0.0.1:54542/v1 --candidate qwen3-30b-a3b --candidat
 e-model Qwen/Qwen3-30B-A3B-GGUF:Q8_0 --incumbent gpt-4o-mini --collect-workers 4 --out receipt.json
   ◐ onpar prove · run the eval suite and print the verdict
   ████████████████████ candidate: 197/197 replies
 
   COLLECTED
-  candidate 197/197 replies · http://127.0.0.1:57886/v1 · served: Qwen/Qwen3-30B-A3B-GGUF:Q8_0 · 118.62s · 5,1
-31 completion tokens
+  candidate 197/197 replies · http://127.0.0.1:54542/v1 · served: Qwen/Qwen3-30B-A3B-GGUF:Q8_0 · 148.97s · 5,1
+26 completion tokens
 
                                                         share         qwen3-30b-a3b  gpt-4o-mini (incumbent)
 ────────────────────────────────────────────────────────────────────────────────────────────────────────────
 tools offered, unused · free text · &lt;=1k context         (6%)         100% [76–100]                     100%
 free text · &lt;=1k context #1                             (20%)           92% [80–97]                     100%
 tool-calling (2 tools) · empty response · &lt;=1k context  (12%)         100% [76–100]                     100%
-free text · &lt;=1k context #2                             (20%)           84% [69–92]                     100%
+free text · &lt;=1k context #2                             (20%)           86% [72–94]                     100%
 free text · &lt;=1k context #3                             (20%)         100% [88–100]                     100%
 free text · &lt;=1k context #4                              (1%)       100% [21–100] ⚠                     100%
 structured JSON · &lt;=1k context                          (20%)         100% [91–100]                     100%
-weighted                                                       95% [90–96] weighted
+weighted                                                       96% [90–97] weighted
 
-weighted verdict 95% [90–96] — Jeffreys posterior simulation, 2000 draws, seed 20260728
+weighted verdict 96% [90–97] — Jeffreys posterior simulation, 2000 draws, seed 20260728
   per-cluster cells above are Wilson score intervals, 95%; the weighted figure is a sum of proportions, which
 Wilson does not cover
 multiplicity: 7 clusters scored against the same 90% bar; the intervals above are UNADJUSTED. Under Bonferroni
@@ -499,7 +500,7 @@ ed 100% (has 12, 23 to go)
 to go)
   · tool-calling (2 tools) · empty response · &lt;=1k context: needs 35 graded items to clear the 90% bar at its
 observed 100% (has 12, 23 to go)
-  · free text · &lt;=1k context #2: 84% [69–92] — the observed rate is at or below the 90% bar; more items will n
+  · free text · &lt;=1k context #2: 86% [72–94] — the observed rate is at or below the 90% bar; more items will n
 ot clear it
   · free text · &lt;=1k context #3: needs 35 graded items to clear the 90% bar at its observed 100% (has 29, 6 to
  go)
@@ -529,7 +530,7 @@ rved 100% (has 12, 23 to go)
 5 to go)
     → tool-calling (2 tools) · empty response · &lt;=1k context: needs 35 graded items to clear the 90% bar at it
 s observed 100% (has 12, 23 to go)
-    → free text · &lt;=1k context #2: 84% [69–92] — the observed rate is at or below the 90% bar; more items will
+    → free text · &lt;=1k context #2: 86% [72–94] — the observed rate is at or below the 90% bar; more items will
  not clear it
     → free text · &lt;=1k context #3: needs 35 graded items to clear the 90% bar at its observed 100% (has 29, 6
 to go)
@@ -546,7 +547,7 @@ $ onpar receipt receipt.json
   ◐ onpar receipt · render or verify a migration receipt
 
 Migration receipt · gpt-4o-mini → qwen3-30b-a3b
-issued 2026-12-25 · eval set da030c9c5fb9 · digest 2352ba973710
+issued 2026-12-25 · eval set da030c9c5fb9 · digest 0f29ef011afd
 
 NOT PROVEN either way — not enough evidence:
   · tools offered, unused · free text · &lt;=1k context 100% [76%–100%] over 12 items — needs 35 to clear the bar
@@ -554,7 +555,7 @@ NOT PROVEN either way — not enough evidence:
   · free text · &lt;=1k context #1  92% [80%–97%] over 40 items — needs 525 to clear the bar at this rate
   · tool-calling (2 tools) · empty response · &lt;=1k context 100% [76%–100%] over 12 items (12 duplicate prompt(
 s) merged) — needs 35 to clear the bar at this rate
-  · free text · &lt;=1k context #2  84% [69%–92%] over 37 items (3 duplicate prompt(s) merged)
+  · free text · &lt;=1k context #2  86% [72%–94%] over 37 items (3 duplicate prompt(s) merged)
   · free text · &lt;=1k context #3  100% [88%–100%] over 29 items (11 duplicate prompt(s) merged) — needs 35 to c
 lear the bar at this rate
   · free text · &lt;=1k context #4  100% [21%–100%] over 1 items — needs 35 to clear the bar at this rate
