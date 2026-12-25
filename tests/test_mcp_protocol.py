@@ -11,7 +11,7 @@ from pathlib import Path
 
 import pytest
 
-from onpar import mcp, mcp_tools
+from onpar import launch, mcp, mcp_tools
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "tools"))
 from mcp_drive import CALLS, META, MODERN, Client, call_all, fill
@@ -194,16 +194,14 @@ def test_start_measure_stop(root, env):  # noqa: F811
 def test_the_engine_does_not_outlive_the_server(root, env, how):  # noqa: F811
     c = Client(root, "--allow-local-actions", env=env)
     want = SIZE | {"model": MODEL, "engine": "llama.cpp"}
-    c.call("onpar_start_model", confirm=f"{MODEL} q4 download 0.0 GB", **want)
-    # Until the engine has written both pids it is still starting its own worker.
-    deadline = time.monotonic() + 20
-    while not Path(env["FAKE_PIDS"]).exists() and time.monotonic() < deadline:
-        time.sleep(0.05)
-    assert Path(env["FAKE_PIDS"]).read_text().split()
+    got = c.call("onpar_start_model", confirm=f"{MODEL} q4 download 0.0 GB", **want)
+    # No wait: the engine may be forking its worker while it is being stopped.
+    group = int(got["structuredContent"]["handle"])
     if how == "SIGTERM":
         c.process.send_signal(signal.SIGTERM)
         c.process.wait(30)
     c.close()
+    assert launch._members(group) == ()
     assert _left(env) == []
 
 
@@ -243,3 +241,28 @@ def test_a_receipt_is_compared_with_another(root, monkeypatch):
 def test_measure_stays_on_this_machine(url):
     with pytest.raises(ValueError, match="not an address on this machine"):
         mcp_tools._measure(url, "m")
+
+
+@pytest.mark.parametrize(
+    "content",
+    [
+        b'{"key": "s3cr3t", ',
+        b"s3cr3t",
+        b'{"key": "s3cr3t"}',
+        b"\xffs3cr3t",
+        b'["s3cr3t"]',
+        b'{"items": [{"step": "s3cr3t"}]}',
+    ],
+)
+def test_a_file_that_is_not_ours_is_refused_without_quoting_it(root, monkeypatch, content):
+    monkeypatch.setenv("ONPAR_EVAL_ROOT", str(root))
+    (root / "other.json").write_bytes(content)
+    for tool, arg in (
+        ("onpar_prove", "eval_set"),
+        ("onpar_receipt", "path"),
+        ("onpar_guard", "path"),
+    ):
+        got = ask("tools/call", name=tool, arguments={arg: "other.json"})["result"]
+        said = got["content"][0]["text"]
+        assert got["isError"] and "not an onpar" in said, said
+        assert "s3cr3t" not in said and "0xff" not in said and "column" not in said, said

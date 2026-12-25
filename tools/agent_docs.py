@@ -327,6 +327,10 @@ What a tool returns goes to your agent, and so to the company that runs its mode
 includes prompts from an eval set or a capture log. If those may not leave, use the
 command line, or an agent running on a local model.
 
+Set `ONPAR_EVAL_ROOT` to a folder that holds only eval sets and receipts. It is the
+folder the agent's tools may read from, and without it that is wherever the server was
+started, which can be a whole project or your home directory.
+
 ## Agent by agent
 
 `uvx` runs onpar without installing it. If `onpar-mcp` is on your PATH, `onpar mcp

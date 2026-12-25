@@ -232,3 +232,14 @@ def test_no_secret_material_is_tracked_in_git():
         "secret material is tracked in git — a capture key, capture log, or "
         f"admin token. Remove it with `git rm --cached`: {offenders}"
     )
+
+
+def test_a_security_review_that_does_not_finish_says_it_is_not_a_pass():
+    steps = _steps("sdlc-security.yml", "security")
+    review = _by_name(steps, "Claude security review")
+    say = _by_name(steps, "Say so when the review did not finish")
+
+    assert not review.get("continue-on-error"), "no review must not turn the check green"
+    assert f"steps.{review['id']}.outcome != 'success'" in say["if"]
+    assert "!cancelled()" in say["if"], "without it the step is skipped after a failure"
+    assert "it is the absence of an audit" in say["run"] and "gh pr comment" in say["run"]

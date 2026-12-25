@@ -271,13 +271,15 @@ class Endpoint:
     pid: int
     ready_seconds: float
     process: subprocess.Popen[bytes] = field(repr=False)
+    #: The engine leads a process group that `serve` made for it, so `stop` may
+    #: signal the whole group. False for any process onpar did not start that way.
+    own_group: bool = False
 
     def wait(self) -> int:
         """Block until the engine exits. Ctrl-C stops it rather than orphaning it.
 
-        The child is left in this process group deliberately, so an interactive
-        Ctrl-C reaches it directly; this just waits for it to finish dying and
-        terminates it explicitly if it does not.
+        The engine has its own process group, so an interactive Ctrl-C reaches
+        only onpar, which passes it on here.
         """
         try:
             return self.process.wait()
@@ -295,30 +297,81 @@ class Endpoint:
         stopped rather than left running", and for a multi-process engine that
         sentence was false.
 
-        Descendants are collected BEFORE the parent is signalled. Afterwards the
-        parent links are gone — the children have been reparented — and there is
-        no way left to tell which processes were ours.
+        An engine `serve` started leads its own process group, and the group is
+        what gets signalled. That reaches a worker forked while the engine was
+        shutting down, and one left behind by an engine that already exited.
 
-        A new session would make this trivial (signal the group) and is
-        deliberately not used: `serve()` keeps the child in this process group
-        so an interactive Ctrl-C reaches it, and that is worth more than tidy
-        teardown, because Ctrl-C is what people actually press.
+        Descendants are also collected BEFORE the parent is signalled, for a
+        worker that left the group, and for a process given to this class without
+        one. Afterwards the parent links are gone.
 
         Returns:
             PIDs that were still alive after the kill — empty in the normal
             case. Non-empty is the honest answer to "did you stop it", and the
             caller can say so rather than claiming the GPU is free.
         """
-        if self.process.poll() is not None:
+        running = self.process.poll() is None
+        group = self.pid if self.own_group else 0
+        if not running and not group:
             return ()
-        kin = _descendants(self.pid)
-        self.process.terminate()
+        kin = _descendants(self.pid) if running else ()
+        if running:
+            if group:
+                _signal_group(group, signal.SIGTERM)
+            else:
+                self.process.terminate()
+            try:
+                self.process.wait(timeout=grace)
+            except subprocess.TimeoutExpired:
+                self.process.kill()
+                self.process.wait()
+        left = _reap_group(group, grace) if group else ()
+        if not left:
+            # An empty group's number can be reused; never signal it again.
+            self.own_group = False
+        return tuple(sorted({*left, *_reap(kin, grace)}))
+
+
+def _signal_group(pgid: int, sig: int) -> None:
+    """Signal a group onpar made. Never init's, and never the caller's own."""
+    if pgid <= 1 or pgid == os.getpgrp():
+        return
+    with contextlib.suppress(OSError):
+        os.killpg(pgid, sig)
+
+
+def _members(pgid: int) -> tuple[int, ...]:
+    """The live processes in a group. Zombies hold nothing and do not count."""
+    try:
+        proc = subprocess.run(  # noqa: S603,S607 — fixed argv, no user input
+            ["ps", "-Ao", "pid=,pgid=,stat="], capture_output=True, text=True, timeout=5
+        )
+    except (OSError, subprocess.SubprocessError):
+        # No `ps`: the group number is all there is to report.
         try:
-            self.process.wait(timeout=grace)
-        except subprocess.TimeoutExpired:
-            self.process.kill()
-            self.process.wait()
-        return _reap(kin, grace)
+            os.killpg(pgid, 0)
+        except OSError:
+            return ()
+        return (pgid,)
+    rows = (line.split() for line in proc.stdout.splitlines())
+    return tuple(
+        int(r[0]) for r in rows if len(r) == 3 and r[1] == str(pgid) and not r[2].startswith("Z")
+    )
+
+
+def _reap_group(pgid: int, grace: float) -> tuple[int, ...]:
+    """SIGTERM the group, wait, SIGKILL it. Returns whatever is still alive after that."""
+    if not _members(pgid):
+        return ()
+    _signal_group(pgid, signal.SIGTERM)
+    deadline = time.monotonic() + max(0.1, min(grace, 5.0))
+    while time.monotonic() < deadline:
+        if not _members(pgid):
+            return ()
+        time.sleep(0.05)
+    _signal_group(pgid, signal.SIGKILL)
+    time.sleep(0.1)
+    return _members(pgid)
 
 
 def _descendants(pid: int) -> tuple[int, ...]:
@@ -1107,8 +1160,8 @@ def serve(
         poll: seconds between health checks.
         echo: where progress goes.
         piped: send the engine's output to `Endpoint.process.stdout` instead of
-            this terminal, and give it no stdin. The caller must read that pipe,
-            or the engine blocks once it fills.
+            this terminal. The caller must read that pipe, or the engine blocks
+            once it fills. The engine never gets stdin.
 
     Returns:
         An [`Endpoint`]. Call `wait()` to block until it exits, `stop()` to end it.
@@ -1120,14 +1173,15 @@ def serve(
     """
     echo(f"  $ {launch_plan.command}")
     try:
-        # No new session: an interactive Ctrl-C must reach the child too, or
-        # stopping the launcher would leave the engine holding the GPU.
+        # Its own session, so `stop` can signal everything it forks. A terminal's
+        # Ctrl-C no longer reaches it: every caller has to stop it.
         proc = subprocess.Popen(  # noqa: S603 — argv is generated, not user text
             launch_plan.argv,
             env={**os.environ, **dict(launch_plan.env), **_stay_offline(launch_plan)},
+            stdin=subprocess.DEVNULL,
+            start_new_session=True,
             **(
                 {
-                    "stdin": subprocess.DEVNULL,
                     "stdout": subprocess.PIPE,
                     "stderr": subprocess.STDOUT,
                 }
@@ -1141,8 +1195,16 @@ def serve(
             f"{INSTALL_HINT.get(launch_plan.engine, 'install the engine first')}"
         ) from e
 
-    ep = Endpoint(launch_plan.base, launch_plan.repo, proc.pid, 0.0, proc)
-    return wait_ready(ep, launch_plan, timeout=timeout, poll=poll) if wait else ep
+    ep = Endpoint(
+        launch_plan.base, launch_plan.repo, proc.pid, 0.0, proc, own_group=os.name == "posix"
+    )
+    if not wait:
+        return ep
+    try:
+        return wait_ready(ep, launch_plan, timeout=timeout, poll=poll)
+    except BaseException:  # Ctrl-C while it loads included
+        ep.stop()
+        raise
 
 
 def wait_ready(
@@ -1162,6 +1224,7 @@ def wait_ready(
     deadline = started + timeout
     while time.monotonic() < deadline:
         if (code := proc.poll()) is not None:
+            ep.stop()  # its workers can outlive it
             raise ChildProcessError(
                 f"{launch_plan.engine} exited with code {code} before serving "
                 f"{launch_plan.repo}; its output above is the reason"

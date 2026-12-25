@@ -125,3 +125,24 @@ def test_unknown_clients_are_exit_2(box, capsys):
     assert cli.main(["mcp", "install", "--client", "aider"]) == 2
     assert "aider" in capsys.readouterr().err.lower()
     assert cli.main(["mcp", "list", "--client", "cursor"]) == 2
+
+
+@pytest.mark.parametrize("name", ["cursor", "vscode"])
+def test_a_link_is_followed_inside_home_and_refused_outside_it(box, tmp_path, name, capsys):
+    home, cwd = box
+    path = clients.client(name).file(home, cwd)
+    path.parent.mkdir(parents=True)
+    outside = tmp_path / "elsewhere.json"
+    outside.write_text("{}")
+    path.symlink_to(outside)
+    assert cli.main(["mcp", "install", "--client", name]) == 1
+    out = capsys.readouterr().out
+    assert "outside your home directory" in out and "elsewhere.json" in out
+    assert outside.read_text() == "{}" and not list(tmp_path.rglob("*onpar-backup*"))
+
+    dotfiles = home / "dotfiles.json"
+    dotfiles.write_text("{}")
+    path.unlink()
+    path.symlink_to(dotfiles)
+    assert cli.main(["mcp", "install", "--client", name]) == 0
+    assert path.is_symlink() and "onpar" in dotfiles.read_text()

@@ -410,6 +410,26 @@ def _diff(c: Client, old: Any, new: Any) -> str:
     return "\n".join(line for line in lines if not line.startswith("@@"))
 
 
+def _check_link(c: Client, path: Path, home: Path, cwd: Path) -> None:
+    """Refuse a link that leads writes out of the home directory (or the project).
+
+    A dotfiles repo under home is the ordinary case and is followed. A cloned
+    project can carry a link too, and it could point anywhere.
+    """
+    allowed = [home, cwd] if c.project else [home]
+    # Only links below where onpar built the path from: home itself may be one.
+    anchor = next((a for a in allowed if path.is_relative_to(a)), path.parent)
+    link = next((p for p in (path, *path.parents) if p != anchor and p.is_symlink()), None)
+    if link is None or not link.is_relative_to(anchor):
+        return
+    target = path.resolve()
+    if not any(target.is_relative_to(a.resolve()) for a in allowed):
+        where = "your home directory or this project" if c.project else "your home directory"
+        raise Refused(
+            f"{link} is a link to {link.resolve()}, outside {where}, so nothing was changed"
+        )
+
+
 def change(c: Client, home: Path, cwd: Path, command: list[str] | None) -> Change:
     """What installing (`command`) or removing (`None`) would do to `c`'s file.
 
@@ -417,6 +437,7 @@ def change(c: Client, home: Path, cwd: Path, command: list[str] | None) -> Chang
         Refused: the file exists and cannot be parsed or is not the documented shape.
     """
     path = c.file(home, cwd)
+    _check_link(c, path, home, cwd)
     try:
         before = path.read_text(encoding="utf-8") if path.exists() else None
     except (OSError, UnicodeDecodeError) as e:

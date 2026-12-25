@@ -9,6 +9,7 @@ import math
 import os
 import pathlib
 import shlex
+import signal
 import sys
 import textwrap
 from collections.abc import Callable
@@ -668,7 +669,18 @@ def cmd_run(args: argparse.Namespace) -> int:
         print("  --dry-run: nothing was started.\n")
         return 0
 
-    ep = launch.serve(p)
+    # The engine is in its own session: a closing terminal reaches only onpar, so
+    # treat it as Ctrl-C, which stops the engine while it is still loading.
+    hangup = getattr(signal, "SIGHUP", None)
+    previous = None
+    if hangup:
+        with contextlib.suppress(ValueError, OSError):
+            previous = signal.signal(hangup, signal.default_int_handler)
+    try:
+        ep = launch.serve(p)
+    finally:
+        if previous is not None:
+            signal.signal(hangup, previous)
     print(f"\n  ready in {ep.ready_seconds:.0f}s — {ep.base}/v1  (pid {ep.pid})")
     print(f"  curl {ep.base}/v1/models")
     print("  ctrl-c to stop\n", flush=True)
@@ -683,10 +695,9 @@ def _serve_until_signalled(ep) -> int:
     holding the GPU, with the port still open. Measured against a real run:
     onpar gone, `mlx_lm` alive, endpoint still answering.
 
-    Interactive Ctrl-C hid it for as long as it existed. A tty sends SIGINT to
-    the whole foreground process group, so the engine received its own signal
-    from the terminal rather than from us — and `serve()` deliberately keeps the
-    child in that group for exactly this reason. Every other way of stopping a
+    Interactive Ctrl-C hid it for as long as it existed, because the engine then
+    shared the terminal's process group and got its own SIGINT. It now has its own
+    group, so every signal has to be passed on from here. Every other way of stopping a
     process reaches onpar alone: `kill`, systemd, `docker stop`, a Kubernetes
     pod eviction. Those are also the ways it gets stopped when nobody is
     watching, which is when an engine still holding a GPU costs the most.
@@ -714,7 +725,8 @@ def _serve_until_signalled(ep) -> int:
             print("  stopped.", flush=True)
 
     previous = {}
-    for sig in (_signal.SIGINT, _signal.SIGTERM):
+    hangup = getattr(_signal, "SIGHUP", None)
+    for sig in (_signal.SIGINT, _signal.SIGTERM, *([hangup] if hangup else [])):
         # Not the main thread → signal() raises; the handler is a nicety, not a
         # requirement, and failing to install it must not stop a server running.
         with contextlib.suppress(ValueError, OSError):

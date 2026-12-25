@@ -587,6 +587,9 @@ def test_the_readiness_probe_cannot_outlast_the_deadline_it_serves(monkeypatch, 
     # a FakeProc too — stubbing it out keeps the stub's blast radius equal to
     # what the test actually means to replace.
     monkeypatch.setattr(launch, "_descendants", lambda pid: ())
+    # And pid 4242 is made up: signalling its group could reach a real one.
+    monkeypatch.setattr(launch, "_signal_group", lambda pgid, sig: None)
+    monkeypatch.setattr(launch, "_members", lambda pgid: ())
 
     with pytest.raises(TimeoutError):
         launch.serve(lp, timeout=2.0, poll=0.05)
@@ -1052,3 +1055,34 @@ def test_with_no_network_a_complete_copy_already_here_is_used(monkeypatch, tmp_p
     (snap / "phi-4-Q4_K_M.gguf").write_bytes(b"x")
     out = launch.resolve_weights(catalog.get("phi-4-14b"), "q4", "llama.cpp", **ask)
     assert out.repo == "unsloth/phi-4-GGUF:Q4_K_M" and out.from_cache
+
+
+FORKS_ON_SIGTERM = """
+import signal, subprocess, sys, time
+def leave(*_):
+    worker = "import signal,time; signal.signal(signal.SIGTERM, signal.SIG_IGN); time.sleep(120)"
+    child = subprocess.Popen([sys.executable, "-c", worker])
+    open(sys.argv[1], "w").write(str(child.pid))
+    sys.exit(0)
+signal.signal(signal.SIGTERM, leave)
+open(sys.argv[1] + ".up", "w").close()
+time.sleep(120)
+"""
+
+
+@pytest.mark.skipif(os.name != "posix", reason="process groups are POSIX")
+def test_a_worker_forked_while_the_engine_is_stopping_does_not_survive(tmp_path):
+    """No snapshot taken before the signal can name it, and afterwards it has no parent."""
+    pid = tmp_path / "pid"
+    argv = (sys.executable, "-c", FORKS_ON_SIGTERM, str(pid))
+    ep = launch.serve(_stub_plan(tmp_path, argv, _free_port()), wait=False, echo=lambda _: None)
+    try:
+        assert os.getpgid(ep.pid) == ep.pid != os.getpgrp()
+        deadline = time.monotonic() + 30
+        while not (tmp_path / "pid.up").exists() and time.monotonic() < deadline:
+            time.sleep(0.05)
+        assert ep.stop(grace=3.0) == ()
+        assert not launch._running(int(pid.read_text())), "the late worker outlived the engine"
+    finally:
+        with contextlib.suppress(OSError):
+            os.killpg(ep.pid, signal.SIGKILL)

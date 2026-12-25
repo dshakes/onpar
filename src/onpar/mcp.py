@@ -298,6 +298,32 @@ def _within_capture_root(candidate: str) -> pathlib.Path:
     )
 
 
+def _artifact(path: str, want: str) -> str:
+    """The text of the onpar `want` ("eval set" or "receipt") at `path`.
+
+    A JSON file under the eval root is not thereby ours, and a parser's message can
+    quote the file it choked on. So anything that is not the artifact asked for is
+    refused in fixed words, with nothing from the file.
+    """
+    # Undecodable bytes are replaced: a decode error would quote them.
+    text = _within_eval_root(path).read_text(errors="replace")
+    ours = (_kind(text) or ("",))[0] == want
+    if not ours and want == "eval set":
+        # The bare list of rows that `onpar prove` also reads.
+        try:
+            rows = json.loads(text)
+        except (ValueError, RecursionError):
+            rows = None
+        ours = isinstance(rows, list) and all(isinstance(r, dict) and "prompt" in r for r in rows)
+    if not ours:
+        raise ValueError(_not_ours(path, want))
+    return text
+
+
+def _not_ours(path: str, want: str) -> str:
+    return f"{path} is not an onpar {want}, so it was refused and nothing from it is shown"
+
+
 def _prove(
     eval_set: str,
     candidate: str = "candidate",
@@ -316,17 +342,17 @@ def _prove(
 
     from .prove import EvalItem, suite
 
-    try:
-        raw = _json.loads(_within_eval_root(eval_set).read_text())
-    except _json.JSONDecodeError as e:
-        raise ValueError(f"{eval_set}: {e}") from e
+    raw = _json.loads(_artifact(eval_set, "eval set"))
     rows = raw.get("items", []) if isinstance(raw, dict) else raw
     shares = raw.get("shares", {}) if isinstance(raw, dict) else {}
     names = raw.get("names", {}) if isinstance(raw, dict) else {}
     if not rows:
         raise ValueError(f"{eval_set} contains no eval items")
 
-    items = [EvalItem.from_row(r, i) for i, r in enumerate(rows)]
+    try:
+        items = [EvalItem.from_row(r, i) for i, r in enumerate(rows)]
+    except (AttributeError, TypeError, ValueError):
+        raise ValueError(_not_ours(eval_set, "eval set")) from None
     # The same refusal `onpar prove` and `onpar migrate` make. `onpar distill`
     # writes a set whose candidate column is blank on purpose; grading it scores
     # 0% with the confidence of a real result. This tool collects nothing, so a
@@ -434,10 +460,10 @@ def _receipt(path: str, against: str = "") -> dict[str, Any]:
     from .prove import Receipt
     from .prove.receipt import verify
 
-    r = Receipt.from_json(_within_eval_root(path).read_text())
+    r = Receipt.from_json(_artifact(path, "receipt"))
     compared: dict[str, Any] = {}
     if against:
-        other = Receipt.from_json(_within_eval_root(against).read_text())
+        other = Receipt.from_json(_artifact(against, "receipt"))
         same, diffs = verify(r, other)
         compared = {
             "verified": same,
@@ -477,7 +503,7 @@ def _guard(path: str, today: str = "", available: list[str] | None = None) -> di
     from . import guard as guard_mod
     from .prove import Receipt
 
-    r = Receipt.from_json(_within_eval_root(path).read_text())
+    r = Receipt.from_json(_artifact(path, "receipt"))
     when = date.fromisoformat(today) if today else date.today()
     proposal = guard_mod.check(r, today=when, available=frozenset(available or ()))
     return {
@@ -1563,6 +1589,9 @@ def main(argv: list[str] | None = None) -> int:
 
     # A client that closes sends SIGTERM. Without this the engine would outlive us.
     signal.signal(signal.SIGTERM, leave)
+    # The engine is in its own session, so a closing terminal no longer reaches it.
+    if hasattr(signal, "SIGHUP"):
+        signal.signal(signal.SIGHUP, leave)
     try:
         return serve()
     except KeyboardInterrupt:
