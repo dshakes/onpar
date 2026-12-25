@@ -1,4 +1,6 @@
-# Eight logo concepts, round four
+# Round four: the current logo and seven rejected concepts
+
+**Only `strata` is the onpar logo.** The other seven are an archive.
 
 ![Every concept at every size, with six moments of its animation](concepts4.png)
 

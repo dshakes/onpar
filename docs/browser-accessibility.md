@@ -40,8 +40,12 @@ No request left the computer in any run, and no run ended with a failed step.
 | Reference | Pass | Pass | Pass | Known issue | Known issue | Known issue |
 | Docs | Pass | Pass | Pass | Known issue | Known issue | Known issue |
 
-Forty-two pictures of these runs, and two of the macOS window, are in
-[verify](assets/shots/verify/).
+The pictures in [verify](assets/shots/verify/) are newer than the results. They were taken
+again later the same day, on onpar 1.9.1, after the logo and colours changed: 36 pages in
+the same three engines and sizes, by the same script, and two of the macOS window. They show
+how the pages look now. The figures below are from the first audit, and neither axe-core nor
+the 216 runs has been repeated. At that time the pages still had a Plain and Technical switch.
+There is no picture of the demos page.
 
 ### What axe-core counted
 

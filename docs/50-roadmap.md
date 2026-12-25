@@ -16,7 +16,7 @@ Sequenced so each phase ships something **independently useful** — no phase is
 - **Two coding agents have driven the server from the inside:** Claude Code and Gemini CLI each called a tool on the installed `onpar-mcp` ([recording](guide/_runs/agents-live.txt)). Limit: the other ten clients have not.
 - **Stopping a model stops all of it.** The engine runs in its own process group and stop signals the group, so a worker forked mid-stop no longer survives. Limit: a harness that kills onpar outright now leaves the engine running.
 - **MCP tools refuse a file that is not an onpar artifact** without quoting any of it, and the installer refuses a config link that points outside your home folder.
-- **A new mark, `strata`:** a brain cut into level sheets of silicon, half violet and half green ([brand](brand/README.md)). The Plain/Technical switch is gone from the landing page; in the app it is a "Show the working" button beside the plan, and in the course it sits above the text it changes.
+- **A new mark, `strata`:** a brain cut into level sheets of silicon, half violet and half green ([brand](brand/README.md)). In a terminal it is `≡`. The Plain/Technical switch is gone from the landing page; in the app it is a "Show the working" button beside the plan, and in the course it sits above the text it changes.
 - **A security review that runs out of budget says so** in a comment, and its ceiling is higher.
 
 ## What is new in 1.9.0
