@@ -124,6 +124,9 @@ what to change, and where production diverged
 
 | flag | what it does |
 |---|---|
+| `--model MODEL` | catalogue id being served; adds advice about its memory |
+| `--quant QUANT` | with --model: the precision it is served at |
+| `--engine ENGINE` | the engine serving it (default: the one the planner would pick) |
 | `--context CONTEXT` | planned context length, e.g. 32k |
 | `--concurrency CONCURRENCY` | planned requests in flight |
 | `--workload WORKLOAD` | what the latency budget is for |
@@ -438,13 +441,14 @@ check whether a receipt still holds
 
 ### `onpar ui`
 
-launch the local workbench
+open the local app: explore, deploy, optimize, use, prove
 
 | flag | what it does |
 |---|---|
-| `--host HOST` | bind address (loopback by default) |
-| `--port PORT` | local port for the page (default 7171) |
+| `--host HOST` | loopback only; anything else is refused |
+| `--port PORT` | local port for the page (default 7171, or a free one with --app) |
 | `--no-open` | don't open a browser |
+| `--app` | for a native window: print the address as one JSON line, stop when stdin closes |
 
 ### `onpar api`
 

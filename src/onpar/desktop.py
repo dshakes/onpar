@@ -119,17 +119,52 @@ def desktop_entry(exec_path: Path) -> str:
     )
 
 
-def _macos(root: Path, python: str, port: int) -> Launcher:
+def _macos(root: Path, python: str, port: int, native: bool = False) -> Launcher:
     """A .app bundle — three files and a directory layout, no toolchain."""
     app = root / f"{APP_NAME}.app"
     macos = app / "Contents" / "MacOS"
     macos.mkdir(parents=True, exist_ok=True)
 
     exe = macos / APP_NAME
-    exe.write_text(launch_script(python, port))
-    exe.chmod(0o755)
+    # `native` is off by default so the self-check and the layout tests do not
+    # run a compiler; `install()` turns it on.
+    if not (native and _native_window(app, exe, python)):
+        exe.write_text(launch_script(python, port))
+        exe.chmod(0o755)
     (app / "Contents" / "Info.plist").write_text(plist(APP_NAME))
     return Launcher(app, "macos", f"rm -rf {shlex.quote(str(app))}")
+
+
+def _native_window(app: Path, exe: Path, python: str) -> bool:
+    """Compile onpar's own window into the bundle; False means use the browser.
+
+    The window is `shell.swift`: it starts `onpar ui --app` and shows the
+    address that prints (ADR-0032). It is compiled here, with the `swiftc` the
+    Xcode command-line tools already installed, so nothing unsigned is
+    downloaded and no toolchain is a dependency: without `swiftc`, or if the
+    compile fails, the launcher that opens a browser is written instead.
+    """
+    swiftc = shutil.which("swiftc")
+    if not swiftc:
+        return False
+    src = Path(__file__).with_name("shell.swift")
+    exe.unlink(missing_ok=True)
+    try:
+        r = subprocess.run(  # noqa: S603 - fixed argv, our own source file
+            [swiftc, "-O", "-o", str(exe), str(src)],
+            capture_output=True,
+            timeout=300,
+            check=False,
+        )
+    except (OSError, subprocess.TimeoutExpired):
+        return False
+    if r.returncode != 0 or not exe.exists():
+        exe.unlink(missing_ok=True)
+        return False
+    res = app / "Contents" / "Resources"
+    res.mkdir(parents=True, exist_ok=True)
+    (res / "python").write_text(python + "\n")
+    return True
 
 
 def _linux(root: Path, python: str, port: int, bin_dir: Path | None = None) -> Launcher:
@@ -182,7 +217,7 @@ def install(
     """
     python = python or sys.executable
     if sys.platform == "darwin":
-        return _macos(target or Path.home() / "Applications", python, port)
+        return _macos(target or Path.home() / "Applications", python, port, native=True)
     if sys.platform.startswith("linux"):
         return _linux(
             target or Path.home() / ".local" / "share" / "applications", python, port, bin_dir

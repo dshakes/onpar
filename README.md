@@ -18,7 +18,7 @@ That needs [uv](https://docs.astral.sh/uv/) and nothing else. It prints a table 
 **Checked on a real GPU:** on an NVIDIA L40S, vLLM started from the command onpar printed, unchanged, and held 1,006 output tokens per second across 32 streams ([recording](docs/guide/_runs/aws-l40s-2026-12-25/)).
 
 [![status](https://img.shields.io/badge/status-beta-22d3ee?style=flat-square)](#status-beta-and-what-is-not-verified)
-[![tests](https://img.shields.io/badge/tests-3399-34d399?style=flat-square)](#development)
+[![tests](https://img.shields.io/badge/tests-3530-34d399?style=flat-square)](#development)
 [![license](https://img.shields.io/badge/license-Apache--2.0-a78bfa?style=flat-square)](LICENSE)
 &nbsp; [Website](https://dshakes.github.io/onpar/) · [Docs](https://dshakes.github.io/onpar/docs/) · [Install](#install)
 
@@ -71,7 +71,9 @@ onpar crew "a support agent with tool calls for 20 people"
 
 No AI model is involved in that plan by default. Each value is marked as computed, estimated, assumed or measured, and nothing starts until you run it.
 
-A desktop app is due in the next release: the same functions in a window, reachable only from your own machine. It is not in 1.6.0.
+**The same thing in a window.** `onpar ui` opens an app in your browser, and on a Mac `onpar desktop` gives it its own window. You say what you want in a sentence; it shows the steps and the exact command behind each, and runs a step only when you press it. It answers only on your own machine and needs a key made at each start ([ADR-0032](docs/adr/0032-the-desktop-app-is-a-control-room-not-a-chat-product.md)). On `main`, not in 1.6.0. Not checked on Windows or Linux.
+
+![The onpar app: a goal box, the next step with its command, and a plan that waits to be run](docs/assets/app/home-dark.png)
 
 ## Prove it on your own prompts
 
@@ -207,14 +209,14 @@ Unpinned commands fetch the newest release — currently **1.6.0**. `npx onpar-c
 | Design | [Architecture](docs/30-architecture.md) · [Field guide](docs/05-field-guide.md) · [UX](docs/40-ux.md) · [CI gating](docs/90-ci-gating.md) |
 | Product | [Verdict](docs/00-verdict.md) · [Landscape](docs/10-landscape.md) · [PRD](docs/20-prd.md) · [Pitch](docs/60-pitch.md) · [Naming](docs/70-naming.md) |
 | Status | [Roadmap](docs/50-roadmap.md) · [Plan](docs/80-implementation-plan.md) · [GA readiness](docs/95-ga-readiness.md) |
-| [ADRs](docs/adr/) | 31 decisions, including the ones later reversed |
+| [ADRs](docs/adr/) | 32 decisions, including the ones later reversed |
 
 ## Development
 
 ```bash
 cargo test --all                                   # 348 Rust
 cargo clippy --all-targets -- -D warnings
-uv run --with pytest --with pyyaml --python 3.13 pytest -q   # 3051 Python
+uv run --with pytest --with pyyaml --python 3.13 pytest -q   # 3182 Python
 ```
 
-**3399 tests.** 3051 Python, 348 Rust. Read [`CLAUDE.md`](CLAUDE.md) before you contribute: it holds the conventions and the rules that must not break. Report a vulnerability privately, as [SECURITY.md](SECURITY.md) describes. Licence: [Apache-2.0](LICENSE).
+**3530 tests.** 3182 Python, 348 Rust. Read [`CLAUDE.md`](CLAUDE.md) before you contribute: it holds the conventions and the rules that must not break. Report a vulnerability privately, as [SECURITY.md](SECURITY.md) describes. Licence: [Apache-2.0](LICENSE).

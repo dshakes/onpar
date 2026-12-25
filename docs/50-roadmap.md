@@ -180,4 +180,4 @@ Two independent on-ramps (`fit`, `observe`) converge on the hero. If Phase 3 fai
 
 ## What we are explicitly not building
 
-Restating, because scope creep here is fatal: no inference engine, no production load balancer, no chat UI, no RAG framework, no fine-tuning, no hosted inference. Every one of these has a well-funded incumbent and none of them is the gap.
+Restating, because scope creep here is fatal: no inference engine, no production load balancer, no chat product (a test bench is not one, [ADR-0032](adr/0032-the-desktop-app-is-a-control-room-not-a-chat-product.md)), no RAG framework, no fine-tuning, no hosted inference. Every one of these has a well-funded incumbent and none of them is the gap.

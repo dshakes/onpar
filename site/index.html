@@ -518,12 +518,18 @@ Movable: 20% of captured traffic</pre>
 </div></section>
 
 <section id="app"><div class="wrap">
-  <h2>A desktop app is next</h2>
-  <p class="sub">The next release adds an app window over the same functions, reachable only from your own machine. It is not in 1.6.0.</p>
-  <!-- SCREENSHOT SLOT. When files exist under site/assets/app/, put a row of
-       <figure> elements here, one image each with alt text and a <figcaption>.
-       The `figure img` rule above already sizes them. Do not add an image before its
-       file is committed: site/scripts/check-links.mjs fails on a missing one. -->
+  <h2>The same thing in a window</h2>
+  <p class="sub">Say what you want in a sentence. The app turns it into steps, shows the exact command behind each one, and runs a step only when you press it. It answers only on your own machine and needs a key made at each start. On <code>main</code>, not in 1.6.0.</p>
+  <figure><img src="assets/app/home-dark.png" width="1440" height="900" loading="lazy"
+    alt="The onpar app's home screen: a goal box, the recommended next step with its command, this computer's memory and engine, and a three-step plan waiting to be run.">
+    <figcaption>Home. One next step, and a plan that waits for you.</figcaption></figure>
+  <figure><img src="assets/app/optimize-light.png" width="1440" height="900" loading="lazy"
+    alt="The Optimize screen: predicted speed of about 86.6 tokens a second beside a measured 90.0, with the command that produced it.">
+    <figcaption>Optimize. Predicted beside measured, on an M4 Max with Llama 3.1 8B on MLX.</figcaption></figure>
+  <figure><img src="assets/app/explore-dark.png" width="1440" height="900" loading="lazy"
+    alt="The Explore screen: models listed with whether each fits this computer, its memory, estimated speed and licence.">
+    <figcaption>Explore. What fits, what does not, and why.</figcaption></figure>
+  <p class="sub"><code>onpar ui</code> opens it in your browser. On a Mac, <code>onpar desktop</code> adds it as an app with its own window. Not checked on Windows or Linux.</p>
 </div></section>
 
 <section id="install"><div class="wrap">
@@ -544,7 +550,7 @@ Movable: 20% of captured traffic</pre>
 
 <footer>
   <div class="wrap"><div class="facts">
-    <div><div class="n grad">3399</div><div class="l">tests · 3051 Python, 348 Rust</div></div>
+    <div><div class="n grad">3530</div><div class="l">tests · 3182 Python, 348 Rust</div></div>
     <div><div class="n">28</div><div class="l">models in the catalogue, 23 with confirmed specifications</div></div>
     <div><div class="n">7</div><div class="l">engines, each with its own native command</div></div>
     <div><div class="n">24</div><div class="l">diagrams in the docs, drawn by code</div></div>

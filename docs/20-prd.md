@@ -33,7 +33,7 @@ Working name. [70-naming.md](70-naming.md) recommended **Parity**, motto *"Prove
 
 ### Non-goals (v1)
 
-- ❌ Writing an inference engine. ❌ Writing a production load balancer (GAIE owns it). ❌ Being a chat UI (Open WebUI owns it). ❌ Fine-tuning / training. ❌ Hosting inference ourselves. ❌ RAG framework.
+- ❌ Writing an inference engine. ❌ Writing a production load balancer (GAIE owns it). ❌ Being a chat product (Open WebUI owns it; the app has a test bench, [ADR-0032](adr/0032-the-desktop-app-is-a-control-room-not-a-chat-product.md)). ❌ Fine-tuning / training. ❌ Hosting inference ourselves. ❌ RAG framework.
 
 ---
 

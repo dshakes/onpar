@@ -274,7 +274,7 @@ state root as an argument, so one process can serve several tenants.
   `run` and `catalog update` query huggingface.co.
 - **No user accounts and no SSO.** The API knows service tokens with two roles.
   Authenticate people and map them to tenants in your platform. Do not expose
-  `onpar ui`, which has no login.
+  `onpar ui`: its one token per launch is for the person at that machine.
 
 ## Limits today
 

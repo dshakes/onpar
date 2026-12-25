@@ -1,444 +1,277 @@
 <!doctype html>
+<html lang="en">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>onpar workbench</title>
-<style>
-  :root{
-    --void:#04060c; --panel:#0b111c; --panel2:#101828; --line:#1a2434; --line2:#243244;
-    --ink:#eef4ff; --ink2:#9fb0c8; --ink3:#5d6b80;
-    --cyan:#22d3ee; --violet:#a78bfa; --amber:#fbbf24; --emerald:#34d399; --rose:#fb7185;
-    --mono:ui-monospace,SFMono-Regular,"SF Mono",Menlo,monospace;
-    --sans:ui-sans-serif,-apple-system,"Segoe UI",Inter,system-ui,sans-serif;
-  }
-  *{box-sizing:border-box;margin:0;padding:0}
-  body{background:var(--void);color:var(--ink);font-family:var(--sans);line-height:1.6;
-       height:100vh;display:flex;flex-direction:column;overflow:hidden;-webkit-font-smoothing:antialiased}
-  body::before{content:"";position:fixed;inset:0;z-index:0;pointer-events:none;
-    background:radial-gradient(60% 50% at 20% -10%,rgba(34,211,238,.10),transparent 70%),
-               radial-gradient(50% 40% at 85% 0%,rgba(167,139,250,.08),transparent 70%)}
-  code,kbd{font-family:var(--mono)}
+<title>onpar</title>
+<link rel="stylesheet" href="/workbench.css">
+<script src="/workbench.js" defer></script>
 
-  header{position:relative;z-index:2;display:flex;align-items:center;gap:14px;
-         padding:0 20px;height:52px;border-bottom:1px solid var(--line);
-         background:rgba(4,6,12,.7);backdrop-filter:blur(12px);flex:none}
-  .brand{font-weight:800;letter-spacing:-.03em;display:flex;align-items:center;font-size:15px}
-  .brand b{color:var(--cyan)}
-  .mark{width:8px;height:8px;background:var(--cyan);box-shadow:0 0 12px var(--cyan);
-        transform:rotate(45deg);border-radius:1px;margin-right:9px}
-  .sp{flex:1}
-  .chip{font-size:11px;font-family:var(--mono);color:var(--ink3);border:1px solid var(--line2);
-        border-radius:999px;padding:3px 10px}
-  .chip b{color:var(--emerald);font-weight:600}
+<body>
+<!-- Every icon, once. The page draws one by pointing a <use> at it. -->
+<svg class="sprite" aria-hidden="true" width="0" height="0">
+  <symbol id="i-mark" viewBox="0 0 64 64"><rect class="mark-bar" x="4" y="8" width="56" height="8" rx="2"/><rect class="mark-a" x="8" y="24" width="20" height="32" rx="2"/><rect class="mark-b" x="36" y="24" width="20" height="32" rx="2"/></symbol>
+  <symbol id="i-home" viewBox="0 0 24 24"><path d="M4 11l8-7 8 7v8a1 1 0 0 1-1 1h-4v-6H9v6H5a1 1 0 0 1-1-1z"/></symbol>
+  <symbol id="i-explore" viewBox="0 0 24 24"><rect x="4" y="4" width="7" height="7" rx="1.5"/><rect x="13" y="4" width="7" height="7" rx="1.5"/><rect x="4" y="13" width="7" height="7" rx="1.5"/><rect x="13" y="13" width="7" height="7" rx="1.5"/></symbol>
+  <symbol id="i-download" viewBox="0 0 24 24"><path d="M12 4v11m-4.5-4.5L12 15l4.5-4.5M5 20h14"/></symbol>
+  <symbol id="i-deploy" viewBox="0 0 24 24"><path d="M7 4.5v15l12-7.5z"/></symbol>
+  <symbol id="i-optimize" viewBox="0 0 24 24"><path d="M4.5 18a9 9 0 1 1 15 0M12 14l4-5"/><circle cx="12" cy="14" r="1.5"/></symbol>
+  <symbol id="i-use" viewBox="0 0 24 24"><path d="M5 5h14a1 1 0 0 1 1 1v9a1 1 0 0 1-1 1h-8l-4 4v-4H5a1 1 0 0 1-1-1V6a1 1 0 0 1 1-1z"/></symbol>
+  <symbol id="i-prove" viewBox="0 0 24 24"><path d="M12 3l7 3v5c0 5-3 8-7 10-4-2-7-5-7-10V6zM9 12l2.2 2.2L15.5 10"/></symbol>
+  <symbol id="i-cost" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><path d="M14.8 9.2c-.5-1-1.5-1.4-2.8-1.4-1.6 0-2.7.8-2.7 2s1 1.8 2.7 2.2 2.8 1 2.8 2.2-1.2 2-2.8 2c-1.4 0-2.5-.5-3-1.5M12 6v12"/></symbol>
+  <symbol id="i-check" viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></symbol>
+  <symbol id="i-cross" viewBox="0 0 24 24"><path d="M6.5 6.5l11 11m0-11l-11 11"/></symbol>
+  <symbol id="i-alert" viewBox="0 0 24 24"><path d="M12 4l9 16H3zM12 10v4.5m0 2.5v.1"/></symbol>
+  <symbol id="i-change" viewBox="0 0 24 24"><path d="M4 8h10m4 0h2M4 16h2m4 0h10"/><circle cx="16" cy="8" r="2"/><circle cx="8" cy="16" r="2"/></symbol>
+  <symbol id="i-wait" viewBox="0 0 24 24"><circle cx="12" cy="12" r="7.5"/></symbol>
+  <symbol id="i-run" viewBox="0 0 24 24"><path d="M12 4a8 8 0 1 1-8 8"/></symbol>
+  <symbol id="i-open" viewBox="0 0 24 24"><path d="M5 12h13m-5-5l5 5-5 5"/></symbol>
+  <symbol id="i-copy" viewBox="0 0 24 24"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M15 9V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v7a2 2 0 0 0 2 2h3"/></symbol>
+  <symbol id="i-theme" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"/><path class="solid" d="M12 4a8 8 0 0 1 0 16z"/></symbol>
+  <symbol id="i-search" viewBox="0 0 24 24"><circle cx="11" cy="11" r="6"/><path d="M15.5 15.5L20 20"/></symbol>
+  <symbol id="i-unknown" viewBox="0 0 24 24"><path d="M9 9.5a3 3 0 1 1 4.5 2.6c-1 .6-1.5 1.1-1.5 2.4m0 3v.1"/></symbol>
+  <symbol id="i-estimate" viewBox="0 0 24 24"><path d="M5 10c2.5-3 4.5-2 7 0s4.5 3 7 0M5 16c2.5-3 4.5-2 7 0s4.5 3 7 0"/></symbol>
+</svg>
+<template id="icon"><svg class="icon" aria-hidden="true"><use href="#i-wait"/></svg></template>
 
-  main{position:relative;z-index:1;flex:1;display:grid;grid-template-columns:minmax(0,1fr) 320px;
-       min-height:0}
-  #thread{overflow-y:auto;padding:26px 26px 140px;scroll-behavior:smooth}
-  aside{border-left:1px solid var(--line);padding:20px;overflow-y:auto;background:rgba(11,17,28,.5)}
+<section id="locked" hidden>
+  <svg class="icon logo" aria-hidden="true"><use href="#i-mark"/></svg>
+  <h1>This page needs its key</h1>
+  <p>onpar makes a new key each time it starts and puts it in the address it opens.
+     This address has none, so nothing here can answer.</p>
+  <p>If onpar is already open in another window or tab, use that one. Otherwise quit it and
+     open it again, or run <code>onpar ui</code> and use the address it prints.</p>
+</section>
 
-  .turn{max-width:900px;margin:0 auto 22px}
-  .you{display:flex;gap:11px;align-items:flex-start;margin-bottom:14px}
-  .you .av{width:22px;height:22px;border-radius:6px;background:var(--line2);flex:none;
-           display:grid;place-items:center;font-size:10px;color:var(--ink2);font-weight:700}
-  .you p{font-size:15px;color:var(--ink);padding-top:1px}
-  .bot{display:flex;gap:11px;align-items:flex-start}
-  .bot .av{width:22px;height:22px;border-radius:6px;flex:none;background:linear-gradient(135deg,#22d3ee,#0891b2);
-           display:grid;place-items:center}
-  .bot .av i{width:7px;height:7px;background:#04060c;transform:rotate(45deg);border-radius:1px}
-  .bot .body{flex:1;min-width:0}
-  .say{font-size:14.5px;color:var(--ink2);margin-bottom:12px}
-  .say b{color:var(--ink);font-weight:650}
-  .say .hl{color:var(--cyan);font-family:var(--mono);font-size:13.5px}
+<div id="frame" data-at="home" hidden>
+  <a class="skip" href="#main">Skip to the screen</a>
+  <nav aria-label="Screens">
+    <span class="brand"><svg class="icon logo" aria-hidden="true"><use href="#i-mark"/></svg>onpar</span>
+    <button data-go="home"><svg class="icon" aria-hidden="true"><use href="#i-home"/></svg>Home</button>
+    <button data-go="explore"><svg class="icon" aria-hidden="true"><use href="#i-explore"/></svg>Explore</button>
+    <button data-go="download"><svg class="icon" aria-hidden="true"><use href="#i-download"/></svg>Download</button>
+    <button data-go="deploy"><svg class="icon" aria-hidden="true"><use href="#i-deploy"/></svg>Deploy</button>
+    <button data-go="optimize"><svg class="icon" aria-hidden="true"><use href="#i-optimize"/></svg>Optimize</button>
+    <button data-go="use"><svg class="icon" aria-hidden="true"><use href="#i-use"/></svg>Use</button>
+    <button data-go="prove"><svg class="icon" aria-hidden="true"><use href="#i-prove"/></svg>Prove</button>
+    <button data-go="cost"><svg class="icon" aria-hidden="true"><use href="#i-cost"/></svg>Cost</button>
+  </nav>
 
-  .card{background:linear-gradient(180deg,var(--panel2),var(--panel));border:1px solid var(--line);
-        border-radius:13px;overflow:hidden;margin-bottom:12px}
-  .card > .hd{display:flex;align-items:center;gap:10px;padding:11px 16px;border-bottom:1px solid var(--line);
-              font-size:11px;letter-spacing:.13em;text-transform:uppercase;color:var(--ink3);font-weight:700}
-  .card > .hd .sp{flex:1}
-  .card > .bd{padding:14px 16px}
-  table{width:100%;border-collapse:collapse;font-size:13px}
-  th{text-align:left;font-size:10px;letter-spacing:.1em;text-transform:uppercase;color:var(--ink3);
-     font-weight:700;padding:7px 10px;border-bottom:1px solid var(--line)}
-  td{padding:8px 10px;border-bottom:1px solid rgba(26,36,52,.6);color:var(--ink2)}
-  tr:last-child td{border-bottom:0}
-  tr.pick td{background:rgba(34,211,238,.07)}
-  td.n{text-align:right;font-family:var(--mono)}
-  td b{color:var(--ink)}
-  .ok{color:var(--emerald)} .warn{color:var(--amber)} .bad{color:var(--rose)} .cy{color:var(--cyan)} .dim{color:var(--ink3)}
-  .tag{display:inline-block;font-size:9.5px;font-weight:700;letter-spacing:.06em;padding:1px 7px;
-       border-radius:999px;border:1px solid var(--line2);color:var(--ink3)}
-  .tag.ok{border-color:rgba(52,211,153,.4);color:var(--emerald)}
-  .tag.warn{border-color:rgba(251,191,36,.4);color:var(--amber)}
-  pre{font-family:var(--mono);font-size:12.2px;line-height:1.65;color:#bfd0e6;white-space:pre;
-      overflow-x:auto}
-  .why{font-size:12.5px;color:var(--ink3);margin-top:10px;padding-left:11px;border-left:2px solid var(--line2)}
+  <header>
+    <div id="command">
+      <p class="hero">What do you want to do?</p>
+      <form id="ask" role="search">
+        <svg class="icon" aria-hidden="true"><use href="#i-search"/></svg>
+        <label for="goal" class="sr">Say what you want to do</label>
+        <input id="goal" autocomplete="off" spellcheck="false" maxlength="2000"
+               placeholder="Say it in your own words">
+        <kbd id="shortcut" aria-hidden="true"></kbd>
+        <button id="plan-it">Make a plan</button>
+      </form>
+      <div id="chips" role="group" aria-label="Examples">
+        <button type="button" class="chip">Run the best model that fits</button>
+        <button type="button" class="chip">Why is it slow?</button>
+        <button type="button" class="chip">What would it cost me?</button>
+        <button type="button" class="chip">Is it good enough?</button>
+      </div>
+    </div>
+    <div class="corner">
+      <button id="lamp" class="quiet" type="button" aria-label="Nothing running. Open Deploy"></button>
+      <button id="theme" class="quiet square" type="button" aria-label="Switch between light and dark"><svg class="icon" aria-hidden="true"><use href="#i-theme"/></svg></button>
+    </div>
+  </header>
 
-  .chips{display:flex;gap:7px;flex-wrap:wrap;margin-top:12px}
-  .lbl{font-size:11px;letter-spacing:.06em;text-transform:uppercase;color:var(--ink3);margin:10px 0 4px}
-  .evid{font-size:12.5px;color:var(--ink2);font-family:var(--mono);padding:3px 0}
-  .sug{font-size:12.5px;color:var(--ink2);background:var(--panel);border:1px solid var(--line2);
-       border-radius:999px;padding:5px 13px;cursor:pointer;font-family:var(--sans);transition:.12s}
-  .sug:hover{border-color:var(--cyan);color:var(--ink)}
+  <main id="main" tabindex="-1">
+    <div id="alert" role="alert" hidden></div>
 
-  .dock{position:absolute;left:0;right:320px;bottom:0;padding:16px 26px 22px;
-        background:linear-gradient(to top,var(--void) 62%,transparent);z-index:3}
-  .bar{max-width:900px;margin:0 auto;display:flex;align-items:center;gap:10px;
-       background:linear-gradient(180deg,var(--panel2),var(--panel));border:1px solid var(--line2);
-       border-radius:13px;padding:11px 15px;transition:.15s}
-  .bar:focus-within{border-color:var(--cyan);box-shadow:0 0 0 3px rgba(34,211,238,.10)}
-  .bar i.pr{color:var(--cyan);font-family:var(--mono);font-size:14px;font-style:normal}
-  .bar input{flex:1;background:none;border:0;outline:0;color:var(--ink);font-size:14.5px;
-             font-family:var(--sans)}
-  .bar input::placeholder{color:var(--ink3)}
-  .bar kbd{font-size:10px;color:var(--ink3);border:1px solid var(--line2);border-radius:5px;padding:2px 6px}
+    <section data-screen="home" aria-labelledby="t-home" hidden>
+      <h1 id="t-home">This computer</h1>
+      <div class="two">
+        <section aria-labelledby="t-next"><h2 id="t-next">Do this next</h2><div id="next"></div></section>
+        <section aria-labelledby="t-now"><h2 id="t-now">Running now</h2><div id="running-now"></div></section>
+      </div>
+      <div id="tiles" class="tiles"></div>
+      <h2>Models already on this computer</h2>
+      <div id="disk"></div>
+      <h2>Privacy</h2>
+      <div id="posture"></div>
+    </section>
 
-  aside h4{font-size:10px;letter-spacing:.15em;text-transform:uppercase;color:var(--cyan);
-           font-weight:700;margin:18px 0 9px}
-  aside h4:first-child{margin-top:0}
-  .kv{display:flex;justify-content:space-between;font-size:12.5px;padding:4px 0;gap:10px}
-  .kv span:first-child{color:var(--ink3)}
-  .kv span:last-child{font-family:var(--mono);color:var(--ink2);text-align:right}
-  .bar2{height:5px;border-radius:3px;background:#18202e;overflow:hidden;margin-top:6px}
-  .bar2 > i{display:block;height:100%;background:linear-gradient(90deg,#22d3ee,#a78bfa)}
-  .mini{font-size:11.5px;color:var(--ink3);margin-top:5px}
-  .dot{display:inline-block;width:6px;height:6px;border-radius:50%;margin-right:6px}
-  .dot.on{background:var(--emerald)} .dot.off{background:#2b3646}
+    <section data-screen="explore" aria-labelledby="t-explore" hidden>
+      <h1 id="t-explore">Explore models</h1>
+      <p class="lead">Every model onpar knows, sized for this computer, largest first. Larger is
+        often more able, but size is not a score.</p>
+      <div id="pick"></div>
+    </section>
 
-  .spin{display:inline-block;width:11px;height:11px;border:2px solid var(--line2);
-        border-top-color:var(--cyan);border-radius:50%;animation:sp .7s linear infinite;vertical-align:-1px}
-  @keyframes sp{to{transform:rotate(360deg)}}
-  @media (max-width:980px){ main{grid-template-columns:1fr} aside{display:none} .dock{right:0} }
-</style>
+    <section data-screen="download" aria-labelledby="t-download" hidden>
+      <h1 id="t-download">Download a model</h1>
+      <p class="lead">See what will be fetched, how big it is and where it goes. Nothing downloads
+        until you say yes.</p>
+    </section>
 
-<header>
-  <span class="brand"><i class="mark"></i>on<b>par</b></span>
-  <span style="color:var(--ink3);font-size:13px">workbench</span>
-  <span class="sp"></span>
-  <span class="chip">read-only · local · <b>no telemetry</b></span>
-</header>
+    <section data-screen="deploy" aria-labelledby="t-deploy" hidden>
+      <h1 id="t-deploy">Deploy a model</h1>
+      <p class="lead">Start a model on this computer. One runs at a time, because each may use all
+        the memory.</p>
+    </section>
 
-<main>
-  <div id="thread"></div>
-  <aside>
-    <h4>This machine</h4>
-    <div id="hw"><span class="spin"></span></div>
-    <h4>Catalogue</h4>
-    <div id="cat"><span class="spin"></span></div>
-    <h4>Try asking</h4>
-    <div class="chips" id="side-sug"></div>
+    <section data-screen="cost" aria-labelledby="t-cost" hidden>
+      <h1 id="t-cost">Compare the cost</h1>
+      <p class="lead">What you pay now, against renting a machine or using this one. Every figure is
+        an estimate and shows how it was worked out.</p>
+    </section>
+
+    <!-- What to run. Shared by Explore, Download, Deploy and Cost. -->
+    <form id="setup" class="card" aria-label="What to run" hidden>
+      <label class="field model">Model <select name="model"></select></label>
+      <label class="field only-explore">Filter by name or licence
+        <input id="filter" type="search" autocomplete="off"></label>
+      <details id="tuning">
+        <summary>Settings <span id="tuning-now" class="dim"></span></summary>
+        <div class="fields">
+          <label class="field only-start">Precision
+            <select name="quant">
+              <option value="">Best that fits</option>
+              <option value="q4">q4: smallest, fastest</option>
+              <option value="q8">q8: closer to the original</option>
+              <option value="fp16">fp16: full size</option>
+            </select></label>
+          <label class="field">Longest conversation
+            <select name="context">
+              <option value="8192">8k tokens, about 6,000 words</option>
+              <option value="32768" selected>32k tokens, about 24,000 words</option>
+              <option value="65536">64k tokens, about 49,000 words</option>
+              <option value="131072">128k tokens, about 98,000 words</option>
+            </select></label>
+          <label class="field">Requests at once
+            <input name="concurrency" type="number" min="1" max="1024" value="4" required></label>
+          <label class="field only-start">Engine
+            <select name="engine">
+              <option value="">Chosen for you</option>
+              <option value="mlx">MLX</option><option value="llama.cpp">llama.cpp</option>
+              <option value="vllm">vLLM</option><option value="sglang">SGLang</option>
+            </select></label>
+        </div>
+      </details>
+    </form>
+
+    <section data-screen="explore" aria-label="Models" hidden>
+      <div id="models"></div>
+    </section>
+
+    <section data-screen="download" aria-label="This download" hidden>
+      <ol class="stepper" data-stepper aria-label="Progress"></ol>
+      <p class="actions"><button id="check">Check size and space</button>
+        <button id="cancel" class="quiet" hidden>Cancel download</button></p>
+      <div id="preview" aria-live="polite"></div>
+      <div id="progress"></div>
+    </section>
+
+    <section data-screen="deploy" aria-label="This model" hidden>
+      <ol class="stepper" data-stepper aria-label="Progress"></ol>
+      <p class="actions"><button id="start">Start</button>
+        <button id="stop" class="quiet" disabled>Stop</button></p>
+      <div id="running"></div>
+      <details id="log-panel" class="card" hidden>
+        <summary>Engine output <span id="log-last" class="dim"></span></summary>
+        <pre id="log" tabindex="0" aria-label="Last lines from the engine"></pre>
+      </details>
+    </section>
+
+    <section data-screen="optimize" aria-labelledby="t-optimize" hidden>
+      <h1 id="t-optimize">Optimize speed</h1>
+      <p class="lead">Measure first. Then change one thing, compare, and keep it or undo it.
+        Speeds are in tokens a second; a token is about three quarters of a word.</p>
+      <p class="actions"><button id="measure">Measure speed</button></p>
+      <div id="trial" aria-live="polite"></div>
+      <p id="trial-buttons" class="actions" hidden><button id="keep">Keep the change</button>
+        <button id="revert" class="quiet">Undo it</button></p>
+      <div id="measured" aria-live="polite"></div>
+      <h2>Suggestions</h2>
+      <div id="suggestions"></div>
+    </section>
+
+    <section data-screen="use" aria-labelledby="t-use" hidden>
+      <h1 id="t-use">Try it on your own prompt</h1>
+      <p class="lead">A test bench. Each reply is timed. Nothing is saved, and it is gone when you
+        close this.</p>
+      <div id="idle"></div>
+      <div id="talk" role="log" aria-label="Prompts and replies" aria-live="off"></div>
+      <p id="spoken" class="sr" role="status"></p>
+      <form id="bench" class="card">
+        <label class="field">Your prompt <textarea id="prompt" rows="3" required></textarea></label>
+        <p class="actions"><button id="send">Send</button>
+          <button id="halt" type="button" class="quiet" disabled>Stop reply</button>
+          <button id="clear" type="button" class="quiet">Clear</button></p>
+      </form>
+      <h2>Use it from your own code</h2>
+      <div id="snippets"></div>
+    </section>
+
+    <section data-screen="prove" aria-labelledby="t-prove" hidden>
+      <h1 id="t-prove">Prove it is good enough</h1>
+      <p class="lead">Only a receipt made from your own requests can say an open model is good enough
+        for your work. This screen reads; it moves no traffic.</p>
+      <p class="actions"><button id="reread">Look for a new receipt</button></p>
+      <div id="receipts"></div>
+      <h2>Moving over</h2>
+      <div id="migration"></div>
+      <details class="card">
+        <summary>Check a running gateway</summary>
+        <form id="gateway">
+          <label class="field">Gateway address
+            <input name="url" type="url" placeholder="http://127.0.0.1:8787" required></label>
+          <p class="actions"><button class="quiet">Read its health</button></p>
+        </form>
+        <div id="health" aria-live="polite"></div>
+      </details>
+    </section>
+
+    <section data-screen="cost" aria-label="Your prices" hidden>
+      <form id="money" class="card">
+        <div class="fields">
+          <label class="field">Million tokens a month
+            <input name="mtok" type="number" min="0.001" step="any" required></label>
+          <label class="field">You pay now, $ per million tokens
+            <input name="closed" type="number" min="0" step="any" required></label>
+        </div>
+        <details><summary>Add this computer to the comparison</summary>
+          <div class="fields">
+            <label class="field">It cost, $ <input name="paid" type="number" min="0" step="any"></label>
+            <label class="field">Months you will keep it
+              <input name="months" type="number" min="1" value="36"></label>
+            <label class="field">Watts while busy <input name="watts" type="number" min="0" step="any"></label>
+            <label class="field">Electricity, $ per kWh <input name="kwh" type="number" min="0" step="any"></label>
+          </div>
+        </details>
+        <p class="actions"><button>Compare the cost</button></p>
+      </form>
+      <div id="bill" aria-live="polite"></div>
+    </section>
+  </main>
+
+  <aside id="rail" aria-label="Plan and activity">
+    <section id="plan" aria-labelledby="plan-title" hidden>
+      <div class="bar"><h2 id="plan-title">Plan</h2>
+        <button id="plan-close" class="quiet square" aria-label="Close the plan"><svg class="icon" aria-hidden="true"><use href="#i-cross"/></svg></button></div>
+      <div id="plan-said"></div>
+      <p id="plan-go" class="actions"><button id="plan-next">Run the first step</button></p>
+      <div id="plan-steps"></div>
+    </section>
+    <section id="activity" aria-labelledby="activity-title">
+      <h2 id="activity-title">Activity</h2>
+      <div id="events"></div>
+    </section>
   </aside>
-  <div class="dock"><div class="bar">
-    <i class="pr">&gt;</i>
-    <input id="q" autofocus autocomplete="off" spellcheck="false"
-           placeholder="what can I run?  ·  where can I run deepseek-v3?  ·  explain qwen3-32b">
-    <kbd>↵</kbd>
-  </div></div>
-</main>
+</div>
 
-<script>
-const $ = s => document.querySelector(s);
-const thread = $('#thread');
-const esc = s => String(s ?? '').replace(/[&<>"']/g, c =>
-  ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'})[c]);
-const api = async (p, q = {}) => {
-  const r = await fetch(p + '?' + new URLSearchParams(q), {cache:'no-store'});
-  const j = await r.json();
-  if (!r.ok) throw new Error(j.error || `HTTP ${r.status}`);
-  return j;
-};
+<div id="toasts" role="status" aria-live="polite"></div>
 
-// State the user has established through conversation, so follow-ups don't
-// repeat themselves: "what about at 128k?" keeps the model you were discussing.
-const ctxState = { context: '32k', concurrency: 1, model: null };
-
-/* ── intent routing ───────────────────────────────────────────────────────
-   Deterministic, not a language model. Every answer below is a real
-   computation this tool can also print from the CLI — the console is a
-   conversational surface over the same solver, never a generator of prose
-   about numbers it did not compute.                                        */
-const INTENTS = [
-  { re: /^(?:help|what can (?:you|i) do)\b/i, fn: helpTurn },
-  { re: /^(?:crew|mission|goal)\s*[:,]?\s+(.{3,})$/i, fn: (m, turn) => crewTurn(m[1], turn) },
-  { re: /\bexplain\s+([\w.\-]+)/i,            fn: (m, turn) => explainTurn(m[1], turn) },
-  { re: /\bwhere\b.*?\b([\w.\-]{3,})\s*$/i,   fn: (m, turn) => whereTurn(m[1], turn) },
-  { re: /\b(?:run|deploy|host)\s+([\w.\-]+)\b.*\b(?:on what|where)\b/i, fn: (m, turn) => whereTurn(m[1], turn) },
-  { re: /\b(?:what|which).*\b(?:can i run|fits?|runs?)\b/i, fn: fitTurn },
-  { re: /\b(?:fit|models?)\b/i,               fn: fitTurn },
-];
-
-function parseParams(text) {
-  const ctx = text.match(/(\d+(?:\.\d+)?)\s*([km])\b(?!\s*tok\/s)/i);
-  if (ctx) ctxState.context = ctx[1] + ctx[2].toLowerCase();
-  const conc = text.match(/(\d+)\s*(?:concurrent|users?|streams?|requests?|at once)/i);
-  if (conc) ctxState.concurrency = Math.max(1, parseInt(conc[1], 10));
-}
-
-async function ask(text) {
-  text = String(text).trim();
-  if (!text) return;
-  $('#q').value = '';
-  addYou(text);
-  parseParams(text);
-  const turn = addBot();
-  try {
-    const hit = INTENTS.find(i => i.re.test(text));
-    if (!hit) { return await buildTurn(turn, text); }
-    await hit.fn(text.match(hit.re), turn);
-  } catch (e) {
-    turn.innerHTML = `<div class="say"><b class="bad">Couldn't answer that.</b> ${esc(e.message)}</div>`;
-  }
-  thread.scrollTop = thread.scrollHeight;
-}
-
-function addYou(text) {
-  const d = document.createElement('div');
-  d.className = 'turn';
-  d.innerHTML = `<div class="you"><div class="av">You</div><p>${esc(text)}</p></div>`;
-  thread.appendChild(d);
-}
-function addBot() {
-  const d = document.createElement('div');
-  d.className = 'turn';
-  d.innerHTML = `<div class="bot"><div class="av"><i></i></div><div class="body">
-    <div class="say"><span class="spin"></span> working…</div></div></div>`;
-  thread.appendChild(d);
-  thread.scrollTop = thread.scrollHeight;
-  return d.querySelector('.body');
-}
-const chips = (...qs) => `<div class="chips">${qs.map(q =>
-  `<button class="sug" onclick="ask('${q.replace(/'/g,"\\'")}')">${esc(q)}</button>`).join('')}</div>`;
-
-/* ── turns ─────────────────────────────────────────────────────────────── */
-
-async function fitTurn(_m, turn) {
-  const d = await api('/api/fit', {context: ctxState.context, concurrency: ctxState.concurrency});
-  const ok = d.feasible, hw = d.hardware;
-  if (!ok.length) {
-    turn.innerHTML = `<div class="say">Nothing in the catalogue fits <b>${esc(hw.name)}</b>
-      at ${d.context.toLocaleString()} context × ${d.concurrency}.</div>` +
-      chips('what can I run at 4k?', 'where can I run phi-4-14b?');
-    return;
-  }
-  const best = ok.find(c => !c.slow) || ok[0];
-  ctxState.model = best.model_id;
-
-  turn.innerHTML = `<div class="say">
-      <b>${ok.length}</b> of ${ok.length + d.rejected.length} models fit
-      <b>${esc(hw.name)}</b> at <span class="hl">${d.context.toLocaleString()}</span> context ×
-      <span class="hl">${d.concurrency}</span>. I'd start with <b class="cy">${esc(best.name)}</b>.
-    </div>
-    <div class="card">
-      <div class="hd">what fits<span class="sp"></span>${esc(d.runtime.name)}</div>
-      <div class="bd"><table>
-        <tr><th>model</th><th>quant</th><th class="n">total</th><th class="n">free</th>
-            <th class="n">~tok/s</th><th>licence</th></tr>
-        ${ok.map(c => `<tr class="${c.model_id === best.model_id ? 'pick' : ''}">
-          <td><b>${esc(c.name)}</b>${c.architecture_verified ? '' : ' <span class="tag warn">est. geometry</span>'}</td>
-          <td>${esc(c.quant)}</td>
-          <td class="n">${c.total_gb} G</td>
-          <td class="n">${c.headroom_gb} G</td>
-          <td class="n ${c.slow ? 'warn' : ''}">${c.tokens_per_sec_estimate ?? '—'}</td>
-          <td><span class="tag ${c.license_clean_commercial ? 'ok' : 'warn'}">${esc(c.license)}</span></td>
-        </tr>`).join('')}
-      </table>
-      <div class="why">${esc(d.runtime.why)}</div>
-      ${d.warnings.map(w => `<div class="why warn">${esc(w)}</div>`).join('')}
-      <div class="why">Throughput is a memory-bandwidth estimate, not a measurement.</div>
-      </div>
-    </div>` +
-    chips(`explain ${best.model_id}`, `where can I run ${best.model_id}?`,
-          'what fits at 128k?', 'what fits with 16 concurrent users?');
-}
-
-async function whereTurn(model, turn) {
-  const d = await api('/api/where', {model, context: ctxState.context,
-                                     concurrency: ctxState.concurrency});
-  ctxState.model = d.model;
-  const ok = d.placements.filter(p => p.feasible);
-  const no = d.placements.filter(p => !p.feasible);
-  const cheapest = ok.filter(p => p.usd_per_mtok).sort((a,b) => a.usd_per_mtok - b.usd_per_mtok)[0];
-
-  turn.innerHTML = `<div class="say">
-      <b>${esc(d.name)}</b>${d.active_b ? ` — ${d.params_b}B total, ${d.active_b}B active per token` : ''}
-      runs on <b>${ok.length}</b> of ${d.placements.length} hardware classes at
-      <span class="hl">${sizeLabel(ctxState.context)}</span> context.
-      ${cheapest ? `Cheapest per token: <b class="cy">${esc(cheapest.name)}</b> at $${cheapest.usd_per_mtok}/Mtok.` : ''}
-    </div>
-    <div class="card">
-      <div class="hd">hardware that runs it</div>
-      <div class="bd">${ok.length ? `<table>
-        <tr><th>hardware</th><th>quant</th><th class="n">total</th><th class="n">~tok/s</th>
-            <th class="n">agg tok/s</th><th class="n">$/hr</th><th class="n">$/Mtok</th></tr>
-        ${ok.map(p => `<tr class="${cheapest && p.id === cheapest.id ? 'pick' : ''}">
-          <td><b>${esc(p.name)}</b></td><td>${esc(p.quant)}</td>
-          <td class="n">${p.total_gb} G</td><td class="n">${p.tokens_per_sec ?? '—'}</td>
-          <td class="n">${p.aggregate_tokens_per_sec ?? '—'}</td>
-          <td class="n">${p.hourly_usd ? '$' + p.hourly_usd.toFixed(2) : '—'}</td>
-          <td class="n ${cheapest && p.id === cheapest.id ? 'cy' : ''}">${p.usd_per_mtok ? '$' + p.usd_per_mtok : '—'}</td>
-        </tr>`).join('')}</table>
-        ${(() => {
-          // The API carries `moe_batch_optimism`; rendering the cost column
-          // without it puts the optimistic end of a band in front of someone
-          // who never asked for the arithmetic. This table also RANKS by it.
-          const s = Math.max(...ok.map(p => p.moe_batch_optimism || 1));
-          return s > 1 ? `<div class="say">MoE: the weight read is held at the
-            active-parameter count, exact only at batch 1. agg tok/s and $/Mtok
-            above are the optimistic end of a band up to <b>${s.toFixed(1)}x</b>
-            wide at this concurrency.</div>` : '';
-        })()}`
-        : `<div class="say bad">Nothing in the hardware catalogue can serve this at that shape.</div>`}
-        <div class="why">~tok/s is one stream. $/Mtok is $/hr &divide; agg tok/s, the batched total at
-          this concurrency &mdash; both roofline estimates, and both assume the machine stays busy.</div>
-      </div>
-    </div>
-    ${no.length ? `<div class="card"><div class="hd bad">will not run</div><div class="bd"><table>
-      ${no.slice(0,8).map(p => `<tr><td><b>${esc(p.name)}</b></td>
-        <td style="color:var(--ink3)">${esc(p.reason)}</td></tr>`).join('')}
-    </table></div></div>` : ''}` +
-    chips(`explain ${d.model}`, 'what can I run locally?', `where can I run ${d.model} at 128k?`);
-}
-
-async function explainTurn(model, turn) {
-  const d = await api('/api/explain', {model, context: ctxState.context,
-                                       concurrency: ctxState.concurrency});
-  ctxState.model = model;
-  turn.innerHTML = `<div class="say">Here is every number and where it came from.
-      Nothing below is rounded for presentation.</div>
-    <div class="card"><div class="hd">the arithmetic</div>
-      <div class="bd"><pre>${esc(d.arithmetic)}</pre></div></div>` +
-    chips(`where can I run ${model}?`, 'what else fits?', 'what fits with 8 concurrent users?');
-}
-
-// The crew, as a timeline: one card per role, each fact tagged with what kind
-// of value it is. Model-written text never reaches this panel, because the
-// workbench route runs the crew with no brain (ADR-0024).
-async function crewTurn(goal, turn) {
-  const r = await api('/api/crew', {goal});
-  const tag = k => k && k !== 'computed' ? ` <span class="dim">[${esc(k)}]</span>` : '';
-  const show = v => Array.isArray(v) ? (v.length ? v.map(esc).join(', ') : 'none')
-    : esc(typeof v === 'number' && !Number.isInteger(v) ? v.toFixed(1) : v);
-  const roles = [];
-  for (const e of r.events) {
-    if (e.type === 'verdict' || e.type === 'step' || e.type === 'goal') continue;
-    let card = roles[roles.length - 1];
-    if (!card || card.role !== e.role) { card = {role: e.role, rows: []}; roles.push(card); }
-    if (e.type === 'fact') card.rows.push(
-      `<tr><td><b>${esc(e.name)}</b></td><td>${show(e.value)}${tag(e.kind)}` +
-      (e.why ? `<div class="why">${esc(e.why)}</div>` : '') + `</td></tr>`);
-    else if (e.type === 'block') card.rows.push(
-      `<tr><td><b class="bad">blocked</b></td><td>${esc(e.name)}: ${esc(e.why)}</td></tr>`);
-    else card.rows.push(`<tr><td class="dim">${esc(e.name)}</td><td>${esc(e.value)}</td></tr>`);
-  }
-  const last = [...r.events].reverse().find(e => e.type === 'verdict') || {};
-  const ready = String(r.verdict).startsWith('READY');
-  turn.innerHTML = `<div class="say">Four agents worked on <b>${esc(r.goal)}</b>. Every value below
-      came from a computation; anything marked <span class="dim">[assumed]</span> or
-      <span class="dim">[estimate]</span> is exactly that.</div>` +
-    roles.map(card => `<div class="card"><div class="hd">${esc(card.role)}</div>
-      <div class="bd"><table>${card.rows.join('')}</table></div></div>`).join('') +
-    `<div class="card"><div class="hd">${ready ? esc(r.verdict) : `<b class="bad">${esc(r.verdict)}</b>`}</div>
-      <div class="bd"><div class="why">${esc(last.why || '')}</div>` +
-      ((last.value || []).length ? `<pre>${last.value.map(esc).join('\n')}</pre>
-        <div class="why">These are yours to run. The crew starts no server and moves no traffic.</div>` : '') +
-    `</div></div>` + chips('what can I run?', 'crew: a coding agent with tool calls for 8 developers');
-}
-
-function helpTurn(_m, turn) {
-  turn.innerHTML = `<div class="say">I answer five things, all computed — never guessed:</div>
-    <div class="card"><div class="bd"><table>
-      <tr><td><b>crew: &lt;your goal&gt;</b></td><td>four agents size, configure and check a deployment for it</td></tr>
-      <tr><td><b>what can I run?</b></td><td>models that fit this machine, with licences</td></tr>
-      <tr><td><b>where can I run X?</b></td><td>which hardware classes serve it, and what it costs</td></tr>
-      <tr><td><b>explain X</b></td><td>the full memory and throughput arithmetic</td></tr>
-      <tr><td><b>…at 128k / with 8 users</b></td><td>re-solves at that shape</td></tr>
-    </table>
-    <div class="why">This console is read-only. It shows and explains; it does not download,
-      deploy, or move traffic. Those stay in the CLI, where a human runs them deliberately.</div>
-    </div></div>` + chips('what can I run?', 'where can I run deepseek-v3?', 'explain qwen3-30b-a3b');
-}
-
-// The build conversation, carried in this tab.
-//
-// This replaced a canned refusal: anything the six patterns above missed got
-// a polite dead end — including the one sentence a real user is most likely to
-// type, which is a description of their actual workload. (The refusal's own
-// wording is deliberately not quoted here: a test greps this file for it, and
-// a comment that repeats it would keep that test green over a live dead end.)
-// `session.py` was sitting on the same machine the whole time,
-// understanding exactly that and asking the single most useful follow-up, and
-// the browser was the only surface that never called it.
-//
-// The session state lives here, in the page, and is handed back on each turn.
-// The server keeps nothing, which is what lets `/api/build` stay a GET and the
-// workbench stay read-only.
-let buildState = '';
-
-async function buildTurn(turn, text) {
-  const r = await api('/api/build', {
-    say: text,
-    state: buildState,
-    // Only on the first turn: the workbench is bound to localhost, so the
-    // browser and the hardware are the same machine and asking "what are you
-    // deploying on?" of someone sitting at it is a wasted question.
-    machine: buildState ? '' : 'detect',
-  });
-  buildState = r.state;
-
-  const bits = [`<div class="say">${esc(r.said)}</div>`];
-  if (r.evidence.length) {
-    bits.push('<div class="lbl">understood</div>' +
-      r.evidence.map(e => `<div class="evid">${esc(e)}</div>`).join(''));
-  }
-  if (r.assuming.length) {
-    // Assumptions are always visible, never silent — the same rule the CLI
-    // follows, for the same reason.
-    bits.push('<div class="lbl">assuming</div>' +
-      r.assuming.map(a => `<div class="evid">${esc(a)}</div>`).join(''));
-  }
-  if (r.question) {
-    // One question. Never a list: a list is a form.
-    bits.push(`<div class="say"><strong>${esc(r.question)}</strong></div>`);
-  }
-  turn.innerHTML = bits.join('') +
-    (r.done ? chips('what can I run?', 'help') : '');
-}
-
-const sizeLabel = s => s;
-
-/* ── sidebar ───────────────────────────────────────────────────────────── */
-async function sidebar() {
-  try {
-    const hw = await api('/api/hardware');
-    const used = hw.usable_gb / hw.total_gb;
-    $('#hw').innerHTML = `
-      <div class="kv"><span>device</span><span>${esc(hw.name)}</span></div>
-      <div class="kv"><span>memory</span><span>${hw.total_gb} GB</span></div>
-      <div class="kv"><span>usable</span><span class="cy">${hw.usable_gb} GB</span></div>
-      <div class="bar2"><i style="width:${(used*100).toFixed(0)}%"></i></div>
-      <div class="kv" style="margin-top:6px"><span>bandwidth</span>
-        <span>${hw.bandwidth_gbps ? hw.bandwidth_gbps + ' GB/s' : 'unknown'}</span></div>
-      ${hw.note ? `<div class="mini">${esc(hw.note)}</div>` : ''}`;
-  } catch { $('#hw').innerHTML = '<div class="mini bad">hardware unavailable</div>'; }
-
-  try {
-    const c = await api('/api/catalog');
-    const clean = c.models.filter(m => m.license_ok).length;
-    const ver = c.models.filter(m => m.verified).length;
-    $('#cat').innerHTML = `
-      <div class="kv"><span>models</span><span>${c.models.length}</span></div>
-      <div class="kv"><span>clean licence</span><span class="ok">${clean}</span></div>
-      <div class="kv"><span>verified arch</span><span>${ver}</span></div>
-      <div class="mini"><span class="dot ${ver === c.models.length ? 'on' : 'off'}"></span>
-        ${c.models.length - ver} entries have estimated geometry</div>`;
-  } catch { $('#cat').innerHTML = '<div class="mini bad">catalogue unavailable</div>'; }
-
-  $('#side-sug').innerHTML = ['crew: a support agent with tool calls for 20 people','what can I run?','where can I run deepseek-v3?','explain qwen3-30b-a3b']
-    .map(q => `<button class="sug" onclick="ask('${q.replace(/'/g,"\\'")}')">${esc(q)}</button>`).join('');
-}
-
-/* ── boot ──────────────────────────────────────────────────────────────── */
-$('#q').addEventListener('keydown', e => {
-  if (e.key === 'Enter') { const v = e.target.value; e.target.value = ''; ask(v); }
-});
-sidebar();
-ask('what can I run?');
-</script>
+<dialog id="sheet" aria-labelledby="sheet-title">
+  <div class="bar"><h2 id="sheet-title"></h2>
+    <button id="sheet-close" class="quiet square" aria-label="Close"><svg class="icon" aria-hidden="true"><use href="#i-cross"/></svg></button></div>
+  <div id="sheet-body"></div>
+  <div id="sheet-actions" class="actions"></div>
+</dialog>
+</body>
+</html>

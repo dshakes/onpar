@@ -43,7 +43,7 @@ build-backend = "hatchling.build"
 
 [tool.hatch.build.targets.wheel]
 packages = ["src/onpar"]
-artifacts = ["src/onpar/*.html", "src/onpar/*.json"]
+artifacts = ["src/onpar/*.html", "src/onpar/*.swift", "src/onpar/*.js", "src/onpar/*.css", "src/onpar/*.json"]
 
 [tool.ruff]
 line-length = 100

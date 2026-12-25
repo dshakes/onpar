@@ -690,13 +690,16 @@ def test_workbench_self_check():
     ui.demo()
 
 
-def test_workbench_is_read_only():
-    """It shows and explains. Downloading, deploying and moving traffic stay in
-    the CLI, where a human runs them deliberately."""
+def test_a_workbench_read_changes_nothing_and_no_action_moves_traffic():
+    """A GET shows and explains. Starting a model is a POST a person presses
+    (ADR-0032), and moving traffic is not in the app at all (invariant 8)."""
     from onpar import ui
 
+    reads = [*ui.ROUTES, *ui.SESSION_ROUTES]
     for verb in ("deploy", "apply", "promote", "cutover", "rollback", "pull", "delete"):
-        assert not any(verb in route for route in ui.ROUTES)
+        assert not any(verb in route for route in reads)
+    for verb in ("promote", "cutover", "rollback", "advance", "phase"):
+        assert not any(verb in route for route in ui.ACTIONS)
 
 
 def test_workbench_html_only_reads_fields_the_sdk_exposes():
@@ -706,7 +709,7 @@ def test_workbench_html_only_reads_fields_the_sdk_exposes():
 
     from onpar import sdk, ui
 
-    html = ui.ASSET.read_text()
+    html = ui.ASSET.with_suffix(".js").read_text()
     known = set(sdk.Candidate.__slots__) | {
         "model_id",
         "name",
@@ -751,7 +754,9 @@ def test_workbench_html_only_reads_fields_the_sdk_exposes():
         "toFixed",
     }
     # Field accesses on a candidate row inside the fit table.
-    used = set(re.findall(r"\bc\.([a-z_]+)\b", html))
+    table = html.split("function drawModels()")[1].split("\nasync function")[0]
+    used = set(re.findall(r"\bc\.([a-z_]+)\b", table))
+    assert "tokens_per_sec_estimate" in used, "the slice above no longer finds the table"
     unknown = used - known
     assert not unknown, f"workbench reads fields the SDK does not expose: {sorted(unknown)}"
 
@@ -1242,7 +1247,7 @@ def test_the_workbench_renders_the_field_its_api_emits():
     from onpar import ui
 
     page = (
-        pathlib.Path(__file__).resolve().parents[1] / "src" / "onpar" / "workbench.html"
+        pathlib.Path(__file__).resolve().parents[1] / "src" / "onpar" / "workbench.js"
     ).read_text()
     # Read off a *placement*, not merely named. The first version of this test
     # grepped for the bare field name and passed against a page that mentioned

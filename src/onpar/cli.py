@@ -4,7 +4,6 @@ from __future__ import annotations
 
 import argparse
 import contextlib
-import dataclasses
 import json
 import math
 import os
@@ -1403,62 +1402,15 @@ def cmd_measure(args: argparse.Namespace) -> int:
             )
 
     if spec is not None and quant is not None and (args.context or result.context_tokens):
-        # The roofline is computed AFTER measuring, at the context the samples
-        # actually reached. It used to be computed first, at a 32k default, and
-        # the two numbers then described different workloads: a 300-token
-        # decode reads ~3 GB less KV per token than a 32k one, and a 30B MoE
-        # came out "144% of the estimate" — above its memory bus, which is the
-        # same impossibility the quant comment above describes. The ceiling is
-        # still available by asking for it; it is no longer the silent default.
-        #
-        # An explicit `--context` is a ceiling the caller chose, not a fact
-        # about the samples, so it does not need `result.context_tokens` — an
-        # endpoint that omits usage frames can still be compared against a
-        # ceiling the caller stated by hand.
-        measured_ctx = result.context_tokens
-        ctx = _parse_size(args.context) if args.context else measured_ctx
-        fit_result = fit.solve(spec, quant, hw, ctx, args.concurrency)
-        basis = quant_basis
-        if args.context and measured_ctx is not None:
-            basis += f"; at --context {ctx:,}, not the {measured_ctx:,} tokens the samples ran at"
-        elif args.context:
-            basis += (
-                f"; at --context {ctx:,} — the endpoint reported no usage frame to size "
-                "the samples' own context from"
-            )
-        else:
-            basis += (
-                f"; at the {ctx:,}-token context the samples ran at (prompt + output) — "
-                "pass --context to compare against a ceiling instead"
-            )
-        if not fit_result.feasible:
-            # Disclosed rather than refused, the same choice `fit.Fit` makes for
-            # `beyond_published_context`: the number is still the correct
-            # bandwidth arithmetic, it just does not describe a config this
-            # machine could actually hold.
-            basis += (
-                "; does not fit this machine at this context/concurrency — "
-                "roofline assumes the same bandwidth on hardware that could"
-            )
-        # The like-for-like comparison: single-stream decode against a
-        # single-stream roofline. `aggregate_tokens_per_sec` is the batch
-        # figure and would flatter the measurement at concurrency > 1.
-        tps = fit_result.tokens_per_sec
-        if tps and result.median and result.usable:
-            # What the measurement says the bandwidth efficiency is on this stack.
-            # One number from one machine is a calibration reading, not a new
-            # constant; it is printed so the gap between the knob and reality
-            # is visible rather than folded into "the estimate is conservative".
-            # Gated on `usable`: a refused run (high variance, contention) is
-            # explicitly NOT A MEASUREMENT, and attributing calibration
-            # authority to it would be exactly the sticky-wrong-number failure
-            # this module exists to prevent.
-            implied = result.median / tps * fit_result.efficiency
-            basis += (
-                f"; measured implies {implied:.0%} of theoretical bandwidth, "
-                f"against the {fit_result.efficiency:.0%} the planner assumes"
-            )
-        result = dataclasses.replace(result, roofline_tokens_per_sec=tps, roofline_basis=basis)
+        result = M.against_roofline(
+            result,
+            spec,
+            quant,
+            hw,
+            basis=quant_basis,
+            context=_parse_size(args.context) if args.context else None,
+            concurrency=args.concurrency,
+        )
 
     remembered = ""
     if getattr(args, "engine", None) and spec is not None and quant and result.usable:
@@ -1688,10 +1640,18 @@ def cmd_crew(args: argparse.Namespace) -> int:
 
 
 def cmd_ui(args: argparse.Namespace) -> int:
-    """Launch the local workbench."""
+    """Open the local app: in a browser, or for a native window with `--app`."""
     from . import ui
 
-    return ui.serve(host=args.host, port=args.port, open_browser=not args.no_open)
+    if args.host not in ("127.0.0.1", "localhost"):
+        raise UsageError(
+            f"--host {args.host}: this page can start programs, so it answers only on this "
+            f"machine. To use it from another one: ssh -L 7171:127.0.0.1:7171 <this machine>"
+        )
+    if args.port is not None and not 0 <= args.port <= 65535:
+        raise UsageError(f"--port must be between 0 and 65535, got {args.port}")
+    port = args.port if args.port is not None else 0 if args.app else ui.DEFAULT_PORT
+    return ui.serve(port, app_mode=args.app, open_browser=not args.no_open)
 
 
 def cmd_api(args: argparse.Namespace) -> int:
@@ -1843,8 +1803,10 @@ def cmd_advise(args: argparse.Namespace) -> int:
     that a suggestion you cannot argue with is one you cannot trust.
     """
     from .advise import Observed, reconcile, suggest
-    from .plan import Requirements, Workload, plan
+    from .plan import Engine, Requirements, Workload, plan
 
+    if args.quant and not args.model:
+        raise UsageError("--quant needs --model: a precision belongs to a model")
     hw = hardware.detect()
     req = Requirements(
         workload=Workload(args.workload),
@@ -1868,7 +1830,15 @@ def cmd_advise(args: argparse.Namespace) -> int:
             print(f"onpar: {e}", file=sys.stderr)
             return 1
         techniques = render(UseCase(args.use_case), hw.kind)
-    p = plan(hw, req)
+    # With a model, the plan has a memory figure and "you have room for a better
+    # precision" becomes sayable. Without one it is about the engine alone.
+    p = plan(
+        hw,
+        req,
+        catalog.get(args.model) if args.model else None,
+        args.quant,
+        Engine(args.engine) if args.engine else None,
+    )
 
     seen = Observed(
         concurrency=args.seen_concurrency,
@@ -3224,10 +3194,17 @@ def build_parser() -> argparse.ArgumentParser:
     cr.add_argument("--brain-model", dest="brain_model", help="the model name at that endpoint")
     cr.set_defaults(fn=cmd_crew)
 
-    u = sub.add_parser("ui", help="launch the local workbench")
-    u.add_argument("--host", default="127.0.0.1", help="bind address (loopback by default)")
-    u.add_argument("--port", type=int, default=7171, help="local port for the page (default 7171)")
+    u = sub.add_parser("ui", help="open the local app: explore, deploy, optimize, use, prove")
+    u.add_argument("--host", default="127.0.0.1", help="loopback only; anything else is refused")
+    u.add_argument(
+        "--port", type=int, help="local port for the page (default 7171, or a free one with --app)"
+    )
     u.add_argument("--no-open", action="store_true", help="don't open a browser")
+    u.add_argument(
+        "--app",
+        action="store_true",
+        help="for a native window: print the address as one JSON line, stop when stdin closes",
+    )
     u.set_defaults(fn=cmd_ui)
 
     ap = sub.add_parser(
@@ -3529,6 +3506,13 @@ def build_parser() -> argparse.ArgumentParser:
     g.set_defaults(fn=cmd_guard)
 
     ad = sub.add_parser("advise", help="what to change, and where production diverged")
+    ad.add_argument("--model", help="catalogue id being served; adds advice about its memory")
+    ad.add_argument("--quant", help="with --model: the precision it is served at")
+    ad.add_argument(
+        "--engine",
+        choices=["vllm", "sglang", "llm-d", "llama.cpp", "mlx", "ollama", "vllm-tpu"],
+        help="the engine serving it (default: the one the planner would pick)",
+    )
     ad.add_argument(
         "--context", type=_size_arg, default="32k", help="planned context length, e.g. 32k"
     )
