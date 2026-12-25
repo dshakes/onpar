@@ -1,0 +1,50 @@
+{
+  "source": "https://developers.openai.com/api/reference/resources/responses/methods/create.md",
+  "read": "2026-12-25",
+  "note": "The page's example, with its text shortened and its null and default fields left out.",
+  "reply": {
+    "id": "resp_67ccd3a9da748190baa7f1570fe91ac604becb25c45c1d41",
+    "object": "response",
+    "created_at": 1741476777,
+    "status": "completed",
+    "error": null,
+    "incomplete_details": null,
+    "model": "gpt-6.1-terra",
+    "output": [
+      {
+        "type": "message",
+        "id": "msg_67ccd3acc8d48190a77525dc6de64b4104becb25c45c1d41",
+        "status": "completed",
+        "role": "assistant",
+        "content": [
+          {
+            "type": "output_text",
+            "text": "The image depicts a scenic landscape with a wooden boardwalk.",
+            "annotations": [],
+            "logprobs": []
+          }
+        ]
+      }
+    ],
+    "store": true,
+    "usage": {
+      "input_tokens": 328,
+      "input_tokens_details": {
+        "cached_tokens": 0,
+        "cache_write_tokens": 0
+      },
+      "output_tokens": 52,
+      "output_tokens_details": {
+        "reasoning_tokens": 0
+      },
+      "total_tokens": 380
+    }
+  },
+  "expect": {
+    "dialect": "responses",
+    "text": "The image depicts a scenic landscape with a wooden boardwalk.",
+    "tools": [],
+    "prompt": 328,
+    "completion": 52
+  }
+}

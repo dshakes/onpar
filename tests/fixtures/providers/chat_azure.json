@@ -1,0 +1,31 @@
+{
+  "source": "https://learn.microsoft.com/en-us/rest/api/microsoft-foundry/azureopenai/chat",
+  "read": "2026-12-25",
+  "note": "Copied from the page.",
+  "reply": {
+    "id": "chatcmpl-7R1nGnsXO8n4oi9UPz2f3UHdgAYMn",
+    "created": 1686676106,
+    "choices": [
+      {
+        "index": 0,
+        "finish_reason": "stop",
+        "message": {
+          "role": "assistant",
+          "content": "Ahoy matey! So ye be wantin' to care for a fine squawkin' parrot, eh? ..."
+        }
+      }
+    ],
+    "usage": {
+      "completion_tokens": 557,
+      "prompt_tokens": 33,
+      "total_tokens": 590
+    }
+  },
+  "expect": {
+    "dialect": "chat",
+    "text": "Ahoy matey! So ye be wantin' to care for a fine squawkin' parrot, eh? ...",
+    "tools": [],
+    "prompt": 33,
+    "completion": 557
+  }
+}

@@ -21,29 +21,34 @@ Verified schemas
     ``onpar-gateway/src/capture/normalize.rs``.
     Source: https://docs.anthropic.com/en/api/messages
 
-Partially verified / field-level unverified
--------------------------------------------
-**Langfuse generations export** (``langfuse`` format):
-    Shape verified per task spec and common Langfuse SDK output:
-    ``{"type": "GENERATION", "id": ..., "traceId": ..., "model": ...,
-    "input": ..., "output": ..., "usage": ...,
-    "startTime": ..., "endTime": ...}``
+**Every provider's own request and reply** (``{"request": ..., "response": ...}``):
+    OpenAI Chat Completions and Responses, Anthropic Messages, Gemini and Vertex,
+    Bedrock Converse and Cohere v2. Which one is told from the two bodies. Gemini
+    and Bedrock name the model in the address, so the record needs a ``model`` too.
+    Source: the ``docs`` column of ``onpar/providers.json``.
 
-    Field-level status:
-    - ``type``, ``id``, ``traceId``, ``model``, ``input``, ``output``,
-      ``startTime``, ``endTime``: per task spec / common Langfuse SDK output.
-    - ``usage.input`` / ``usage.output``: per task spec.
-    - ``usage.promptTokens`` / ``usage.completionTokens``: **UNVERIFIED** —
-      included as common alternate spellings; importer accepts both.
-    - Tool schema location (``input.tools``, ``metadata.tools``,
-      ``modelParameters.tools``): **UNVERIFIED** — Langfuse has no
-      documented canonical export field for tool schemas; importer checks
-      all three locations in that order and tolerates absence.
-    Schema not independently verified with WebFetch (tool unavailable at
-    implementation time); records with unrecognised shapes are skipped with a
-    counted reason rather than raised.
+Logs and exports
+----------------
+Written from each page on 2026-12-25. None of the pages for Langfuse, Helicone
+or LiteLLM shows a whole sample record, so those three are built from their
+field lists.
 
-    Cite: https://langfuse.com/docs/integrations/sdk/python (unconfirmed)
+* **OpenAI Batch** — https://developers.openai.com/api/docs/guides/batch
+  **Anthropic Message Batches** —
+  https://platform.claude.com/docs/en/build-with-claude/batch-processing
+  The requests and the results are two files joined by ``custom_id``: put both in one.
+* **Bedrock model invocation log** —
+  https://docs.aws.amazon.com/bedrock/latest/userguide/model-invocation-logging.html
+* **OpenTelemetry GenAI spans** (OTLP JSON) —
+  https://github.com/open-telemetry/semantic-conventions-genai
+* **LangSmith** ``llm`` runs — https://docs.langchain.com/langsmith/run-data-format
+* **Langfuse** generations, both spellings —
+  https://langfuse.com/docs/api-and-data-platform/features/export-to-blob-storage
+  Where tool schemas are kept is not documented; three places are tried.
+* **Helicone** — https://docs.helicone.ai/rest/request/post-v1requestquery-clickhouse
+* **LiteLLM** standard logging — https://docs.litellm.ai/docs/proxy/logging_spec
+
+A record that failed at the provider is skipped and counted: it holds no answer.
 
 **Kitaru session export**: NOT IMPLEMENTED.
     The on-disk schema could not be verified from public documentation at
@@ -64,9 +69,12 @@ from __future__ import annotations
 
 import json
 import sys
+from collections.abc import Iterator
 from datetime import datetime
 from pathlib import Path
 from typing import Any
+
+from ..providers import Connection, Unsendable, providers
 
 __all__ = ["load", "demo"]
 
@@ -275,9 +283,435 @@ def _detect_format(rec: dict[str, Any]) -> str | None:
         return None
     if rec.get("type") == "GENERATION":
         return "langfuse"
+    if rec.get("schemaType") == "ModelInvocationLog":
+        return "bedrock_log"
+    if rec.get("run_type") == "llm" and "inputs" in rec:
+        return "langsmith"
+    if "request_body" in rec and "response_body" in rec:
+        return "helicone"
     if "request" in rec and "response" in rec:
-        return "openai_pair"
+        return "openai_pair" if _pair_dialect(rec) == "chat" else "native_pair"
+    if "messages" in rec and "response" in rec:
+        return "litellm"
+    if "attributes" in rec and "startTimeUnixNano" in rec:
+        return "otel"
     return None
+
+
+# ── Every provider's own bodies ────────────────────────────────────────────────
+
+
+def _pair_dialect(rec: dict[str, Any]) -> str:
+    """Whose request and reply these are, from their shapes. ``chat`` when unsure."""
+    req, resp = rec.get("request"), rec.get("response")
+    req = req if isinstance(req, dict) else {}
+    resp = resp if isinstance(resp, dict) else {}
+    if "contents" in req:
+        return "gemini"
+    if "choices" in resp:
+        return "chat"
+    if "input" in req:
+        return "responses"
+    if isinstance(resp.get("output"), dict) or "inferenceConfig" in req:
+        return "bedrock"
+    if isinstance(resp.get("content"), list):
+        return "anthropic"
+    if isinstance(resp.get("message"), dict):
+        return "cohere"
+    return "chat"
+
+
+def _call(id_: Any, name: Any, args: Any) -> dict[str, Any]:
+    args = args if isinstance(args, str) else json.dumps(args or {})
+    fn = {"name": str(name or ""), "arguments": args}
+    return {"id": str(id_ or ""), "type": "function", "function": fn}
+
+
+def _turns(
+    role: str, text: list[str], images: list[str], calls: list[dict], results: list[tuple]
+) -> list[dict[str, Any]]:
+    """One native turn as chat messages: its tool results first, then what was said."""
+    out: list[dict[str, Any]] = [
+        {"role": "tool", "tool_call_id": str(i or ""), "content": t} for i, t in results
+    ]
+    if images:
+        content: Any = [{"type": "text", "text": t} for t in text]
+        content += [{"type": "image_url", "image_url": {"url": u}} for u in images]
+    else:
+        content = "\n".join(text)
+    if text or images or calls:
+        out.append({"role": role, "content": content} | ({"tool_calls": calls} if calls else {}))
+    return out
+
+
+def _tool(name: Any, description: Any, schema: Any) -> dict[str, Any]:
+    fn = {"name": str(name or ""), "description": str(description or "")}
+    return {"type": "function", "function": fn | ({"parameters": schema} if schema else {})}
+
+
+def _said(value: Any) -> str:
+    return value if isinstance(value, str) else json.dumps(value)
+
+
+def _gemini_request(req: dict[str, Any]) -> tuple[list[dict], list[dict]]:
+    def get(d: dict[str, Any], camel: str, snake: str) -> Any:
+        return d.get(camel, d.get(snake))  # the REST examples use both spellings
+
+    system = get(req, "systemInstruction", "system_instruction") or {}
+    msgs = _turns(
+        "system", [p["text"] for p in system.get("parts") or () if "text" in p], [], [], []
+    )
+    ids: dict[str, str] = {}
+    for turn in req["contents"]:
+        text, images, calls, results = [], [], [], []
+        for p in turn.get("parts") or ():
+            if "text" in p:
+                text.append(p["text"])
+            elif blob := get(p, "inlineData", "inline_data"):
+                kind = get(blob, "mimeType", "mime_type")
+                images.append(f"data:{kind};base64,{blob['data']}")
+            elif c := get(p, "functionCall", "function_call"):
+                ids[c["name"]] = c.get("id") or f"call_{c['name']}"
+                calls.append(_call(ids[c["name"]], c["name"], c.get("args")))
+            elif r := get(p, "functionResponse", "function_response"):
+                results.append((r.get("id") or ids.get(r["name"]), _said(r.get("response"))))
+            else:
+                raise Unsendable(f"a part with {', '.join(p) or 'nothing'} in it")
+        role = "assistant" if turn.get("role") == "model" else "user"
+        msgs += _turns(role, text, images, calls, results)
+    tools = [
+        _tool(f["name"], f.get("description"), f.get("parametersJsonSchema", f.get("parameters")))
+        for t in req.get("tools") or ()
+        for f in get(t, "functionDeclarations", "function_declarations") or ()
+    ]
+    return msgs, tools
+
+
+def _bedrock_request(req: dict[str, Any]) -> tuple[list[dict], list[dict]]:
+    msgs = _turns("system", [b["text"] for b in req.get("system") or () if "text" in b], [], [], [])
+    for turn in req["messages"]:
+        text, images, calls, results = [], [], [], []
+        for b in turn["content"]:
+            if "text" in b:
+                text.append(b["text"])
+            elif c := b.get("toolUse"):
+                calls.append(_call(c["toolUseId"], c["name"], c["input"]))
+            elif r := b.get("toolResult"):
+                said = [_said(x.get("text", x.get("json"))) for x in r["content"]]
+                results.append((r["toolUseId"], "\n".join(said)))
+            elif isinstance(raw := (b.get("image") or {}).get("source", {}).get("bytes"), str):
+                images.append(f"data:image/{b['image']['format']};base64,{raw}")
+            elif "reasoningContent" not in b and "cachePoint" not in b:
+                raise Unsendable(f"a block with {', '.join(b) or 'nothing'} in it")
+        msgs += _turns(turn["role"], text, images, calls, results)
+    specs = [
+        t["toolSpec"] for t in (req.get("toolConfig") or {}).get("tools") or () if "toolSpec" in t
+    ]
+    return msgs, [
+        _tool(t["name"], t.get("description"), t["inputSchema"].get("json")) for t in specs
+    ]
+
+
+def _responses_request(req: dict[str, Any]) -> tuple[list[dict], list[dict]]:
+    msgs = _turns("system", [req["instructions"]] if req.get("instructions") else [], [], [], [])
+    items = req["input"]
+    if req.get("previous_response_id") or req.get("conversation"):
+        raise Unsendable("the earlier turns are kept at the provider, not in the record")
+    for i in [{"role": "user", "content": items}] if isinstance(items, str) else items:
+        kind = i.get("type") or "message"
+        if kind == "function_call":
+            msgs += _turns(
+                "assistant", [], [], [_call(i["call_id"], i["name"], i["arguments"])], []
+            )
+        elif kind == "function_call_output":
+            msgs += _turns("user", [], [], [], [(i["call_id"], _said(i["output"]))])
+        elif kind == "message":
+            content = i["content"]
+            parts = [{"text": content}] if isinstance(content, str) else content
+            text = [p["text"] for p in parts if "text" in p]
+            images = [p["image_url"] for p in parts if p.get("type") == "input_image"]
+            msgs += _turns(i["role"], text, images, [], [])
+        elif kind != "reasoning":
+            raise Unsendable(f"an input item of type {kind}")
+    return msgs, [
+        _tool(t["name"], t.get("description"), t.get("parameters"))
+        for t in req.get("tools") or ()
+        if t.get("type") == "function"
+    ]
+
+
+_REQUESTS = {
+    "gemini": _gemini_request,
+    "bedrock": _bedrock_request,
+    "responses": _responses_request,
+    "anthropic": _normalize_anthropic_body,
+    "cohere": lambda req: (list(req["messages"]), list(req.get("tools") or ())),
+}
+
+
+def _native_row(
+    dialect: str, req: dict[str, Any], resp: dict[str, Any], model: Any, id_: Any
+) -> dict[str, Any]:
+    """One provider's request and reply as a capture row.
+
+    Raises:
+        Unsendable: the reply is a refusal or an error, or a part cannot be carried over.
+    """
+    if dialect == "anthropic" and any(
+        b.get("type") in ("image", "document")
+        for m in req["messages"]
+        if isinstance(m["content"], list)
+        for b in m["content"]
+    ):
+        raise Unsendable("the request holds an image or a document")
+    messages, tools = _REQUESTS[dialect](req)
+    row = next(r for r in providers() if r["dialect"] == dialect)
+    done = Connection(row, "", "").reply(resp)
+    said, usage = done["choices"][0]["message"], done["usage"]
+    if not messages:
+        raise Unsendable("no messages")
+    wants = json.dumps([req.get(k) for k in ("text", "output_config", "outputConfig")])
+    config = req.get("generationConfig") or req.get("generation_config") or {}
+    as_json = "json" in str(config.get("responseMimeType") or config.get("response_mime_type"))
+    return {
+        "request_id": str(resp.get("id") or resp.get("responseId") or id_ or ""),
+        "model": str(model or req.get("model") or done["model"] or "unknown"),
+        "messages": messages,
+        "response": said["content"] or "",
+        "prompt_tokens": usage.get("prompt_tokens"),
+        "completion_tokens": usage.get("completion_tokens"),
+        "tools": tools,
+        "tool_calls": [c["function"] for c in said.get("tool_calls") or ()],
+        "response_format": "json_schema"
+        if '"json_schema"' in wants
+        else "json_object"
+        if as_json or '"json_object"' in wants
+        else None,
+        "latency_ms": None,
+    }
+
+
+def _import_native(rec: dict[str, Any], counts: SkipCounts) -> dict[str, Any] | None:
+    """A ``{"request", "response"}`` pair in a provider's own shape."""
+    dialect = _pair_dialect(rec)
+    try:
+        return _native_row(
+            dialect, rec["request"], rec["response"], rec.get("model"), rec.get("id")
+        )
+    except Unsendable as e:
+        # Up to the colon is onpar's own words. Past it may quote the record, and this
+        # runs before redaction.
+        _bump(counts, f"{dialect}: {str(e).partition(':')[0]}")
+    except (KeyError, TypeError, AttributeError, IndexError):
+        _bump(counts, f"{dialect}: not the documented shape")
+    return None
+
+
+def _as_dict(v: Any) -> Any:
+    """A JSON object kept as a string, parsed; anything else as it is."""
+    if isinstance(v, str) and v.lstrip()[:1] in ("{", "["):
+        try:
+            return json.loads(v)
+        except ValueError:
+            return v
+    return v
+
+
+def _import_wrapped(fmt: str, rec: dict[str, Any], counts: SkipCounts) -> dict[str, Any] | None:
+    """Helicone, LiteLLM and Bedrock's log: the two bodies, under other names."""
+    if fmt == "helicone":
+        req, resp, model = rec["request_body"], rec["response_body"], rec.get("request_model")
+        id_, ms = rec.get("request_id"), rec.get("delay_ms")
+        ok = str(rec.get("response_status") or 200).startswith("2")
+    elif fmt == "litellm":
+        # The proxy keeps the whole request here when it is told to; the log line does not
+        # list tools otherwise.
+        full = _as_dict(rec.get("proxy_server_request"))
+        req = full if isinstance(full, dict) and "messages" in full else {}
+        req = req or {"messages": _as_dict(rec["messages"])}
+        params = _as_dict(rec.get("model_parameters"))
+        if isinstance(params, dict) and "tools" not in req:
+            req["tools"] = params.get("tools")
+        resp, model, id_ = rec["response"], rec.get("model"), rec.get("id")
+        start, end = rec.get("startTime"), rec.get("endTime")
+        both = isinstance(start, (int, float)) and isinstance(end, (int, float))
+        ms = (end - start) * 1000 if both else _ms_between(start, end)
+        ok = rec.get("status") in (None, "success")
+    else:
+        req = (rec.get("input") or {}).get("inputBodyJson")
+        resp = (rec.get("output") or {}).get("outputBodyJson")
+        model, id_, ms = rec.get("modelId"), rec.get("requestId"), None
+        ok = "errorCode" not in rec
+    if not ok:
+        _bump(counts, f"{fmt}: the request failed at the provider")
+        return None
+    pair = {"request": _as_dict(req), "response": _as_dict(resp), "model": model, "id": id_}
+    if not isinstance(pair["request"], dict) or not isinstance(pair["response"], dict):
+        _bump(counts, f"{fmt}: no request or reply body")
+        return None
+    if _pair_dialect(pair) == "chat":
+        row = _import_openai_pair(pair, counts)
+    else:
+        row = _import_native(pair, counts)
+    if row is None:
+        return None
+    if model and row["model"] == "unknown":
+        row["model"] = str(model)
+    row["request_id"] = row["request_id"] or str(id_ or "")
+    row["latency_ms"] = int(ms) if isinstance(ms, (int, float)) and ms >= 0 else None
+    return row
+
+
+def _import_langsmith(rec: dict[str, Any], counts: SkipCounts) -> dict[str, Any] | None:
+    """One LangSmith ``llm`` run."""
+    if rec.get("error") or rec.get("status") == "error":
+        _bump(counts, "langsmith: the request failed at the provider")
+        return None
+    inputs, outputs = rec.get("inputs") or {}, rec.get("outputs") or {}
+    messages = inputs.get("messages")
+    if isinstance(messages, list) and messages and isinstance(messages[0], list):
+        messages = messages[0]  # LangChain batches, one conversation a run
+    said = outputs.get("messages") or [
+        (outputs.get("choices") or [{}])[0].get("message") or outputs.get("message") or outputs
+    ]
+    if not isinstance(messages, list) or not messages or not isinstance(said[-1], dict):
+        _bump(counts, "langsmith: no messages")
+        return None
+
+    def chat(m: dict[str, Any]) -> dict[str, Any]:
+        """A message whose content may hold LangSmith's own tool-call parts."""
+        content, calls = m.get("content"), list(m.get("tool_calls") or ())
+        if isinstance(content, list):
+            made = [p for p in content if isinstance(p, dict) and p.get("type") == "tool_call"]
+            calls += [_call(p.get("id"), p.get("name"), p.get("args")) for p in made]
+            content = [p for p in content if p not in made]
+            if all(isinstance(p, dict) and p.get("type") == "text" for p in content):
+                content = "\n".join(str(p.get("text") or "") for p in content)
+        return m | {"content": content} | ({"tool_calls": calls} if calls else {})
+
+    extra = rec.get("extra") or {}
+    meta = extra.get("metadata") or {}
+    params = extra.get("invocation_params") or {}
+    row = _import_openai_pair(
+        {
+            "request": {
+                "messages": [chat(m) for m in messages if isinstance(m, dict)],
+                "model": meta.get("ls_model_name")
+                or extra.get("ls_model_name")
+                or params.get("model"),
+                "tools": inputs.get("tools") or params.get("tools"),
+            },
+            "response": {
+                "id": rec.get("id"),
+                "choices": [{"message": chat(said[-1])}],
+                "usage": rec,
+            },
+        },
+        counts,
+    )
+    return row and row | {"latency_ms": _ms_between(rec.get("start_time"), rec.get("end_time"))}
+
+
+def _otlp(value: Any) -> Any:
+    """An OTLP ``AnyValue`` as plain JSON."""
+    if not isinstance(value, dict):
+        return value
+    if "arrayValue" in value:
+        return [_otlp(v) for v in value["arrayValue"].get("values") or ()]
+    if "kvlistValue" in value:
+        return {kv["key"]: _otlp(kv["value"]) for kv in value["kvlistValue"].get("values") or ()}
+    if "intValue" in value:
+        return int(value["intValue"])  # 64-bit integers are strings in OTLP JSON
+    return next(iter(value.values()), None)
+
+
+def _otel_message(m: dict[str, Any]) -> list[dict[str, Any]]:
+    """One GenAI message (``role`` and ``parts``) as chat messages."""
+    text, calls, results = [], [], []
+    for p in m.get("parts") or ():
+        kind = p.get("type")
+        if kind == "text":
+            text.append(str(p.get("content") or ""))
+        elif kind == "tool_call":
+            calls.append(_call(p.get("id"), p.get("name"), p.get("arguments")))
+        elif kind == "tool_call_response":
+            results.append((p.get("id"), _said(p.get("response", p.get("result")))))
+        elif kind != "reasoning":
+            raise Unsendable(f"a part of type {kind}")
+    return _turns(str(m.get("role") or "user"), text, [], calls, results)
+
+
+def _import_otel(rec: dict[str, Any], counts: SkipCounts) -> dict[str, Any] | None:
+    """One OpenTelemetry GenAI span. Its text is there only when the app chose to record it."""
+    a = {kv["key"]: _as_dict(_otlp(kv["value"])) for kv in rec["attributes"]}
+    if "error.type" in a:
+        _bump(counts, "otel: the request failed at the provider")
+        return None
+    asked, said = a.get("gen_ai.input.messages"), a.get("gen_ai.output.messages")
+    if not asked or not said:
+        _bump(counts, "otel: the span holds no messages (content recording was off)")
+        return None
+    system = a.get("gen_ai.system_instructions")
+    try:
+        messages = _otel_message({"role": "system", "parts": system}) if system else []
+        for m in asked:
+            messages += _otel_message(m)
+        answer = _otel_message(said[0])[-1]
+        tools = [
+            _tool(t["name"], t.get("description"), t.get("parameters"))
+            for t in a.get("gen_ai.tool.definitions") or ()
+        ]
+    except Unsendable as e:
+        _bump(counts, f"otel: {e}")
+        return None
+    start, end = int(rec["startTimeUnixNano"]), int(rec.get("endTimeUnixNano") or 0)
+    pt, ct = a.get("gen_ai.usage.input_tokens"), a.get("gen_ai.usage.output_tokens")
+    return {
+        "request_id": str(a.get("gen_ai.response.id") or rec.get("spanId") or ""),
+        "model": str(a.get("gen_ai.response.model") or a.get("gen_ai.request.model") or "unknown"),
+        "messages": messages,
+        "response": answer["content"],
+        "prompt_tokens": pt if isinstance(pt, int) else None,
+        "completion_tokens": ct if isinstance(ct, int) else None,
+        "tools": tools,
+        "tool_calls": [c["function"] for c in answer.get("tool_calls") or ()],
+        "response_format": "json_object" if a.get("gen_ai.output.type") == "json" else None,
+        "latency_ms": (end - start) // 1_000_000 if end > start else None,
+    }
+
+
+def _expand(records: list[Any], counts: SkipCounts) -> Iterator[Any]:
+    """Records one per request: OTLP files opened up, batch files joined by their id."""
+    asked: dict[str, dict[str, Any]] = {}
+    answered: dict[str, dict[str, Any]] = {}
+    for rec in records:
+        if not isinstance(rec, dict):
+            yield rec
+        elif isinstance(rec.get("resourceSpans"), list):
+            for r in rec["resourceSpans"]:
+                for scope in r.get("scopeSpans") or ():
+                    for span in scope.get("spans") or ():
+                        keys = {kv.get("key") for kv in span.get("attributes") or ()}
+                        if "gen_ai.request.model" in keys or "gen_ai.input.messages" in keys:
+                            yield span
+        elif "custom_id" in rec and ("body" in rec or "params" in rec):
+            asked[rec["custom_id"]] = rec.get("body") or rec["params"]
+        elif "custom_id" in rec and ("response" in rec or "result" in rec):
+            answered[rec["custom_id"]] = rec
+        else:
+            yield rec
+    for id_, rec in answered.items():
+        result = rec.get("result") or {}
+        body = result.get("message") or (rec.get("response") or {}).get("body")
+        status = (rec.get("response") or {}).get("status_code", 200)
+        if id_ not in asked:
+            _bump(counts, "batch: a result whose request is not in the file")
+        elif not isinstance(body, dict) or status != 200:
+            _bump(counts, "batch: the request failed at the provider")
+        else:
+            yield {"request": asked[id_], "response": body, "id": id_}
+    for _ in asked.keys() - answered.keys():
+        _bump(counts, "batch: a request whose result is not in the file")
 
 
 # ── Langfuse importer ──────────────────────────────────────────────────────────
@@ -299,9 +733,10 @@ def _import_langfuse(rec: dict[str, Any], counts: SkipCounts) -> dict[str, Any] 
 
     See module docstring for field-level verification status.
     """
-    raw_input = rec.get("input")
-    raw_output = rec.get("output")
-    model = str(rec.get("model") or "unknown")
+    # The blob export spells its fields in snake_case and may keep both as JSON text.
+    raw_input = _as_dict(rec.get("input"))
+    raw_output = _as_dict(rec.get("output"))
+    model = str(rec.get("model") or rec.get("provided_model_name") or "unknown")
 
     messages: list[dict[str, Any]] = []
     tools: list[dict[str, Any]] = []
@@ -341,7 +776,8 @@ def _import_langfuse(rec: dict[str, Any], counts: SkipCounts) -> dict[str, Any] 
     # Tools in other locations (UNVERIFIED field names — see module docstring)
     if not tools:
         for container in (
-            rec.get("metadata"),
+            {"tools": [_as_dict(t) for t in rec.get("tool_definitions") or ()] or None},
+            _as_dict(rec.get("metadata")),
             rec.get("modelParameters"),
         ):
             if isinstance(container, dict):
@@ -386,7 +822,7 @@ def _import_langfuse(rec: dict[str, Any], counts: SkipCounts) -> dict[str, Any] 
 
     # Token counts — accept both Langfuse spellings
     # (usage.input/output verified; promptTokens/completionTokens UNVERIFIED)
-    usage = rec.get("usage") or {}
+    usage = rec.get("usage") or rec.get("usageDetails") or _as_dict(rec.get("usage_details")) or {}
     pt = usage.get("input") or usage.get("promptTokens") or usage.get("prompt_tokens")
     ct = usage.get("output") or usage.get("completionTokens") or usage.get("completion_tokens")
 
@@ -400,7 +836,9 @@ def _import_langfuse(rec: dict[str, Any], counts: SkipCounts) -> dict[str, Any] 
         "tools": tools,
         "tool_calls": tool_calls,
         "response_format": None,
-        "latency_ms": _ms_between(rec.get("startTime"), rec.get("endTime")),
+        "latency_ms": _ms_between(
+            rec.get("startTime") or rec.get("start_time"), rec.get("endTime") or rec.get("end_time")
+        ),
     }
 
 
@@ -555,7 +993,7 @@ def load(path: str | Path, *, unredacted: bool = False) -> tuple[list[dict[str, 
     counts: SkipCounts = {}
     rows: list[dict[str, Any]] = []
 
-    for rec in records:
+    for rec in _expand(records, counts):
         if not isinstance(rec, dict):
             _bump(counts, "not a JSON object")
             continue
@@ -565,12 +1003,21 @@ def load(path: str | Path, *, unredacted: bool = False) -> tuple[list[dict[str, 
             _bump(counts, "unrecognised format")
             continue
 
-        if fmt == "langfuse":
-            row = _import_langfuse(rec, counts)
-        elif fmt == "openai_pair":
-            row = _import_openai_pair(rec, counts)
-        else:
-            _bump(counts, f"unhandled format: {fmt}")
+        try:
+            if fmt == "langfuse":
+                row = _import_langfuse(rec, counts)
+            elif fmt == "openai_pair":
+                row = _import_openai_pair(rec, counts)
+            elif fmt == "native_pair":
+                row = _import_native(rec, counts)
+            elif fmt == "langsmith":
+                row = _import_langsmith(rec, counts)
+            elif fmt == "otel":
+                row = _import_otel(rec, counts)
+            else:
+                row = _import_wrapped(fmt, rec, counts)
+        except (KeyError, TypeError, AttributeError, IndexError, ValueError):
+            _bump(counts, f"{fmt}: not the documented shape")
             continue
 
         if row is None:
