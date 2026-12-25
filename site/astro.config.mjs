@@ -1,6 +1,6 @@
 // The written docs at https://dshakes.github.io/onpar/docs/, generated from the
 // repo's Markdown by scripts/sync-docs.mjs. The landing page, generated assets and
-// the interactive lab are plain static files copied in by scripts/postbuild.mjs.
+// the course (learn/) and the reference (lab/) are plain static files copied in by scripts/postbuild.mjs.
 // The build fails on any broken internal link (starlight-links-validator).
 // React renders the interactive diagrams in src/components/diagrams/.
 import { defineConfig } from 'astro/config';
@@ -60,7 +60,7 @@ export default defineConfig({
 					errorOnLocalLinks: false,
 					// ponytail: these are copied into dist after the build, so the validator
 					// cannot see them. sync-docs.mjs checks every /onpar/assets/ target exists.
-					exclude: ['/onpar/', '/onpar/assets/**', '/onpar/lab/', '/onpar/lab/**'],
+					exclude: ['/onpar/', '/onpar/assets/**', '/onpar/lab/', '/onpar/lab/**', '/onpar/learn/', '/onpar/learn/**'],
 				}),
 			],
 			sidebar: [
@@ -77,7 +77,8 @@ export default defineConfig({
 				},
 				// Starlight prefixes `base` onto internal sidebar links itself.
 				{ label: 'Landing page', link: '/' },
-				{ label: 'Interactive lab', link: '/lab/' },
+				{ label: 'Interactive course', link: '/learn/' },
+				{ label: 'Command reference', link: '/lab/' },
 			],
 		}),
 	],

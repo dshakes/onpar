@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Learn how AI models run | onpar</title>
+<meta name="description" content="Twelve short lessons on how language models run on real hardware. Each one is a machine you operate: fill a GPU’s memory, watch tokens stream, share a card, move traffic and roll it back.">
+<meta property="og:title" content="Learn how AI models run">
+<meta property="og:description" content="Twelve short lessons. Each one is a machine you operate.">
+<meta property="og:url" content="https://dshakes.github.io/onpar/learn/">
+<link rel="icon" href="../assets/brand/favicon.svg" type="image/svg+xml">
+<script>
+(() => {
+  const root = document.documentElement, KEY = 'onpar-theme';
+  try { root.dataset.theme = localStorage.getItem(KEY) || 'dark'; } catch {}
+  document.addEventListener('click', (e) => {
+    if (!e.target.closest('#theme')) return;
+    root.dataset.theme = root.dataset.theme === 'light' ? 'dark' : 'light';
+    try { localStorage.setItem(KEY, root.dataset.theme); } catch {}
+  });
+})();
+</script>
+<link rel="stylesheet" href="../assets/learn/theme.css">
+<link rel="stylesheet" href="learn.css">
+<script type="module" src="learn.js"></script>
+</head>
+<body>
+<a class="skip" href="#main" data-skip>Skip to the lesson</a>
+<svg width="0" height="0" aria-hidden="true" class="defs"><defs>
+  <pattern id="hatch" width="5" height="5" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><path d="M0 0v5" class="hatchline"/></pattern>
+</defs></svg>
+<header class="top">
+  <a class="logo" href="../" aria-label="onpar home"><img class="for-dark" src="../assets/brand/logo-animated-on-dark.svg" alt="onpar" height="30"><img class="for-light" src="../assets/brand/logo-animated.svg" alt="onpar" height="30"></a>
+  <nav aria-label="Site"><a href="#" id="maplink">Course map</a><a href="../lab/">Reference</a><a href="../docs/">Docs</a></nav>
+  <fieldset class="seg mode"><legend class="vh">Explain it in</legend>
+    <label><input type="radio" name="mode" value="plain" checked><span>Plain</span></label>
+    <label><input type="radio" name="mode" value="tech"><span>Technical</span></label>
+  </fieldset>
+  <button id="theme" class="icon" type="button" aria-label="Switch between dark and light"><svg viewBox="0 0 20 20" width="18" height="18" aria-hidden="true"><circle cx="10" cy="10" r="7" fill="none" stroke="currentColor" stroke-width="1.7"/><path d="M10 3a7 7 0 0 1 0 14z" fill="currentColor"/></svg></button>
+</header>
+<main id="main" tabindex="-1"><noscript><p class="nojs">These lessons are simulations and need JavaScript. The written version is in the <a href="../docs/">docs</a>.</p></noscript></main>
+</body>
+</html>

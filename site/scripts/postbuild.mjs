@@ -1,6 +1,6 @@
 // Copy the hand-written static site into Astro's output so it keeps its URLs:
 //   index.html -> /onpar/   install.sh -> /onpar/install.sh
-//   assets/**  -> /onpar/assets/**   lab/** -> /onpar/lab/**
+//   assets/**  -> /onpar/assets/**   lab/** -> /onpar/lab/**   learn/** -> /onpar/learn/**
 //   ../docs/assets/** -> /onpar/assets/** (copied last: the diagrams' source of truth)
 // Starlight owns only /onpar/docs/**; there is no index.md at the content root, so
 // it emits no /onpar/ page for the landing page to collide with. Checked below.
@@ -15,10 +15,10 @@ if (existsSync(join(SITE, 'src/content/docs/index.md')) || existsSync(join(SITE,
 	console.error('postbuild: Starlight has a root index page; it would overwrite the landing page');
 	process.exit(1);
 }
-for (const p of ['index.html', 'install.sh', 'assets', 'lab']) {
+for (const p of ['index.html', 'install.sh', 'assets', 'lab', 'learn']) {
 	cpSync(join(SITE, p), join(DIST, p), { recursive: true });
 }
 // docs/assets/ is the diagrams' source of truth (tools/diagrams.py writes it), so it is
 // copied last and wins, the same precedence the Pages workflow has always had.
 cpSync(join(SITE, '../docs/assets'), join(DIST, 'assets'), { recursive: true });
-console.log('postbuild: landing page, install.sh, assets/ and lab/ copied into dist/');
+console.log('postbuild: landing page, install.sh, assets/, lab/ and learn/ copied into dist/');

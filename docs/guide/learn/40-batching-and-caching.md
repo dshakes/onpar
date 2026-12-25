@@ -1,86 +1,54 @@
 # How does one server handle many requests?
 
-If each request needs the whole model, why do 8 users not need 8 machines?
+**[Try it: fill the seats](https://dshakes.github.io/onpar/learn/#batching)** · **[then reuse a prompt](https://dshakes.github.io/onpar/learn/#caching)**
 
-**Batching** decodes many requests in one pass. The weights are read once for
-all of them. Each request still needs its own KV cache.
+**Batching** writes a token for many requests in one pass, so the weights are read
+once for all of them. Each request still needs its own KV cache.
 
-**Continuous batching** changes the batch at every step. A finished request
-leaves and a waiting one takes its slot at once, so the batch does not wait for
-its slowest member.
+**Continuous batching** changes the batch at every step. A finished request leaves
+and a waiting one takes its slot, so nobody waits for the slowest.
 
-A long new prompt can stall everyone else's next token. **Chunked prefill**
-splits the prompt into pieces and runs them between decode steps
-([arXiv 2403.02310](https://arxiv.org/abs/2403.02310)). onpar plans
+On an NVIDIA L40S on 2026-12-25, vLLM served Qwen3.5 9B with short prompts
+([recording](../_runs/aws-l40s-2026-12-25/10-load.txt)):
+
+| Requests at once | All together, tokens a second | Each request | First token |
+|---|---|---|---|
+| 1 | 44.5 | 44.7 | 34 ms |
+| 4 | 161.9 | 41.2 | 78 ms |
+| 16 | 588.0 | 37.6 | 88 ms |
+| 32 | 1005.9 | 32.5 | 158 ms |
+
+The limit is memory: `onpar fit` prints how many requests your machine can hold.
+
+A long new prompt can stall everyone else's next token. **Chunked prefill** splits
+it up ([arXiv 2403.02310](https://arxiv.org/abs/2403.02310)). onpar plans
 2,048-token chunks for interactive work and 8,192 for batch.
 
-## What is prefix caching?
+## Three things called "the cache"
 
-Two requests often start with the same text: a system prompt, a list of tools.
-The server can compute the KV cache for that start once and reuse it. That is
-**prefix caching**. The match runs from the first token. One changed character
-near the top, such as a timestamp, loses everything after it.
+- **The KV cache**: one conversation's notes.
+- **The prefix cache**: notes kept for a beginning that many requests share. It
+  matches from the first token, so a timestamp at the top loses everything after it.
+- **The eviction rule**: which notes go when memory is full. Usually the least
+  recently used.
 
-## Why does agent traffic share so much?
-
-An agent works in a loop. Each step sends the whole conversation again, plus
-one more tool result. Almost all of each prompt was in the one before. Two
-published studies of coding agents found 90% or more of prompt tokens served
-from cache
-([GitHub Copilot traces](https://www.microsoft.com/en-us/research/wp-content/uploads/2026/08/ghcp_traces-6.pdf),
-[TraceLab](https://arxiv.org/abs/2606.30560)). Your figure can differ.
-`onpar distill` estimates it from your captured traffic, as a lower bound. Your
-engine's cache metrics give the real figure once you serve.
-
-## One worked example
-
-Run on 2026-12-25 on an Apple M4 Max with 128 GB:
-
-```text
-$ onpar learn serving 6 --no-quiz
-
-────────────────────────────────────────────────────────────
-  [serving.6]  Continuous batching spends KV, not weights
-
-  lesson serving·6 · continuous batching spends KV, not weights
-
-  A batching engine decodes many requests in one pass. The weights
-  are read once per step for the whole batch. Each request still
-  holds its own KV cache.
-
-  Qwen3.5 122B-A10B (MoE) at q4, 32k context, 96.0 GB usable:
-    c=1   KV    0.9 GB  total   73.2 GB  fits               48 tok/s
-    c=8   KV    7.2 GB  total   79.4 GB  fits              212 tok/s
-    c=32  KV   28.7 GB  total  100.9 GB  DOES NOT FIT      332 tok/s
-
-  tok/s is aggregate across the batch, roofline estimate, not measured.
-  The KV budget runs out at 26 requests (fit.max_concurrency).
-  For MoE the batched figure is optimistic: experts diverge per request.
-
-  answer: No: 100.9 GB needed against 96.0 GB usable. The ceiling is 26.
-```
-
-Eight requests cost far less than eight machines. At 32 the caches no longer
-fit, so the ceiling is memory, not the engine.
+Agents share a lot, because each step sends the whole conversation again. In our
+recorded sample `onpar distill` estimated that about 56% of prompt tokens were a
+re-sent prefix ([recording](../_runs/distill.txt)). It is a lower bound for that
+sample, and yours will differ.
 
 ## What onpar does about it
 
 - Below 15% shared prefix, the planner turns prefix caching off.
-- At 55% or more on NVIDIA hardware, it picks SGLang.
-- It caps the number of requests in a step by workload, because every extra one
-  makes the step longer.
-- The planner starts from 0% sharing. State yours with `--prefix-sharing` on
-  `onpar build` or `onpar advise`, or the command it writes disables the cache.
-  `--use-case agent` on `advise` assumes 90%.
+- At 55% or more on NVIDIA, it picks SGLang.
+- It starts from 0%. State yours with `--prefix-sharing` on `onpar build` or
+  `onpar advise`, or the command it writes disables the cache.
 
-The thresholds are calibration knobs in `src/onpar/plan.py`. onpar has not
-measured them.
+The thresholds are knobs in `src/onpar/plan.py`. onpar has not measured them.
 
 ## What it does not do
 
-onpar writes no load balancer. With two or more replicas, a request should go
-to the one that already holds its prefix. llm-d's endpoint picker does that.
-onpar does not configure it from a single server flag. The throughput figures
-above are roofline estimates, not measurements under load.
+onpar writes no load balancer. With several replicas, a request should go to the one
+that already holds its prefix. llm-d's endpoint picker does that.
 
 Next: [which optimisation fits which work](45-use-cases.md).
