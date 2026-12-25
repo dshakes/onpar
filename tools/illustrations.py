@@ -296,11 +296,11 @@ def tuner() -> str:
 
 
 def critic() -> str:
-    """Two lines and a judgement: are they level?"""
+    """The logo's two halves, sheet beside sheet, and a judgement: are they level?"""
     return (
         box(12, 10, 72, 76, 8)
-        + ln("M26 30H70", "v-l")
-        + ln("M26 46C30 38 34 54 40 46S50 46 56 46H70", "g-l")
+        + ln("M27 28H43M27 41H43", "v-l")
+        + ln("M53 28H69M53 41H69", "g-l")
         + ln("M32 67l8 8L62 60")
     )
 
@@ -367,8 +367,8 @@ def tokens_row(x: float, y: float) -> str:
 def guard() -> str:
     return (
         '<path class="l" d="M48 8L80 20V46C80 66 66 80 48 88C30 80 16 66 16 46V20Z"/>'
-        + ln("M30 40H66", "v-l")
-        + ln("M30 54C33 48 36 60 40 54S48 54 52 54H66", "g-l")
+        + ln("M30 33H43M30 46H43M35 59H43", "v-l")
+        + ln("M53 33H66M53 46H66M53 59H61", "g-l")
     )
 
 
@@ -392,13 +392,13 @@ SET = {
     "profiler": (profiler, "The Profiler agent: listening to a goal"),
     "scout": (scout, "The Scout agent: sweeping for a model that fits"),
     "tuner": (tuner, "The Tuner agent: setting the engine's controls"),
-    "critic": (critic, "The Critic agent: checking whether two lines are level"),
+    "critic": (critic, "The Critic agent: checking whether two halves are level"),
     "capture": (capture, "Requests copied with private parts struck out"),
     "sort": (sort, "Requests sorted into tasks"),
     "size": (size, "Memory parts measured against a machine"),
     "prove": (prove, "Score intervals against a passing bar"),
     "run": (run, "A GPU producing tokens"),
-    "guard": (guard, "A shield holding two level lines"),
+    "guard": (guard, "A shield holding two level halves"),
 }
 
 

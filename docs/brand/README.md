@@ -13,7 +13,9 @@ python3 tools/illustrations.py               # the drawings below
 python3 tools/diagrams.py                    # the diagrams and the social card
 ```
 
-To change the logo, name any concept from round [four](concepts4.md), [three](concepts3.md) or [two](concepts.md).
+The other concepts, all rejected, are kept as a record in rounds [four](concepts4.md),
+[three](concepts3.md) and [two](concepts.md). They are not shown on the site and no package
+carries them. To change the logo, name one of them.
 To change the colours, name one of the [three palettes](palettes.md). One command applies it to
 every file, the site and the app:
 
@@ -57,8 +59,8 @@ In the app the mark is also the status light:
 
 With reduced motion it is still in every state, and the words beside it say the same thing.
 
-There is no single character that looks like the mark, so the terminal keeps `◐`: a closed half
-and an open half with one outline, which is the comparison the product makes.
+In a terminal the mark is one character, `≡`: level sheets, three of them, as the favicon draws
+it. It is also the sign for "equivalent". The one before, `◐`, was drawn from a rejected logo.
 
 ## How we depict the product
 

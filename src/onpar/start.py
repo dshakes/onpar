@@ -506,10 +506,10 @@ def _printer(technical: bool) -> Callable[[dict[str, Any]], None]:
         name, job = names[role]
         if state == "working":
             if t.on:
-                frames = "◐◓◑◒"
+                frames = "⠋⠙⠹⠸⠴⠦⠧⠇"
                 until, i = time.monotonic() + PACE, 0
                 while i == 0 or time.monotonic() < until:
-                    spin = t.paint(frames[i % 4], "candidate", bold=True)
+                    spin = t.paint(frames[i % len(frames)], "candidate", bold=True)
                     doing = t.paint(f"{job}…", "muted")
                     t.stream.write(f"\r  {spin} {t.paint(name.ljust(9), bold=True)}  {doing}\x1b[K")
                     t.stream.flush()

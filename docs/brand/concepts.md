@@ -1,7 +1,7 @@
-# Eight logo concepts, round two
+# Rejected: eight logo concepts, round two
 
-This round was not chosen: it was abstract, and none of it showed the product. The current logo
-is from [round four](concepts4.md). These eight still work and can still be applied.
+**An archive. None of these is the onpar logo.** `halves` was applied for a while. The round was
+abstract, and none of it showed the product. The current logo is from [round four](concepts4.md). These eight still work and can still be applied.
 
 ![Every concept at every size](concepts.png)
 

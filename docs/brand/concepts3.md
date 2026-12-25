@@ -1,4 +1,7 @@
-# Eight logo concepts, round three
+# Rejected: eight logo concepts, round three
+
+**An archive. None of these is the onpar logo.** The current one is `strata`, from
+[round four](concepts4.md).
 
 ![Every concept at every size, with six moments of its animation](concepts3.png)
 
@@ -11,8 +14,7 @@ with the name. The strip under each is six moments of its animation. The files a
 [`concepts3/`](concepts3/): `NAME.svg`, `NAME-on-light.svg` and `NAME-animated.svg`. The
 drawings are code, in `tools/marks3.py`. Nothing was traced or taken from an icon set.
 
-`pal` was applied until [round four](concepts4.md), which has the current logo. These eight still
-work. To apply one:
+`pal` was applied for a while, until round four. These eight still work. To apply one:
 
 ```bash
 python3 tools/brand.py --concept cortex --raster
