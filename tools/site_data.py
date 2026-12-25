@@ -913,7 +913,8 @@ def machine_grid() -> str:
             )
         else:
             small.append(
-                f'<li tabindex="0" aria-label="{name}, {usable} GB usable. Sized, not run on.">'
+                f'<li tabindex="{-1 if small else 0}" '
+                f'aria-label="{name}, {usable} GB usable. Sized, not run on.">'
                 f'{use}<span class="tip">{name}<i>{usable} GB usable</i></span></li>'
             )
     # The third shape in the recordings is a node of four L4s, not a catalogue row.
@@ -952,7 +953,7 @@ def engine_row() -> str:
                 f'<li><div><b>{name}</b><span>{what}</span><span class="no">Not run</span>'
                 "</div></li>"
             )
-    return f'<ul class="engines">{"".join(out)}</ul>'
+    return f'<ul class="engines t">{"".join(out)}</ul>'
 
 
 def bento(mem: dict, pro: dict) -> str:
@@ -999,12 +1000,13 @@ def bento(mem: dict, pro: dict) -> str:
          f'<i class="k" style="width:{pct(k)}"></i><i class="o" style="width:{pct(over)}"></i>'
          f'<s style="left:{pct(m["usable"])}"></s></div><p><b>{conc} at once</b> '
          f'<span>{w + k + over:.1f} of {m["usable"]:g} GB</span></p></div>'
-         f'<small>{escape(mod["name"].split(" (")[0])} on {escape(m["name"])}</small>'),
+         f'<small>{escape(mod["name"].split(" (")[0])} on '
+         f'{escape(m["name"].removeprefix("NVIDIA "))}</small>'),
         ("wide", "#proof", "Proof that tightens",
          f'<div class="b-proof" data-steps="{js(pro["perfect"])}" data-bar="{pro["bar"]}">'
          f'<div class="b-line"><i style="left:{low}%"></i><s style="left:{pro["bar"]}%"></s></div>'
          f'<p><b>{n} of {n} right</b> <span>at least {low}%</span></p></div>'
-         f'<small>95% interval, {pro["bar"]}% bar</small>'),
+         f'<small class="t">95% interval, {pro["bar"]}% bar</small>'),
         ("", "learn/#agents", "Four agents, one plan",
          f'<div class="b-crew">{orbs}<em></em></div>'),
         ("", "#stop-move", "Move gradually",
