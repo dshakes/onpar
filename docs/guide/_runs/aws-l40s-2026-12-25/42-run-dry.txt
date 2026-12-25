@@ -1,0 +1,19 @@
+
+  MODEL     Qwen3.5 9B @ q8   (19.6 GB of 40.5 GB usable)
+  WEIGHTS   Qwen/Qwen3.5-9B   (confirmed; 1 candidate(s) checked)
+  ENGINE    sglang   sglang was explicitly requested
+  ENDPOINT  http://127.0.0.1:8000/v1
+
+  RUN
+    python3 -m sglang.launch_server --model-path Qwen/Qwen3.5-9B --context-length 32768 --max-running-requests 32 --chunked-prefill-size 2048 --disable-radix-cache --mem-fraction-static 0.56 --default-chat-template-kwargs '{"enable_thinking":false}' --host 127.0.0.1 --port 8000
+
+  NOT EXPRESSED
+    · speculative: EAGLE3 needs a trained draft checkpoint and none was named; pass a speculative config carrying "model": "<org>/<draft-repo>"
+    · quantization: q8 is a precision, not a quantisation method; serve a checkpoint already in that format and the engine reads the method from its config
+
+  NOTES
+    · SGLang's flag names differ from vLLM's; the emitted config translates them. The reasoning above is engine-independent.
+    · the engine downloads the weights itself on first start; this does not
+
+  --dry-run: nothing was started.
+

@@ -221,9 +221,7 @@ def cmd_fit(args: argparse.Namespace) -> int:
 
     if args.explain:
         m = catalog.get(args.explain)
-        f = fit.best_quant(m, hw, ctx, conc) or fit.solve(
-            m, min(m.quants, key=lambda q: catalog.QUANT_BITS[q]), hw, ctx, conc
-        )
+        f = fit.size(m, hw, ctx, conc)
         # `--explain` returned before the `--json` branch below, so
         # `fit --explain X --json` printed the human block and ignored the flag
         # entirely — a flag that silently does nothing is worse than one that
@@ -234,6 +232,7 @@ def cmd_fit(args: argparse.Namespace) -> int:
                     {
                         "model": m.id,
                         "quant": f.quant,
+                        "engine": f.engine,
                         "context": ctx,
                         "concurrency": conc,
                         "weight_bytes": f.weight_bytes,
@@ -410,6 +409,7 @@ def cmd_where(args: argparse.Namespace) -> int:
                             "name": p.profile_name,
                             "feasible": p.feasible,
                             "quant": p.fit.quant if p.fit else None,
+                            "engine": p.fit.engine if p.fit else None,
                             "total_gb": round(p.fit.total_bytes / GB, 1) if p.fit else None,
                             "tokens_per_sec": (
                                 round(p.tokens_per_sec) if p.tokens_per_sec else None
@@ -444,8 +444,11 @@ def cmd_where(args: argparse.Namespace) -> int:
     print(f"  at {ctx:,} context, concurrency {conc}\n")
 
     if ok:
-        print(f"  {'hardware':<26}{'quant':<7}{'total':>8}{'~tok/s':>8}{'$/hr':>8}{'$/Mtok':>9}")
-        print(f"  {'-' * 66}")
+        print(
+            f"  {'hardware':<26}{'engine':<11}{'quant':<7}"
+            f"{'total':>8}{'~tok/s':>8}{'$/hr':>8}{'$/Mtok':>9}"
+        )
+        print(f"  {'-' * 77}")
         for p in ok:
             f = p.fit
             tps = f"{p.tokens_per_sec:.0f}" if p.tokens_per_sec else "-"
@@ -453,7 +456,7 @@ def cmd_where(args: argparse.Namespace) -> int:
             mt = f"{p.cost_per_mtok_usd:.2f}" if p.cost_per_mtok_usd else "-"
             slow = " slow" if f and f.slow else ""
             print(
-                f"  {p.profile_name[:24]:<26}{f.quant:<7}"
+                f"  {p.profile_name[:24]:<26}{f.engine:<11}{f.quant:<7}"
                 f"{f.total_bytes / GB:>7.1f}G{tps:>8}{hr:>8}{mt:>9}{slow}"
             )
     else:
@@ -1380,7 +1383,8 @@ def cmd_measure(args: argparse.Namespace) -> int:
             if args.context
             else (result.context_tokens or _parse_size("32k"))
         )
-        guess = fit.best_quant(spec, hw, guess_ctx, args.concurrency)
+        # The engine the caller named, else the one the planner would start.
+        guess = fit.best_quant(spec, hw, guess_ctx, args.concurrency, getattr(args, "engine", None))
         if guess is not None:
             quant = guess.quant
             quant_basis = (
@@ -3885,7 +3889,7 @@ def main(argv: list[str] | None = None) -> int:
         # not 2. The call is well-formed and the catalogue lacks that id, which
         # `onpar catalog update` can change; the Homebrew formula's test pins
         # this. Decided 1 Nov 2026, briefly reversed in 1.5.5, restored here.
-        return 2 if isinstance(e, UsageError) else 1
+        return 2 if isinstance(e, (UsageError, fit.UnloadablePrecision)) else 1
 
 
 if __name__ == "__main__":

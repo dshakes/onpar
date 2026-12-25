@@ -48,8 +48,7 @@ def generate() -> dict:
     sys.path.insert(0, str(ROOT / "src"))
 
     from onpar import catalog as cat
-    from onpar.catalog import QUANT_BITS
-    from onpar.fit import rank, recommend_runtime, solve
+    from onpar.fit import rank, recommend_runtime, size
     from onpar.hardware_catalog import PROFILES
 
     models = cat.load()
@@ -116,12 +115,11 @@ def generate() -> dict:
                     )
 
                 for m, why in rejected:
-                    smallest = min(m.quants, key=lambda q: QUANT_BITS[q])
-                    probe = solve(m, smallest, hw, ctx, conc)
+                    probe = size(m, hw, ctx, conc)
                     rows.append(
                         [
                             model_idx[m.id],
-                            smallest,
+                            probe.quant,
                             round(probe.weight_bytes / GB, 1),
                             round(probe.kv_bytes / GB, 1),
                             round(probe.total_bytes / GB, 1),

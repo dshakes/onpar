@@ -1,0 +1,21 @@
+
+  sizing against ip-192-168-29-208.ec2.internal — largest usable accelerator memory among 1 candidate node(s)
+
+  model                       quant     total      free   ~tok/s
+  --------------------------------------------------------------
+  Qwen4 35B-A3B (MoE)            q4     39.1G      2.3G        ?
+  Qwen3.6 35B-A3B (MoE)          q4     27.4G     14.0G        ?
+  GLM-4.7 Flash (MoE, MLA)       q4     30.9G     10.5G        ?
+  Qwen3.8 27B                    q4     34.4G      7.0G        ?
+  Gemma 4 26B-A4B (MoE)          q8     34.8G      6.6G        ?
+  gpt-oss 20B (MoE)              q4     19.4G     21.9G        ?
+  Qwen3.5 9B                     q8     19.6G     21.8G        ?
+  Llama 3.1 8B                   q4     38.0G      3.3G        ?
+  Qwen3.5 4B                     q8     14.6G     26.8G        ?
+
+  NOT FEASIBLE
+  Gemma 3 27B               weights fit (14 GB) but KV at 32,768 ctx x8 
+  Phi-4 14B                 weights fit (8 GB) but KV at 32,768 ctx x8 (
+  Mistral Small 24B         weights fit (12 GB) but KV at 32,768 ctx x8 
+  Qwen3 32B                 weights fit (17 GB) but KV at 32,768 ctx x8 
+

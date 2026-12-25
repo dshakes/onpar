@@ -107,7 +107,7 @@ class Kubectl:
         except subprocess.TimeoutExpired as e:
             raise RuntimeError(f"kubectl {args[0]} timed out after {self.timeout}s") from e
         if r.returncode != 0:
-            raise RuntimeError(f"kubectl {' '.join(args)} failed: {r.stderr.strip()}")
+            raise RuntimeError(f"kubectl {' '.join(args[:2])} failed: {r.stderr.strip()}")
         return r.stdout
 
     def workloads(self, namespace: str | None = None) -> list[dict]:
@@ -130,19 +130,26 @@ class Kubectl:
 
     def patch_status(self, name: str, namespace: str, status: dict) -> str:
         """Write the status subresource."""
-        return self.run(
-            [
-                "patch",
-                "inferenceworkloads.onpar.dev",
-                name,
-                "-n",
-                namespace,
-                "--subresource=status",
-                "--type=merge",
-                "-p",
-                json.dumps({"status": status}),
-            ]
-        )
+        args = [
+            "patch",
+            "inferenceworkloads.onpar.dev",
+            name,
+            "-n",
+            namespace,
+            "--subresource=status",
+            "--type=merge",
+            "-p",
+            json.dumps({"status": status}),
+        ]
+        try:
+            return self.run(args)
+        except RuntimeError as e:
+            if "unknown flag: --subresource" in str(e):
+                raise RuntimeError(
+                    "kubectl 1.24 or newer is required to write status "
+                    "(this one does not know --subresource)"
+                ) from e
+            raise
 
     def demote(self, name: str, namespace: str, phase: str) -> str:
         """Lower `spec.phase`. The only spec field the controller ever writes."""
@@ -178,7 +185,10 @@ def gate_from_annotation(wl: dict) -> tuple[bool, str]:
     a missing annotation, a typo, or `"unknown"`. Rolling back on a value we do
     not understand would make a stray annotation a production incident.
     """
-    ann = (wl.get("metadata", {}) or {}).get("annotations", {}) or {}
+    meta = wl.get("metadata")
+    ann = meta.get("annotations") if isinstance(meta, dict) else None
+    # A malformed shape is reconcile()'s to refuse, naming the value.
+    ann = ann if isinstance(ann, dict) else {}
     regressed = str(ann.get(REGRESSION_ANNOTATION, "")).strip().lower() == "true"
     reason = ann.get(REGRESSION_REASON_ANNOTATION, "") or "the quality gate reported a regression"
     return regressed, reason
@@ -226,6 +236,24 @@ def _serving(kc: Kubectl, r: Reconciled) -> Reconciled:
     return dataclasses.replace(r, status={**r.status, "conditions": [*kept, ready]})
 
 
+def _describe(r: Reconciled) -> str:
+    """One printable line: ok, not ready yet, blocked (refused) or failed (raised)."""
+    conds = {c.get("type"): c for c in r.status.get("conditions", ())}
+    cond = conds.get("Ready") or conds.get("Planned")
+    if cond is None or cond.get("status") == "True":
+        return "ok"
+    reason = cond.get("reason", "")
+    message = str(cond.get("message", ""))
+    if reason == "Pending":
+        line = f"not ready yet: {message}"
+    elif reason == "ReconcileFailed":
+        line = f"failed: {message}"
+    else:
+        line = f"blocked: {reason}: {message}"
+    # The message can carry kubectl's stderr or a user's own YAML.
+    return "".join(c if c.isprintable() else " " for c in line)[:200]
+
+
 def reconcile_once(
     kc: Kubectl,
     namespace: str | None = None,
@@ -247,7 +275,8 @@ def reconcile_once(
     results: list[tuple[str, Reconciled]] = []
 
     for wl in kc.workloads(namespace):
-        meta = wl.get("metadata", {})
+        meta = wl.get("metadata")
+        meta = meta if isinstance(meta, dict) else {}  # reconcile() refuses it below
         name, ns = meta.get("name", "?"), meta.get("namespace", "default")
         ref = f"{ns}/{name}"
         try:
@@ -271,10 +300,12 @@ def reconcile_once(
                 for obj in r.objects:
                     kc.apply(obj)
             r = _serving(kc, r)
-            if r.status:
-                kc.patch_status(name, ns, r.status)
+            # Demote first. A status write that fails (an old kubectl, seen on
+            # EKS 2026-12-25) must not take the rollback down with it.
             if r.demote_to:
                 kc.demote(name, ns, r.demote_to)
+            if r.status:
+                kc.patch_status(name, ns, r.status)
             results.append((ref, r))
         except Exception as e:  # noqa: BLE001 - deliberate; see below
             # Deliberately broad. This is a cluster-wide daemon, and any
@@ -322,7 +353,7 @@ def run(
     while max_passes is None or passes < max_passes:
         try:
             for ref, r in reconcile_once(kc, namespace, nodes, regression_check):
-                state = "ok" if r.ready else "blocked"
+                state = _describe(r)
                 extra = f" → demoted to {r.demote_to}" if r.demote_to else ""
                 print(f"[onpar] {ref}: {state}{extra}", flush=True)
         except RuntimeError as e:

@@ -16,8 +16,8 @@ not mean the results have been checked on your hardware or your traffic.
 ## The headline
 
 Every stage of the seven-stage loop exists and runs. Most of what is unproven
-needs something the repo does not have: a datacenter GPU, a real cluster, real
-traffic and a live incumbent under test.
+needs something the repo does not have: more than one GPU model, a multi-node
+cluster, real traffic and a live incumbent under test.
 
 The evidence half is three packages, and the README says so:
 
@@ -90,16 +90,23 @@ shows startup only, recorded 2026-12-24 on 1.6.0 with no request sent.
 **Closes it:** one recorded run on real traffic, with the log inspected for
 readable prompt text.
 
-### 2. No datacenter GPU and no real cluster. Open
+### 2. One datacenter GPU and one single-node cluster, once. Partly closed
 
-Recorded runs are on Apple silicon. The
+On 2026-12-25 onpar ran on an NVIDIA L40S on EKS ([recordings](guide/_runs/aws-l40s-2026-12-25/)).
+vLLM 0.35.0 and SGLang 1.0.1 started with the printed command unchanged; the load
+benchmark held about 1,000 output tokens/s at 32 streams on both; the operator
+turned a declared workload into a pod that answered. The run found six defects.
+The worst: weights were counted at 8 bits where both engines loaded 16, so the
+server held 4.9 full-length requests where the plan promised 8
+([ADR-0031](adr/0031-weights-are-sized-at-the-precision-the-engine-loads.md)).
+The fixes are tested offline and have not been re-run on a GPU. The
 [k8s-reconcile workflow](../.github/workflows/k8s-reconcile.yml) runs the operator
 on a throwaway `kind` cluster with a fake 8x H100 label. Its pods never schedule.
 MIG, time-slicing and HAMi sizing have not run on a cluster
 ([ADR-0027](adr/0027-fractional-gpus-are-sized-by-the-request.md)).
 
-**Closes it:** a recorded run that serves a generated config on a datacenter GPU,
-and a recorded operator run where pods schedule and answer.
+**Closes it:** a second recorded run on the fixed code, on more than one GPU
+model and more than one node, with llm-d routing.
 
 ### 3. The gates have never met a live incumbent. Open
 
@@ -206,7 +213,8 @@ These share one shape: **a green signal over something that did not happen.**
 ## What would have to be true to call it GA
 
 - [ ] A recorded run on real traffic, with no readable prompt text on disk.
-- [ ] A generated config serving on a datacenter GPU and on a real cluster.
+- [x] A generated config serving on a datacenter GPU and on a real cluster (one L40S, one node, 2026-12-25).
+- [ ] The same on the fixed sizing, on a second GPU model and a multi-node cluster.
 - [ ] A recorded proof against a live incumbent, with its noise floor.
 - [ ] One real cutover through shadow and canary, with a rollback exercised.
 - [ ] KV sizing checked on each GPU engine onpar recommends.
@@ -220,8 +228,8 @@ These share one shape: **a green signal over something that did not happen.**
 ## The honest summary
 
 **onpar 1.6.0 is a beta: the loop is built, published on four channels and runs
-on Apple silicon, but it has never been checked on production traffic, a
-datacenter GPU, a real cluster or a live incumbent's noise.**
+on Apple silicon and once on one datacenter GPU, but it has never been checked
+on production traffic, a multi-node cluster or a live incumbent's noise.**
 
 Use `fit` to size. Use the proof on your own traffic with its intervals in view.
 Do not treat a passing test on a stub as evidence about your fleet.

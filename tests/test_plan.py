@@ -452,6 +452,10 @@ def test_every_setting_the_adapter_supports_is_reachable_from_some_plan():
     reachable |= {
         k.name for k in plan(H100, Requirements(Workload.INTERACTIVE), q, q.quants[0]).knobs
     }
+    # QUANTIZATION too: a 16-bit checkpoint asks nothing of the engine, so only
+    # a row whose own repo is FP8 emits it on vLLM (ADR-0031).
+    fp8 = next(x for x in load() if x.repo and "fp8" in x.quants)
+    reachable |= {k.name for k in plan(H100, Requirements(Workload.INTERACTIVE), fp8, "fp8").knobs}
     assert reachable == set(Setting), (
         f"never emitted: {sorted(x.value for x in set(Setting) - reachable)}"
     )
@@ -873,24 +877,24 @@ def test_a_budget_that_could_not_be_checked_is_not_a_budget_that_was_met():
 
     model = catalog.get("llama-3.1-8b")
 
-    unknown = plan(_gpu(None), Requirements(Workload.REALTIME, 8, itl_ms=1), model, "q8")
+    unknown = plan(_gpu(None), Requirements(Workload.REALTIME, 8, itl_ms=1), model, "fp16")
     assert not unknown.meets_requirements, "an unverifiable budget must not read as met"
     assert any("could not be checked" in w for w in unknown.warnings)
 
     # Control: with bandwidth known, the real check still fires and still names
     # the achievable figure rather than the could-not-check wording.
-    known = plan(_gpu(3350.0), Requirements(Workload.REALTIME, 8, itl_ms=1), model, "q8")
+    known = plan(_gpu(3350.0), Requirements(Workload.REALTIME, 8, itl_ms=1), model, "fp16")
     assert not known.meets_requirements
     assert any("roofline estimate of" in w for w in known.warnings)
 
     # Control: an achievable budget still passes.
-    fine = plan(_gpu(3350.0), Requirements(Workload.REALTIME, 8, itl_ms=200), model, "q8")
+    fine = plan(_gpu(3350.0), Requirements(Workload.REALTIME, 8, itl_ms=200), model, "fp16")
     assert fine.meets_requirements, fine.warnings
 
     # Control, and the one most easily broken by this fix: stating NO budget on
     # the same unknown-bandwidth machine must stay clean. There is nothing to
     # check, so there is nothing to warn about.
-    silent = plan(_gpu(None), Requirements(Workload.REALTIME, 8), model, "q8")
+    silent = plan(_gpu(None), Requirements(Workload.REALTIME, 8), model, "fp16")
     assert silent.meets_requirements, silent.warnings
 
 
@@ -940,19 +944,24 @@ def test_tool_calling_command_carries_the_parser_flags():
     assert not any("tool_calling" in str(g) for g in gaps), gaps
 
 
-def test_an_unnamed_quant_is_sized_at_the_best_fit_not_the_first_listed():
-    """The operator passes no quant. Sizing at `model.quants[0]` (fp16 for most
-    catalogue entries) refused Llama 3.3 70B on an 80 GB H100, which serves it
-    at q4 with room to spare. Found by the hosting lesson's own arithmetic."""
+def test_an_unnamed_quant_is_the_best_one_the_engine_loads():
+    """The operator passes no quant. This used to assert that Llama 3.3 70B is
+    planned at q4 on an 80 GB H100 with vLLM. vLLM loads that repo at 16 bits,
+    so the plan was for a server that could not start (ADR-0031). The q4 answer
+    is real on the engine that loads GGUF, and the refusal says so."""
     from onpar import catalog
-    from onpar.plan import Requirements, Workload, plan
+    from onpar.plan import Engine, Requirements, Workload, plan
 
     model = catalog.get("llama-3.3-70b")
     req = Requirements(workload=next(iter(Workload)), context=8_192, concurrency=4)
     p = plan(H100, req, model)
-    assert p.fit is not None
-    assert p.fit.feasible, p.fit
-    assert p.fit.quant != model.quants[0]
+    assert p.fit is not None and p.fit.quant == "fp16"
+    assert not p.fit.feasible
+    assert any("does not fit" in w and "--engine llama.cpp" in w for w in p.warnings)
+
+    gguf = plan(H100, req, model, force_engine=Engine.LLAMA_CPP)
+    assert gguf.fit is not None and gguf.fit.feasible, gguf.fit
+    assert gguf.fit.quant != model.quants[0]
     # A named quant is still honoured, even when it does not fit.
-    forced = plan(H100, req, model, quant=model.quants[0])
+    forced = plan(H100, req, model, quant=model.quants[0], force_engine=Engine.LLAMA_CPP)
     assert forced.fit is not None and forced.fit.quant == model.quants[0]

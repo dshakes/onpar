@@ -6,10 +6,11 @@ sizing recommendation you can't check won't be trusted with production.
 
 from __future__ import annotations
 
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 
 from . import catalog
 from .catalog import QUANT_BITS, ModelSpec
+from .engines import AS_PUBLISHED, ENGINE_PRECISIONS
 from .hardware import Hardware
 
 GB = 1024**3
@@ -48,6 +49,24 @@ class Fit:
     #: self-hosting, in the one number this product exists to get right. Both
     #: reviewers caught it; the fix is that the formula now has one home.
     effective_bw: float | None = None
+    #: The engine this was sized for, which is what decides the precisions on
+    #: offer. `None` for bare arithmetic at a precision the caller named.
+    engine: str | None = None
+
+    @property
+    def precision_why(self) -> str:
+        """Why the weights are counted at this many bits. Empty with no engine."""
+        if self.engine is None:
+            return ""
+        bits = f"{QUANT_BITS[self.quant]:g} bits: {self.engine}"
+        if ENGINE_PRECISIONS[self.engine] is not AS_PUBLISHED:
+            return f"{bits} loads weights already converted to {self.quant}"
+        if self.quant in self.model.quants:
+            return f"{bits} loads the checkpoint as published"
+        return (
+            f"{bits} loads the checkpoint as published; the catalogue does not "
+            f"say which precision that is, so 16 is assumed"
+        )
 
     @property
     def total_bytes(self) -> int:
@@ -158,6 +177,7 @@ class Fit:
             f"  weights   {m.params_b:g}B params x {QUANT_BITS[self.quant]} bits / 8"
             f"           = {self.weight_bytes / GB:6.1f} GB"
             + ("   (MoE: ALL experts resident)" if m.is_moe else ""),
+            *([f"            {self.precision_why}"] if self.engine else []),
             f"  kv cache  {kv_per_tok:,} B/tok x {self.context:,} tok x {self.concurrency}"
             f"   = {self.kv_bytes / GB:6.1f} GB   ({m.kv_scheme.upper()})",
             *(
@@ -224,7 +244,47 @@ def _overhead(weight_bytes: int) -> int:
     return int(weight_bytes * OVERHEAD_FRACTION + OVERHEAD_FLOOR)
 
 
-def solve(model: ModelSpec, quant: str, hw: Hardware, context: int, concurrency: int) -> Fit:
+class UnloadablePrecision(ValueError):
+    """A precision was named that the chosen engine cannot load.
+
+    The invocation is wrong, not the world: the CLI maps this to exit 2.
+    """
+
+
+def loadable(model: ModelSpec, engine: str) -> tuple[str, ...]:
+    """The precisions of `model` that `engine` would really load (ADR-0031).
+
+    For an engine that takes the checkpoint as published there is one answer per
+    repo: 16 bits, or `fp8` where that is what the catalogue's repo holds. A
+    catalogue entry listing neither is still counted at 16, the safe side.
+    """
+    loads = ENGINE_PRECISIONS[engine]
+    listed = tuple(q for q in model.quants if q in loads)
+    if loads is not AS_PUBLISHED:
+        return listed
+    if full := tuple(q for q in listed if QUANT_BITS[q] == 16):
+        return full
+    if listed and model.repo:
+        return ("fp8",)
+    if not any(QUANT_BITS[q] == 16 or q == "fp8" for q in model.quants):
+        # The repo itself is quantised: gpt-oss publishes MXFP4 and nothing
+        # wider (openai/gpt-oss-20b is 13.8 GB on the Hub for 20.9B params),
+        # so 16 bits would refuse a model that loads. Sized at the widest
+        # precision listed. ponytail: bits-per-weight, not the repo's byte
+        # count, so gpt-oss-20b reads ~2 GB low; a catalogue `checkpoint_gb`
+        # is the upgrade if a second such family appears.
+        return (max(model.quants, key=lambda q: QUANT_BITS[q]),)
+    return ("fp16",)
+
+
+def solve(
+    model: ModelSpec,
+    quant: str,
+    hw: Hardware,
+    context: int,
+    concurrency: int,
+    engine: str | None = None,
+) -> Fit:
     """Size one model on one machine. Validates here, not at the surface.
 
     The same two bounds were enforced in `cli.py`'s argument parsing and in
@@ -236,9 +296,28 @@ def solve(model: ModelSpec, quant: str, hw: Hardware, context: int, concurrency:
     A guard at the surface has to be re-earned by every new entry point. This
     one is at the solver, so there is one door. See ADR-0011.
 
+    Args:
+        engine: the engine that will serve. With it, a precision that engine
+            cannot load is refused here rather than sized. Without it this is
+            the bare arithmetic at `quant`, which is what comparing precisions
+            or describing an endpoint already running needs.
+
     Raises:
+        UnloadablePrecision: `engine` does not load `quant` for this model.
         ValueError: context or concurrency below 1, naming the offending value.
     """
+    if engine is not None and quant not in (can := loadable(model, engine)):
+        raise UnloadablePrecision(
+            f"{engine} cannot load {model.id} at {quant}. It loads "
+            f"{', '.join(ENGINE_PRECISIONS[engine])}, and for this model that is "
+            f"{', '.join(can)}"
+            + (
+                "; it does not quantise on load, so a smaller precision needs a "
+                "different engine or a pre-quantised repo"
+                if ENGINE_PRECISIONS[engine] is AS_PUBLISHED
+                else ""
+            )
+        )
     if concurrency < 1:
         raise ValueError(f"concurrency must be >= 1, got {concurrency}")
     if context < 1:
@@ -266,7 +345,17 @@ def solve(model: ModelSpec, quant: str, hw: Hardware, context: int, concurrency:
         effective_bw = hw.bandwidth_gbps * 1e9 * BANDWIDTH_EFFICIENCY
         tps = effective_bw / read_per_token
     return Fit(
-        model, quant, context, concurrency, w, kv, _overhead(w), hw.usable_bytes, tps, effective_bw
+        model,
+        quant,
+        context,
+        concurrency,
+        w,
+        kv,
+        _overhead(w),
+        hw.usable_bytes,
+        tps,
+        effective_bw,
+        engine,
     )
 
 
@@ -306,13 +395,95 @@ def quant_preference(quants: tuple[str, ...]) -> list[str]:
     return sorted(pool, key=lambda q: -QUANT_BITS[q])
 
 
-def best_quant(model: ModelSpec, hw: Hardware, context: int, concurrency: int) -> Fit | None:
-    """Best quality-per-unit-bandwidth quant that fits."""
-    for q in quant_preference(model.quants):
-        fit = solve(model, q, hw, context, concurrency)
+def size(
+    model: ModelSpec, hw: Hardware, context: int, concurrency: int, engine: str | None = None
+) -> Fit:
+    """The best precision `engine` loads that fits, else the smallest it loads.
+
+    The one place a precision is chosen, so every caller chooses among the ones
+    the serving engine loads. Check `feasible`: when nothing fits, the smallest
+    is returned so a refusal is about the model's best chance, not its worst.
+
+    Args:
+        engine: the engine that will serve. Omitted, the one the planner would
+            pick for this hardware at this shape, which is what `run` starts.
+    """
+    engine = engine or recommend_runtime(hw, context, concurrency)[0]
+    quants = loadable(model, engine)
+    for q in quant_preference(quants):
+        fit = solve(model, q, hw, context, concurrency, engine)
         if fit.feasible:
             return fit
-    return None
+    smallest = min(quants, key=lambda q: QUANT_BITS[q])
+    return solve(model, smallest, hw, context, concurrency, engine)
+
+
+def best_quant(
+    model: ModelSpec, hw: Hardware, context: int, concurrency: int, engine: str | None = None
+) -> Fit | None:
+    """Best quality-per-unit-bandwidth quant that fits, or `None`. See [`size`]."""
+    f = size(model, hw, context, concurrency, engine)
+    return f if f.feasible else None
+
+
+def _gguf(f: Fit, hw: Hardware) -> Fit | None:
+    """`f`'s model on llama.cpp here, when `f` is for an engine that cannot shrink it.
+
+    `None` when llama.cpp does not run on this hardware or nothing is published
+    for it. The result may itself not fit.
+    """
+    from .launch import ENGINE_HARDWARE
+    from .plan import Engine
+
+    if f.engine is None or ENGINE_PRECISIONS[f.engine] is not AS_PUBLISHED:
+        return None
+    if hw.kind not in ENGINE_HARDWARE[Engine.LLAMA_CPP]:
+        return None
+    # No GGUF carries the `fp8` label, so offering it would name a file nobody has.
+    quants = tuple(q for q in f.model.quants if q != "fp8")
+    if not quants:
+        return None
+    return size(replace(f.model, quants=quants), hw, f.context, f.concurrency, "llama.cpp")
+
+
+def _gguf_hint(f: Fit, hw: Hardware) -> str:
+    """One clause for a table row: the GGUF precision that does fit, if one does."""
+    g = _gguf(f, hw)
+    return f"; fits at {g.quant} with --engine llama.cpp" if g and g.feasible else ""
+
+
+def ways_out(f: Fit, hw: Hardware) -> str:
+    """What to do when the checkpoint an engine loads as published does not fit.
+
+    Two routes, both named, neither taken: onpar does not switch engines
+    silently. Empty for engines whose smaller precisions were already tried.
+    """
+    if f.engine is None or ENGINE_PRECISIONS[f.engine] is not AS_PUBLISHED:
+        return ""
+    m = f.model
+    g = _gguf(f, hw)
+    if g is None:
+        gguf = f"no GGUF engine (`--engine llama.cpp`) can serve it on {hw.kind}"
+    elif g.feasible:
+        gguf = (
+            f"`onpar run {m.id} --engine llama.cpp` serves a GGUF at {g.quant}, "
+            f"which needs {g.total_bytes / GB:.1f} GB and fits"
+        )
+    else:
+        gguf = (
+            f"`--engine llama.cpp` serves a GGUF, but even at {g.quant} that needs "
+            f"{g.total_bytes / GB:.1f} GB"
+        )
+    if f.quant == "fp8":
+        return f"{f.engine} does not quantise on load; {gguf}."
+    fp8 = solve(m, "fp8", hw, f.context, f.concurrency)
+    verdict = "fits" if fp8.feasible else "does not fit here either"
+    return (
+        f"{f.engine} does not quantise on load. Two ways out: (1) {gguf}; "
+        f"(2) name a pre-quantised repo: an FP8 one needs {fp8.total_bytes / GB:.1f} GB "
+        f"and {verdict}; `onpar catalog-add <org/repo> --quants fp8 --params-b {m.params_b:g} "
+        f"--network` adds it."
+    )
 
 
 def rank(
@@ -325,16 +496,15 @@ def rank(
     """
     feasible: list[Fit] = []
     rejected: list[tuple[ModelSpec, str]] = []
+    engine = recommend_runtime(hw, context, concurrency)[0]
 
     for m in catalog.load():
-        fit = best_quant(m, hw, context, concurrency)
-        if fit:
-            feasible.append(fit)
+        f = size(m, hw, context, concurrency, engine)
+        if f.feasible:
+            feasible.append(f)
             continue
-        smallest = min(m.quants, key=lambda q: QUANT_BITS[q])
-        f = solve(m, smallest, hw, context, concurrency)
         if f.weight_bytes > hw.usable_bytes:
-            why = f"weights alone need {f.weight_bytes / GB:,.0f} GB at {smallest}" + (
+            why = f"weights alone need {f.weight_bytes / GB:,.0f} GB at {f.quant}" + (
                 f" — MoE sparsity ({m.active_b:g}B of {m.params_b:g}B active) "
                 "cuts compute, not memory"
                 if m.is_moe
@@ -354,7 +524,7 @@ def rank(
                 f"x{concurrency} ({f.kv_bytes / GB:.0f} GB) puts it "
                 f"{over:.0f} GB over the {f.usable_bytes / GB:.0f} GB available"
             )
-        rejected.append((m, why))
+        rejected.append((m, why + _gguf_hint(f, hw)))
 
     feasible.sort(key=lambda f: -f.model.params_b)
     return feasible, rejected
@@ -458,16 +628,14 @@ def where(model: ModelSpec, context: int, concurrency: int = 1) -> list[Placemen
     out: list[Placement] = []
     for p in PROFILES:
         hw = p.to_hardware()
-        f = best_quant(model, hw, context, concurrency)
-        if f:
-            out.append(Placement(p.id, p.name, f, "", p.hourly_usd))
+        probe = size(model, hw, context, concurrency)
+        if probe.feasible:
+            out.append(Placement(p.id, p.name, probe, "", p.hourly_usd))
             continue
-        smallest = min(model.quants, key=lambda q: QUANT_BITS[q])
-        probe = solve(model, smallest, hw, context, concurrency)
         short_by = probe.total_bytes - hw.usable_bytes
         if probe.weight_bytes > hw.usable_bytes:
             why = (
-                f"weights alone need {probe.weight_bytes / GB:,.0f} GB at {smallest}, "
+                f"weights alone need {probe.weight_bytes / GB:,.0f} GB at {probe.quant}, "
                 f"{hw.usable_gb:,.0f} GB usable"
             )
         else:
@@ -475,6 +643,7 @@ def where(model: ModelSpec, context: int, concurrency: int = 1) -> list[Placemen
                 f"short by {_shortfall(short_by)} — weights fit, but KV at "
                 f"{context:,} ctx x{concurrency} does not"
             )
+        why += _gguf_hint(probe, hw)
         out.append(Placement(p.id, p.name, None, why, p.hourly_usd))
 
     # Feasible first, then by price where known, then by throughput.
@@ -602,6 +771,24 @@ def demo() -> None:
     assert small and small.quant == "q8", small.quant if small else None
     assert quant_preference(("fp16", "q8", "q4")) == ["q8", "q4"]
     assert quant_preference(("fp16",)) == ["fp16"], "16-bit only when it's all there is"
+
+    # The recorded case (ADR-0031): vLLM on an L40S loaded 17.57 GiB where q8
+    # had been planned. A GGUF engine on the same card still gets q8.
+    from .hardware_catalog import get as _profile
+
+    l40s = _profile("l40s").to_hardware()
+    nine = catalog.get("qwen3.5-9b")
+    served = size(nine, l40s, 32768, 8)
+    assert served.engine == "vllm" and served.quant == "fp16", served
+    assert abs(served.weight_bytes / GB / 17.57 - 1) < 0.03, served.weight_bytes / GB
+    assert "16 bits: vllm loads the checkpoint as published" in served.explain()
+    assert size(nine, l40s, 32768, 8, "llama.cpp").quant == "q8"
+    try:
+        solve(nine, "q4", l40s, 32768, 8, "vllm")
+    except UnloadablePrecision as e:
+        assert "vllm" in str(e) and "fp16" in str(e), e
+    else:
+        raise AssertionError("vLLM accepted a GGUF precision")
 
     # Sparse MoE decodes faster than a dense model 1/7th its total size.
     moe = solve(catalog.get("qwen3-30b-a3b"), "q4", m4, 8192, 1)

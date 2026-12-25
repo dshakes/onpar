@@ -880,10 +880,14 @@ def test_cost_per_token_falls_as_concurrency_rises():
     product turns on was biased against self-hosting by roughly the batch factor.
     """
     m = catalog.get("llama-3.1-8b")
-    costs = {}
-    for c in (1, 8, 32):
-        best = next(p for p in fit.where(m, 8192, c) if p.feasible and p.cost_per_mtok_usd)
-        costs[c] = best.cost_per_mtok_usd
+    # One machine at every concurrency. Taking the cheapest that fits each time
+    # compared different cards: 32 users of a 16-bit 8B need a bigger one.
+    rows = {
+        c: {p.profile_id: p for p in fit.where(m, 8192, c) if p.feasible and p.cost_per_mtok_usd}
+        for c in (1, 8, 32)
+    }
+    on = next(i for i in rows[32] if i in rows[1] and i in rows[8])
+    costs = {c: rows[c][on].cost_per_mtok_usd for c in rows}
 
     assert costs[8] < costs[1], f"batching must lower cost per token: {costs}"
     assert costs[32] < costs[8], costs

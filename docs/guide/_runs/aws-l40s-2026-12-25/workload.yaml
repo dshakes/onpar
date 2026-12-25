@@ -1,0 +1,10 @@
+apiVersion: onpar.dev/v1alpha1
+kind: InferenceWorkload
+metadata:
+  name: triage
+  namespace: default
+spec:
+  model: Qwen/Qwen3.5-9B
+  workload: interactive
+  concurrency: 8
+  context: 32768

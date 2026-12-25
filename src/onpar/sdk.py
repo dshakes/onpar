@@ -22,7 +22,7 @@ from typing import Literal
 
 from . import catalog, hardware
 from . import fit as _fit
-from .catalog import QUANT_BITS, ModelSpec
+from .catalog import ModelSpec
 from .hardware import Hardware
 from .prove import EvalItem, SuiteResult
 from .prove import suite as _suite
@@ -245,9 +245,7 @@ def explain(
     target = hw or detect_hardware()
     ctx = parse_size(context)
     m = catalog.get(model_id)
-    f = _fit.best_quant(m, target, ctx, concurrency) or _fit.solve(
-        m, min(m.quants, key=lambda q: QUANT_BITS[q]), target, ctx, concurrency
-    )
+    f = _fit.size(m, target, ctx, concurrency)
     return f.explain()
 
 

@@ -475,7 +475,7 @@ class HostOption:
         hourly = "free" if self.free else _usd(self.usd_per_hour, "/hr")
         lines = [
             f"  {self.provider.name} · {self.offer.label}",
-            f"    {f.model.name} @ {f.quant}"
+            f"    {f.model.name} @ {f.quant} on {f.engine}"
             f"   {f.total_bytes / GB:.1f} GB of {f.usable_bytes / GB:.1f} GB usable",
             f"    {hourly}   {self.price_note}",
         ]
@@ -551,9 +551,9 @@ class Survey:
             head.append("  Nothing in the provider registry can run this model at that shape.\n")
         else:
             head += [
-                f"  {'provider':<22}{'shape':<24}{'quant':<7}"
+                f"  {'provider':<22}{'shape':<24}{'engine':<11}{'quant':<7}"
                 f"{'total':>8}{'~tok/s':>8}{'$/hr':>9}{'$/Mtok':>9}",
-                f"  {'-' * 87}",
+                f"  {'-' * 98}",
             ]
             for o in self.options:
                 f = o.fit
@@ -561,7 +561,8 @@ class Survey:
                 hr = "FREE" if o.free else _usd(o.usd_per_hour)
                 mt = "0.00" if o.free else _usd(o.usd_per_mtok)
                 head.append(
-                    f"  {o.provider.name[:20]:<22}{o.offer.label[:22]:<24}{f.quant:<7}"
+                    f"  {o.provider.name[:20]:<22}{o.offer.label[:22]:<24}"
+                    f"{f.engine:<11}{f.quant:<7}"
                     f"{f.total_bytes / GB:>7.1f}G{tps:>8}{hr:>9}{mt:>9}"
                 )
 
@@ -613,7 +614,8 @@ def _sized(model: ModelSpec, quant: str | None, hw, context: int, concurrency: i
     """The best fit on this hardware, or `None` if it does not fit at all."""
     if quant is None:
         return fit.best_quant(model, hw, context, concurrency)
-    f = fit.solve(model, quant, hw, context, concurrency)
+    engine = fit.recommend_runtime(hw, context, concurrency)[0]
+    f = fit.solve(model, quant, hw, context, concurrency, engine)
     return f if f.feasible else None
 
 
@@ -625,15 +627,16 @@ def _why_not(
         return "no hardware shapes recorded for this provider"
     biggest = max(provider.offers, key=lambda o: _profile(o.profile_id).total_memory_gb)
     hw = _profile(biggest.profile_id).to_hardware()
-    q = quant or min(model.quants, key=lambda x: QUANT_BITS[x])
-    probe = fit.solve(model, q, hw, context, concurrency)
+    engine = fit.recommend_runtime(hw, context, concurrency)[0]
+    q = quant or min(fit.loadable(model, engine), key=lambda x: QUANT_BITS[x])
+    probe = fit.solve(model, q, hw, context, concurrency, engine)
     # `fit._shortfall` steps the unit down so a deficit under half a gigabyte
     # never renders as "short by 0 GB", which reads as a solver bug rather than
     # as the answer.
     short = fit._shortfall(probe.total_bytes - hw.usable_bytes)
     return (
         f"largest shape is {biggest.label} — {hw.usable_gb:,.0f} GB usable, and "
-        f"{model.name} needs {probe.total_bytes / GB:,.0f} GB at {q} "
+        f"{model.name} needs {probe.total_bytes / GB:,.0f} GB at {q} on {engine} "
         f"({context:,} ctx x{concurrency}). Short by {short}"
     )
 
@@ -881,8 +884,9 @@ def _header(
         ),
         *_field(
             "WHY",
-            f"{f.quant} is the best precision that fits {option.offer.label}'s "
-            f"{option.memory_gb:g} GB at this shape. onpar host ranks every "
+            f"It fits {option.offer.label}'s {option.memory_gb:g} GB at this shape, "
+            f"sized at {f.quant}, the precision "
+            f"the published checkpoint loads at. onpar host ranks every "
             f"provider cheapest-first; this is the one that was selected.",
         ),
         *_field("ENGINE", f"{engine} — {why}"),
@@ -1195,11 +1199,7 @@ def _hf_space(option: HostOption, repo: str, head: list[str]) -> Artifact:
             "",
             "tokenizer = AutoTokenizer.from_pretrained(MODEL)",
             "# NOTE: this loads the checkpoint at its published precision.",
-            f"# onpar sized this Space at {option.fit.quant}, which transformers cannot",
-            "# reach without a quantisation backend (bitsandbytes), and that is not",
-            "# verified on ZeroGPU — so the figure in the header is the sized one,",
-            "# not what this file loads. Serve an already-quantised checkpoint to",
-            "# match it.",
+            f"# onpar sized this Space at that precision ({option.fit.quant}).",
             "model = AutoModelForCausalLM.from_pretrained(",
             "    MODEL,",
             '    dtype="auto",',
@@ -1421,6 +1421,7 @@ def to_dict(s: Survey) -> dict:
                 "shape": o.offer.label,
                 "memory_gb": o.memory_gb,
                 "quant": o.fit.quant,
+                "engine": o.fit.engine,
                 "total_gb": round(o.fit.total_bytes / GB, 1),
                 "tokens_per_sec": round(o.fit.tokens_per_sec) if o.fit.tokens_per_sec else None,
                 "usd_per_hour": o.usd_per_hour,

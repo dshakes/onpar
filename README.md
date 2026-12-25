@@ -12,7 +12,7 @@
 It is for an engineering team that pays for a closed model and needs evidence before it leaves.
 
 [![status](https://img.shields.io/badge/status-beta-22d3ee?style=flat-square)](docs/50-roadmap.md)
-[![tests](https://img.shields.io/badge/tests-3261-34d399?style=flat-square)](#verification)
+[![tests](https://img.shields.io/badge/tests-3329-34d399?style=flat-square)](#verification)
 [![license](https://img.shields.io/badge/license-Apache--2.0-a78bfa?style=flat-square)](LICENSE)
 [![docs](https://img.shields.io/badge/docs-read-fbbf24?style=flat-square)](https://dshakes.github.io/onpar/docs/)
 
@@ -26,7 +26,7 @@ A public benchmark has never seen your tickets, so it cannot say whether a cheap
 uvx --from onpar onpar fit --context 32k --concurrency 8   # what fits your machine, in ten seconds
 ```
 
-Beta: not run on a datacenter GPU, a real cluster or production traffic. [What is not verified](#status-beta-and-what-is-not-verified).
+Beta: run once on one datacenter GPU and a one-GPU cluster, never on production traffic. [What is not verified](#status-beta-and-what-is-not-verified).
 
 ## See it work
 
@@ -210,8 +210,8 @@ uvx --from onpar==1.6.0 onpar fit   # exactly this build
 
 ## Status: beta, and what is not verified
 
-- **No datacenter GPU.** Nothing here records a run of onpar on one. Recorded runs are on Apple silicon.
-- **No real cluster.** The repo records no run on one. A CI job runs the operator against a throwaway `kind` cluster with a hand-labelled fake 8x H100 node, where pods never schedule. MIG, time-slicing and HAMi sizing have not run on a cluster ([ADR-0027](docs/adr/0027-fractional-gpus-are-sized-by-the-request.md)).
+- **One datacenter GPU, once.** On 2026-12-25 onpar ran on an NVIDIA L40S: vLLM 0.35.0 and SGLang 1.0.1 each started with the printed command unchanged and held 1,000 output tokens/s across 32 streams ([recordings](docs/guide/_runs/aws-l40s-2026-12-25/)). That run found onpar counting weights at 8 bits where both engines loaded 16, fixed in [ADR-0031](docs/adr/0031-weights-are-sized-at-the-precision-the-engine-loads.md); the fix is checked by arithmetic against the recording, not by a second run. No other GPU model, no multi-GPU, no AMD or TPU.
+- **One real cluster, one node.** The same day the operator ran on EKS: a declared workload became a Deployment on the L40S node and answered a request, and `kubectl onpar nodes` read a time-sliced GPU. The probes, weights cache, Service and `Recreate` strategy added afterwards have not run on a cluster. No multi-node run, no llm-d routing; MIG and HAMi sizing have not run on a cluster ([ADR-0027](docs/adr/0027-fractional-gpus-are-sized-by-the-request.md)).
 - **Advancing is by hand, and the rollback has not met production.** `onpar migrate --gateway URL` reads the stage and health and proposes; you post each advance. The gateway returns traffic to the incumbent by itself when the candidate fails ([ADR-0030](docs/adr/0030-the-gateway-rolls-back-on-its-own-health-and-nothing-else.md)); that is tested against stub servers only. Mirrored replies in shadow are timed, not scored.
 - **No real traffic.** `observe` has never been pointed at production traffic. This is why the badge says beta ([GA readiness](docs/95-ga-readiness.md)).
 - **KV sizing is checked on one engine.** llama.cpp, one request at a time. vLLM, SGLang and MLX allocations are unchecked, as are Gemma 4 26B and 31B ([ADR-0025](docs/adr/0025-kv-grows-only-in-full-attention-layers.md)).
@@ -235,10 +235,10 @@ For agents, `onpar-mcp` serves eleven read-only tools, and none can move product
 ```bash
 cargo test --all                                   # 348 Rust
 cargo clippy --all-targets -- -D warnings
-uv run --with pytest --with pyyaml --python 3.13 pytest -q   # 2913 Python
+uv run --with pytest --with pyyaml --python 3.13 pytest -q   # 2981 Python
 ```
 
-**3261 tests.** 2913 Python, 348 Rust. Depth: [field guide](docs/05-field-guide.md#verification-in-depth).
+**3329 tests.** 2981 Python, 348 Rust. Depth: [field guide](docs/05-field-guide.md#verification-in-depth).
 
 ## Docs
 
@@ -258,7 +258,7 @@ The guide follows the loop: [start here](docs/guide/start/10-install.md), [the s
 | [80 — Plan](docs/80-implementation-plan.md) | M0–M10, acceptance criteria, risk gates. |
 | [90 — CI gating](docs/90-ci-gating.md) | Gate a deploy on a proof that still holds. |
 | [95 — GA readiness](docs/95-ga-readiness.md) | What blocks GA, ranked, assessed by running the published packages. |
-| [ADRs](docs/adr/) | 30 decisions, including the two later reversed. |
+| [ADRs](docs/adr/) | 31 decisions, including the two later reversed. |
 
 Where onpar sits against Kitaru, Langfuse, Braintrust, promptfoo and LiteLLM, dated 31 Oct 2026, is in the [landscape review](docs/10-landscape.md). Conventions and invariants are in [`CLAUDE.md`](CLAUDE.md). Licence: Apache-2.0, see [LICENSE](LICENSE).
 

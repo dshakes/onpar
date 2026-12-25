@@ -1,0 +1,7 @@
+(EngineCore pid=244) INFO 12-25 04:25:06 [weight_utils.py:1090] Filesystem type for checkpoints: XFS. Checkpoint size: 17.98 GiB. Available RAM: 25.01 GiB.
+(EngineCore pid=244) INFO 12-25 04:26:30 [model_runner.py:461] Model loading took 17.57 GiB memory and 202.357896 seconds
+(EngineCore pid=244) INFO 12-25 04:27:43 [gpu_worker.py:866] Available KV cache memory: 5.41 GiB
+(EngineCore pid=244) INFO 12-25 04:27:43 [kv_cache_utils.py:908] kv cache group sizes (32768, 32768, 32768, 576)
+(EngineCore pid=244) INFO 12-25 04:27:49 [gpu_worker.py:1237] Free memory on device (43.87/44.39 GiB) on startup. Desired GPU memory utilization is (0.56, 24.86 GiB). Actual usage is 17.66 GiB for consumed memory (weights + non-torch), 1.79 GiB for peak activation, and 0.18 GiB for CUDAGraph memory. Replace gpu_memory_utilization config with `--kv-cache-memory=5461246096` (5.09 GiB) to fit into re
+(EngineCore pid=244) INFO 12-25 04:27:55 [kv_cache_utils.py:1218] GPU KV cache size: 161,109 tokens, Maximum concurrency for 32,768 tokens per request: 4.92x
+(EngineCore pid=244) INFO 12-25 04:27:55 [extensible_kv_cache.py:546] Extended KV cache to 295 blocks (5.19 GiB).

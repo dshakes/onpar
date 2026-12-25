@@ -1,0 +1,18 @@
+
+  MODEL     Qwen3.5 9B @ q8   (19.6 GB of 40.5 GB usable)
+  WEIGHTS   Qwen/Qwen3.5-9B   (confirmed; 1 candidate(s) checked)
+  ENGINE    vllm   no structural reason to prefer another stack. PagedAttention is the best-supported default, and the widest set of models works on it.
+  ENDPOINT  http://127.0.0.1:8000/v1
+
+  RUN
+    vllm serve Qwen/Qwen3.5-9B --max-model-len 32768 --max-num-seqs 32 --enable-chunked-prefill --max-num-batched-tokens 2048 --disable-prefix-caching --gpu-memory-utilization 0.56 --default-chat-template-kwargs '{"enable_thinking":false}' --host 127.0.0.1 --port 8000
+
+  NOT EXPRESSED
+    · speculative: eagle3 needs a trained draft checkpoint and none was named; a draft model cannot be inferred from the base model. Pass a speculative config carrying "model": "<org>/<draft-repo>" to enable it
+    · quantization: q8 is a precision, not a quantisation method; serve a checkpoint already in that format and the engine reads the method from its config
+
+  NOTES
+    · the engine downloads the weights itself on first start; this does not
+
+  --dry-run: nothing was started.
+

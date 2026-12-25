@@ -19,6 +19,7 @@ from __future__ import annotations
 import argparse
 import json
 import pathlib
+import re
 import sys
 
 sys.path.insert(0, __file__.rsplit("/", 1)[0] + "/src")
@@ -132,43 +133,135 @@ def cmd_plan(args) -> int:
     return 0 if r.ready else 1
 
 
-def _tiny_yaml(text: str) -> dict:
-    """Parse the flat subset of YAML an InferenceWorkload actually uses.
+#: Nesting ceiling, so a hostile document is an error and not a RecursionError.
+_MAX_DEPTH = 20
 
-    Deliberately small: two levels of mapping, scalars, and nothing else. A
+
+def _strip_comment(line: str) -> str:
+    """`line` without its trailing comment. A `#` inside quotes is not one."""
+    quote, previous = "", ""
+    for i, ch in enumerate(line):
+        if quote:
+            quote = "" if ch == quote else quote
+        elif ch in "\"'" and previous in ("", ":", ",", "{"):
+            quote = ch
+        elif ch == "#" and (i == 0 or line[i - 1] in " \t"):
+            return line[:i].rstrip()
+        if ch != " ":
+            previous = ch
+    return line.rstrip()
+
+
+def _scalar(val: str) -> object:
+    if val.startswith('"'):
+        return json.loads(val)  # a JSON string is a YAML double-quoted scalar
+    if val.startswith("'"):
+        if len(val) < 2 or not val.endswith("'"):
+            raise ValueError(f"unterminated quoted string: {val!r:.80}")
+        return val[1:-1].replace("''", "'")
+    if val.startswith(("[", "{", "|", ">", "&", "*", "!", "%", "@", "`")):
+        raise ValueError(f"unsupported YAML value: {val!r:.80} (use JSON for this)")
+    if ": " in val or val.endswith(":"):
+        raise ValueError(f"malformed YAML value: {val!r:.80}")
+    if val.lower() in ("null", "~"):
+        return None
+    if val.lower() in ("true", "false"):
+        return val.lower() == "true"
+    for cast in (int, float):
+        try:
+            return cast(val)
+        except ValueError:
+            pass
+    return val
+
+
+def _flow_mapping(text: str, i: int = 0, depth: int = 0) -> tuple[dict, int]:
+    """Parse `{key: value, ...}` starting at `text[i]`; return it and the end."""
+    token = re.compile(r"""\s*("(?:[^"\\]|\\.)*"|'(?:[^']|'')*'|(?:[^,{}:]|:(?![ ]))*)\s*""")
+    bad = ValueError(f"malformed or unsupported flow mapping: {text!r:.80}")
+    if depth > _MAX_DEPTH:
+        raise bad
+    out: dict = {}
+    i += 1
+    while True:
+        m = token.match(text, i)
+        assert m  # the pattern matches the empty string
+        key, i = m.group(1).strip(), m.end()
+        if not key and text[i : i + 1] == "}":
+            return out, i + 1
+        if not key or text[i : i + 2] != ": ":
+            raise bad
+        key = str(_scalar(key))
+        i += 2
+        while text[i : i + 1] == " ":
+            i += 1
+        if text[i : i + 1] == "{":
+            value, i = _flow_mapping(text, i, depth + 1)
+            while text[i : i + 1] == " ":
+                i += 1
+        else:
+            m = token.match(text, i)
+            assert m
+            value, i = _scalar(m.group(1).strip()), m.end()
+        if key in out:
+            raise ValueError(f"duplicate key: {key!r:.80}")
+        out[key] = value
+        if text[i : i + 1] == "}":
+            return out, i + 1
+        if text[i : i + 1] != ",":
+            raise bad
+        i += 1
+
+
+def _tiny_yaml(text: str) -> dict:
+    """Parse the subset of YAML an InferenceWorkload actually uses.
+
+    Deliberately small: block and single-line flow mappings, and scalars. A
     document this parser cannot handle is rejected loudly rather than
     misinterpreted — silently dropping a field would produce a plan for a
     workload nobody described.
+
+    Raises:
+        ValueError: anything outside that subset.
     """
     out: dict = {}
-    stack = [(0, out)]
-    for raw in text.splitlines():
-        if not raw.strip() or raw.lstrip().startswith("#") or raw.strip() == "---":
+    stack: list[tuple[int, dict]] = [(0, out)]
+    pending: dict | None = None  # a `key:` still waiting for its first child
+    for number, raw in enumerate(text.splitlines(), 1):
+        line = _strip_comment(raw)
+        if not line.strip() or (line == "---" and not out):
             continue
-        indent = len(raw) - len(raw.lstrip())
-        line = raw.strip()
-        if ":" not in line:
-            raise SystemExit(f"unsupported YAML line (expected 'key: value'): {line!r}")
-        key, _, val = line.partition(":")
-        key, val = key.strip(), val.strip().strip("\"'")
-        while stack and indent < stack[-1][0]:
+        indent = len(line) - len(line.lstrip(" "))
+        line = line.strip()
+        where = f"line {number}: {line!r:.80}"
+        if raw[: len(raw) - len(raw.lstrip())].count("\t"):
+            raise ValueError(f"tabs cannot indent YAML, {where}")
+        if pending is not None and indent > stack[-1][0]:
+            if len(stack) > _MAX_DEPTH:
+                raise ValueError(f"nested too deeply, {where}")
+            stack.append((indent, pending))
+        while indent < stack[-1][0]:
             stack.pop()
+        pending = None
+        if indent != stack[-1][0]:
+            raise ValueError(f"unexpected indentation, {where}")
+        match = re.match(r"""("[^"]*"|'[^']*'|[^-?&*!|>{}\[\]"'][^ ]*?):(?: +(.*))?$""", line)
+        if not match:
+            raise ValueError(f"unsupported YAML (expected 'key: value'), {where}")
+        key, val = str(_scalar(match.group(1))), (match.group(2) or "").strip()
         parent = stack[-1][1]
+        if key in parent:
+            raise ValueError(f"duplicate key, {where}")
         if not val:
-            child: dict = {}
-            parent[key] = child
-            stack.append((indent + 2, child))
+            pending = parent[key] = {}
+        elif val.startswith("{"):
+            parent[key], end = _flow_mapping(val)
+            if end != len(val):
+                raise ValueError(f"text after a flow mapping, {where}")
         else:
-            if val.lower() in ("true", "false"):
-                parent[key] = val.lower() == "true"
-            else:
-                try:
-                    parent[key] = int(val)
-                except ValueError:
-                    try:
-                        parent[key] = float(val)
-                    except ValueError:
-                        parent[key] = val
+            parent[key] = _scalar(val)
+    if not out:
+        raise ValueError("the document is empty")
     return out
 
 
@@ -201,8 +294,9 @@ def main(argv=None) -> int:
     args = p.parse_args(argv)
     try:
         return args.fn(args)
-    except (RuntimeError, OSError, ValueError) as e:
-        print(f"error: {e}", file=sys.stderr)
+    except (RuntimeError, OSError, ValueError, RecursionError) as e:
+        # One line: kubectl's stderr, among others, is several.
+        print(f"error: {' '.join(str(e).split())}", file=sys.stderr)
         return 2
 
 

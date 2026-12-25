@@ -1,0 +1,6 @@
+
+  node                        kind      devices  per-device  notes
+  ------------------------------------------------------------------------------
+  ip-192-168-1-164.ec2.intern cpu             0           —  
+  ip-192-168-29-208.ec2.inter nvidia          1      45 GiB  time-slicing: 4 nvidia.com/gpu is 
+

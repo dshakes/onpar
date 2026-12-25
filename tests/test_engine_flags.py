@@ -66,11 +66,11 @@ REQUIRE = "ONPAR_REQUIRE_ENGINES"
 #: speculative config, and both workloads' opposite prefill settings.
 _CASES = (
     ("interactive 8B", "llama-3.1-8b", "fp16", H100, Requirements(Workload.INTERACTIVE, 8)),
-    ("batch 32B", "qwen3-32b", "q4", H100, Requirements(Workload.BATCH, 32)),
+    ("batch 32B", "qwen3-32b", "fp16", H100, Requirements(Workload.BATCH, 32)),
     (
         "realtime 70B, 4-way, structured",
         "llama-3.3-70b",
-        "q4",
+        "fp16",
         QUAD,
         Requirements(Workload.REALTIME, 8, itl_ms=50, structured_output=True),
     ),
@@ -100,7 +100,7 @@ _CASES = (
         # below it the planner picks vLLM and this file would never test SGLang.
         "sglang multi-LoRA, high prefix sharing",
         "qwen3-32b",
-        "q4",
+        "fp16",
         H100,
         Requirements(
             Workload.INTERACTIVE,
@@ -129,7 +129,7 @@ _CASES = (
         # SGLang tool calling on a Qwen model: --tool-call-parser qwen.
         "sglang tool calling, qwen3, high prefix sharing",
         "qwen3-32b",
-        "q4",
+        "fp16",
         H100,
         Requirements(Workload.INTERACTIVE, 8, prefix_sharing=0.8, tool_calling=True),
     ),

@@ -47,9 +47,16 @@ import json
 from dataclasses import dataclass, field, replace
 from enum import StrEnum
 
-from onpar.catalog import ModelSpec
-from onpar.engines import DRAFTERS, MTP_NATIVE, LoraFleet, Setting
-from onpar.fit import Fit, best_quant, quant_preference, solve
+from onpar.catalog import QUANT_BITS, ModelSpec
+from onpar.engines import (
+    AS_PUBLISHED,
+    DRAFTERS,
+    ENGINE_PRECISIONS,
+    MTP_NATIVE,
+    LoraFleet,
+    Setting,
+)
+from onpar.fit import Fit, size, solve, ways_out
 from onpar.hardware import Hardware
 
 __all__ = [
@@ -728,7 +735,7 @@ def _thinking(req: Requirements, model: ModelSpec | None) -> Knob | None:
     )
 
 
-def _budget_warnings(req: Requirements, fit: Fit | None) -> tuple[str, ...]:
+def _budget_warnings(req: Requirements, fit: Fit | None, hw: Hardware) -> tuple[str, ...]:
     """Requirements the hardware cannot meet, stated rather than configured around.
 
     Roofline estimates, explicitly labelled. The point is not precision — it is
@@ -777,8 +784,8 @@ def _budget_warnings(req: Requirements, fit: Fit | None) -> tuple[str, ...]:
     if not fit.feasible:
         out.append(
             f"the model does not fit: needs {fit.total_bytes / 2**30:.1f} GiB "
-            f"against {fit.usable_bytes / 2**30:.1f} GiB usable. Every knob below "
-            f"is moot until that is resolved."
+            f"at {fit.quant} against {fit.usable_bytes / 2**30:.1f} GiB usable. Every knob "
+            f"below is moot until that is resolved. {ways_out(fit, hw)}".rstrip()
         )
     return tuple(out)
 
@@ -833,7 +840,8 @@ def plan(
         model: the model to serve. Optional — an engine and most scheduling
             knobs are decidable without it, and memory knobs say so when it is
             absent rather than inventing a figure.
-        quant: quantisation, when a model is given.
+        quant: quantisation, when a model is given. Omitted, the best one the
+            chosen engine loads that fits.
         force_engine: bypass `_pick_engine` and use this one. Some engines have
             no hardware signature to be auto-selected by — Ollama runs equally
             well anywhere, and llm-d needs a workload a caller may not be
@@ -843,7 +851,16 @@ def plan(
         A [`Plan`]. Check [`Plan.warnings`] before trusting the flags: a plan
         that cannot meet the requirement still emits its reasoning, and saying
         so is the point.
+
+    Raises:
+        UnloadablePrecision: the chosen engine cannot load `quant`.
     """
+    # The engine first: it decides which precisions exist to size at (ADR-0031).
+    if force_engine is not None:
+        engine, why = force_engine, f"{force_engine.value} was explicitly requested"
+    else:
+        engine, why = _pick_engine(hw, req)
+
     # No quant named means "whatever fits best", not "the first one listed":
     # the Kubernetes operator passes none, and sizing at the catalogue's first
     # entry (often fp16) refused a 70B model on an H100 that runs it at q4.
@@ -852,15 +869,9 @@ def plan(
     if model is None:
         fit = None
     elif quant is not None:
-        fit = solve(model, quant, hw, req.context, req.concurrency)
+        fit = solve(model, quant, hw, req.context, req.concurrency, engine.value)
     else:
-        fit = best_quant(model, hw, req.context, req.concurrency) or solve(
-            model, quant_preference(model.quants)[-1], hw, req.context, req.concurrency
-        )
-    if force_engine is not None:
-        engine, why = force_engine, f"{force_engine.value} was explicitly requested"
-    else:
-        engine, why = _pick_engine(hw, req)
+        fit = size(model, hw, req.context, req.concurrency, engine.value)
 
     knobs: list[Knob] = [
         Knob(
@@ -888,7 +899,13 @@ def plan(
         knobs.append(th)
     if (lora := _lora(req)) is not None:
         knobs.append(lora)
-    if model is not None and quant:
+    # The base checkpoint at its own 16 bits asks nothing of the engine.
+    as_is = quant in AS_PUBLISHED and QUANT_BITS[quant] == 16
+    if (
+        model is not None
+        and quant
+        and not (as_is and ENGINE_PRECISIONS[engine.value] is AS_PUBLISHED)
+    ):
         knobs.append(
             Knob(
                 Setting.QUANTIZATION,
@@ -917,7 +934,7 @@ def plan(
         engine_why=why,
         knobs=tuple(knobs),
         fit=fit,
-        warnings=_budget_warnings(req, fit),
+        warnings=_budget_warnings(req, fit, hw),
         notes=tuple(notes),
     )
 

@@ -1,0 +1,42 @@
+
+  Qwen/Qwen3.5-9B via http://127.0.0.1:8000/v1, under load
+
+  128 requests per level, max 128 tokens, closed loop, 0 warmup
+  prompt: 'Count slowly from one to two hundred, one number per line.'
+  SLOs: TTFT <= 500 ms and mean time per token <= 50 ms, per request
+
+  concurrency 1: 128 completed, 0 failed, 367.9 s
+    TTFT ms     p50 34 (n=128)   p95 35 (n=128)   p99 -- (n=128, needs 500)
+    ITL ms      p50 22.4 (n=16256)   p95 22.5 (n=16256)
+    tok/s/req   p50 44.7 (n=128)
+    aggregate   44.5 output tok/s
+    goodput     100% (128/128) met both SLOs, 44.5 tok/s from those requests
+
+  concurrency 4: 128 completed, 0 failed, 101.2 s
+    TTFT ms     p50 78 (n=128)   p95 99 (n=128)   p99 -- (n=128, needs 500)
+    ITL ms      p50 24.3 (n=16256)   p95 24.5 (n=16256)
+    tok/s/req   p50 41.2 (n=128)
+    aggregate   161.9 output tok/s
+    goodput     100% (128/128) met both SLOs, 161.9 tok/s from those requests
+
+  concurrency 16: 128 completed, 0 failed, 27.9 s
+    TTFT ms     p50 88 (n=128)   p95 223 (n=128)   p99 -- (n=128, needs 500)
+    ITL ms      p50 26.6 (n=16256)   p95 26.8 (n=16256)
+    tok/s/req   p50 37.6 (n=128)
+    aggregate   588.0 output tok/s
+    goodput     100% (128/128) met both SLOs, 588.0 tok/s from those requests
+
+  concurrency 32: 128 completed, 0 failed, 16.3 s
+    TTFT ms     p50 158 (n=128)   p95 185 (n=128)   p99 -- (n=128, needs 500)
+    ITL ms      p50 30.7 (n=16256)   p95 31.2 (n=16256)
+    tok/s/req   p50 32.5 (n=128)
+    aggregate   1005.9 output tok/s
+    goodput     100% (128/128) met both SLOs, 1005.9 tok/s from those requests
+
+  · Each prompt starts with its own request number, so prefix caching cannot share them. A second run sends the same prompts again, which a still-warm cache can serve and flatter TTFT.
+  · One short prompt: TTFT for long prompts will be higher.
+  · Timed by this Python client with one thread per stream; at high concurrency the client itself can be the limit.
+
+  wrote 10-load.json
+
+exit 0
