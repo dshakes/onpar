@@ -181,4 +181,61 @@ export default [
     check: { q: 'One of these goals can’t be met on its machine. Find it.', start: { goal: 0, t: 1 }, test: (s) => +s.goal === 2,
       ok: 'Blocked. 200 engineers with long conversations won’t fit in a 16 GB Mac, and the crew says so instead of shrinking the goal.', hint: () => 'This one ends in “ready to serve”. Try another goal.' },
   },
+  {
+    id: 'training', title: 'Before the model reached you', short: 'Training', min: 4,
+    plain: `<p>A model is made in two steps. <strong>Pre-training</strong> teaches it language by guessing hidden words. <strong>Post-training</strong> teaches it to answer, using good examples.</p>
+<p>Then the numbers are frozen and it goes to work. That last part is called <strong>inference</strong>. It is what you run every day, and it is the only part onpar does. onpar never trains a model.</p>`,
+    tech: `<p>Pre-training and post-training update weights. Inference only reads them, so serving is a memory and bandwidth problem.</p>
+<p>${src('src/onpar/posttrain.py')} reads a receipt and sizes a job for you to run: prompt changes up to 5 points short, LoRA up to 35 with at least 200 captured pairs, otherwise stay. Those cut-offs are judgements, not measurements. There is a Python API and no command yet.</p>`,
+    asks: [
+      ['Why doesn’t onpar train models?', 'Training is costly and can make a model worse. onpar will say when it might be worth it and write out the steps. A person decides to run them.', { view: 'worth', gap: 12, have: 1000 }],
+      ['Does it learn from my questions?', 'Not while it is answering. The numbers are only read. Someone would have to run a training job on purpose.', { view: 'life', stage: 'run', t: 4 }],
+      ['Why does a “base” model ramble?', 'It stopped after the first step. It finishes text, and nobody has shown it how to answer.', { view: 'life', stage: 'post', t: 1 }],
+      ['Where would training examples come from?', 'Your own traffic, if you recorded it: real questions, with the answers your paid model gave. Check that model’s terms first. Some forbid this.', { view: 'worth', gap: 12, have: 5000 }],
+    ],
+    check: { q: 'The open model is 12 points short on one kind of question, and you have 50 real answers saved. Collect just enough for onpar to call training worth trying.', start: { view: 'worth', gap: 12, have: 50 }, test: (s, z, D) => s.view === 'worth' && s.gap === 12 && s.have === D.train.floor,
+      ok: '200. Below that it would memorise the examples. And it is worth trying, not sure to work.', hint: (s) => (s.gap !== 12 ? 'Leave the gap at 12. Only the data is yours to change.' : s.have < 200 ? 'Still too few to learn from. Capture more.' : 'That works. Would fewer do?') },
+  },
+  {
+    id: 'adapters', title: 'One model, many adapters', short: 'Adapters', min: 4,
+    plain: `<p>You don’t need a new model for every team. Leave the big one alone and train a small add-on that adjusts it. That is a <strong>LoRA adapter</strong>.</p>
+<p>One copy of the model stays in memory with many adapters beside it, and each request names the one it wants. There is one setting that quietly makes everybody queue.</p>`,
+    tech: `<p>LoRA freezes a <em>d × d</em> matrix and learns two of <em>d × r</em>: <code>2dr</code> numbers against <code>d²</code>.</p>
+<p>The trap is adapters <em>per batch</em>, which defaults to 1 in vLLM. onpar sets it to the smaller of adapters and concurrency, and rounds rank up to one vLLM accepts: ${src('src/onpar/engines.py', 'LoraFleet')}. It is in the Python API, not the command line, and onpar notes vLLM can’t combine it with speculative decoding.</p>`,
+    asks: [
+      ['How small is an adapter?', 'At rank 16, on a layer 4,096 numbers wide, it adds 0.8% as many numbers as the layer has. Double the rank and that doubles.', { view: 'size', rank: 16 }],
+      ['Why not just raise every setting to 8?', 'A batch can’t hold more adapters than it holds requests. Spare slots take memory and do nothing.', { view: 'serve', adapters: 8, users: 2, cap: 8, t: 1 }],
+      ['Why does onpar round the rank up?', 'vLLM accepts a fixed list of ranks. Too low and it refuses to load the adapter. Too high wastes a little memory.', { view: 'size', rank: 20 }],
+    ],
+    check: { q: 'Eight teams, six requests at once, and everyone waits in turn. Set adapters per batch so nobody queues and nothing is wasted.', start: { view: 'serve', adapters: 8, users: 6, cap: 1 }, test: (s, z, D) => s.view === 'serve' && s.adapters === 8 && s.users === 6 && s.cap === D.lora.cap[7][5],
+      ok: 'Six. One turn instead of six, and no idle slots. onpar’s planner gives the same number.', hint: (s) => (s.adapters !== 8 || s.users !== 6 ? 'Keep eight teams and six requests. Change adapters per batch.' : s.cap < 6 ? 'Some teams still wait for the next turn.' : 'Nobody waits, but some slots can never fill.') },
+  },
+  {
+    id: 'accelerators', title: 'TPUs and other chips', short: 'Other chips', min: 4,
+    plain: `<p>GPUs aren’t the only chips that run models. Google rents <strong>TPUs</strong>, AMD makes its own cards, and your laptop may do.</p>
+<p>The sums are the same everywhere. Two things change: how much memory you can actually reach, and which programs run on that chip. TPUs come as a group of chips in one host, and one host is the limit.</p>`,
+    tech: `<p>onpar sizes a TPU per host (v5e and v6e: 8 chips, v5p: 4), since vLLM’s docs rule out multi-host serving on GKE. A model bigger than a host is refused, not sharded.</p>
+<p>The engine is vLLM’s TPU backend, which goes through JAX and has its own feature list: ${src('src/onpar/plan.py', 'plan._tpu_notes')}. onpar has never run on a TPU. These are sizes, from ${src('src/onpar/hardware_catalog.py', 'published specs')}.</p>`,
+    asks: [
+      ['Is a TPU faster than a GPU?', 'We haven’t timed one, so we won’t say. onpar where prints estimates for both. Treat them as a ceiling and test with your own work.', { chip: 'tpu-v6e-8', model: 'llama-3.1-8b', t: 8 }],
+      ['Can’t I add a second TPU host?', 'Not for one model. Memory doesn’t add up across hosts here, so a model too big for one is out of reach.', { chip: 'tpu-v6e-8', model: 'deepseek-v3', t: 1 }],
+      ['Why is my Mac using 8-bit?', 'On a Mac onpar plans with llama.cpp, which runs files stored at 8 or 4 bits. On the big cards it plans for the model as published, often 16.', { chip: 'm4-max-128', model: 'llama-3.3-70b', t: 8 }],
+    ],
+    check: { q: 'This 70B model is too big for one TPU v5e host. Find a TPU that holds it and that vLLM recommends.', start: { chip: 'tpu-v5e-8', model: 'llama-3.3-70b', t: 1 }, test: (s, z, D) => { const m = D.chips.machines.find((x) => x.id === s.chip); return s.model === 'llama-3.3-70b' && m.kind === 'tpu' && !m.experimental && D.chips.fits[`${s.chip}/${s.model}`].ok; },
+      ok: 'TPU v6e: twice the memory on each chip, and on the recommended list.', hint: (s) => (s.model !== 'llama-3.3-70b' ? 'Keep the 70B model. Change the hardware.' : s.chip === 'tpu-v5p-4' ? 'It fits, but vLLM calls this one experimental.' : s.chip === 'tpu-v5e-8' ? 'Too small. Try another TPU.' : 'That isn’t a TPU.') },
+  },
+  {
+    id: 'kernels', title: 'Swapping the engine’s inner parts', short: 'Kernels', min: 4,
+    plain: `<p>Deep inside an engine, small programs called <strong>kernels</strong> do the sums on the chip. A clever one can be quicker. It can also change the answers slightly, without telling you.</p>
+<p>onpar doesn’t write kernels. It gives you the box to ship one in, and the steps to prove it didn’t make your model worse.</p>`,
+    tech: `<p><code>onpar kernel</code> scaffolds a normal Python package on one of vLLM’s five entry-point groups. Each process loads plugins again, so <code>register()</code> must be safe to call twice.</p>
+<p>It also writes <code>PROVING.md</code>. A bit-identical claim fails on one differing token. Otherwise the interval’s lower bound must clear the bar, as for a new model: ${src('src/onpar/kernels.py', 'verification_plan')}.</p>`,
+    asks: [
+      ['Why does it have to load twice?', 'vLLM starts a process for each card, and every one loads your code. On one card you would never see the fault.', { view: 'plug', group: 'vllm.general_plugins', twice: '', t: 3 }],
+      ['It installed fine but nothing happens. Why?', 'Extra web addresses are off until you enable them in vLLM. It’s easy to mistake that for a bug in your code.', { view: 'plug', group: 'vllm.endpoint_plugins', twice: 'yes', t: 1 }],
+      ['It’s faster. Isn’t that enough?', 'No. A faster kernel that changes answers is a different model that nobody reviewed.', { view: 'prove', claim: 'same', misses: 1, n: 120 }],
+    ],
+    check: { q: 'The author said “identical”, and one answer in 35 got worse. Correct the claim, then compare enough answers to prove it.', start: { view: 'prove', claim: 'same', misses: 1, n: 35 }, test: (s, z, D) => s.view === 'prove' && s.claim === 'drift' && s.misses === 1 && D.wilson[1][s.n - 1][0] > 1000 * D.knobs.bar,
+      ok: 'An honest claim, and enough evidence for it. Now time it under your real load.', hint: (s) => (s.misses !== 1 ? 'You can’t wish the bad answer away. Leave it at one.' : s.claim === 'same' ? 'One difference makes “identical” false, however many you compare.' : 'Right claim. Not enough answers yet.') },
+  },
 ];

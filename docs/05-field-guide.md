@@ -227,7 +227,7 @@ A killed run should not be bought twice.
 a machine that differs is a rule in the Rust core that no command calls yet, so
 today that is a step you run.
 
-<img src="assets/in-a-box.svg" alt="One artifact landing on three machines and producing three outcomes: run as packed, re-solved with the changes reported, or refused" width="100%">
+<img src="assets/in-a-box.svg" alt="One box for Qwen3 30B-A3B with a folder per kind of machine: AMD MI300X gets vLLM at 16 bits, Apple M4 Max gets MLX at 8 bits, and NVIDIA H100 80 GB is left out because the model does not fit" width="100%">
 
 Full acceptance criteria and risk gates are in the
 [implementation plan](80-implementation-plan.md).

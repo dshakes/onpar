@@ -40,7 +40,7 @@ export default defineConfig({
 			logo: {
 				light: './assets/brand/lockup-horizontal.svg',
 				dark: './assets/brand/lockup-horizontal-on-dark.svg',
-				alt: 'onpar',
+				alt: '', // the title is already there as hidden text
 				replacesTitle: true,
 			},
 			favicon: '/favicon.svg',
@@ -52,6 +52,11 @@ export default defineConfig({
 				{
 					tag: 'script',
 					content: "try{if(!localStorage.getItem('starlight-theme'))localStorage.setItem('starlight-theme','dark')}catch(e){}",
+				},
+				// The search button shows "Search" and its shortcut; Starlight names it "Search" alone.
+				{
+					tag: 'script',
+					content: "addEventListener('DOMContentLoaded',()=>document.querySelectorAll('button[data-open-modal]').forEach(b=>b.setAttribute('aria-label',b.innerText.trim().replace(/\\s+/g,' ')||'Search')))",
 				},
 			],
 			plugins: [

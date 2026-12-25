@@ -155,7 +155,8 @@ class Recommendation:
 
 def _gap(claim: Claim, bar: float) -> float:
     """How far below the bar this cluster sits, at its point estimate."""
-    return max(0.0, bar - (claim.point or 0.0))
+    # Rounded: 0.90 - 0.85 is 0.05000000000000004, which is not "over 5 points".
+    return round(max(0.0, bar - (claim.point or 0.0)), 9)
 
 
 #: Twenty is what the prompt recipe asks a person to read. Fewer exist in a
@@ -377,6 +378,11 @@ def demo() -> None:
     # Nothing in here trains anything.
     assert not hasattr(rec, "run") and not hasattr(Recipe, "execute")
     assert rec.worth_training
+
+    # Exactly 5 points short is still the free fix, whatever float subtraction says.
+    five = CandidateReport("glm-5.2", (cs("edge", 8500, 10_000, 1.0),))
+    edge = issue(five, incumbent="gpt-5", issued="2026-07-27", eval_set="a" * 64)
+    assert recommend(edge, {"edge": 4000}).recipes[0].method is Method.PROMPT
 
     # A clean receipt recommends nothing at all.
     clean = issue(

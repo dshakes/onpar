@@ -215,7 +215,7 @@ const guideIn = (sec) =>
 		.filter((p) => p.section === sec)
 		.sort((a, b) => a.order - b.order || a.file.localeCompare(b.file))
 		.map((p) => p.file);
-const courseCard = `  <LinkCard title="The interactive course" description="Twelve short lessons, each a simulation you operate: fill a GPU, share one, prove a model and roll it back." href=${JSON.stringify(`${BASE}/learn/`)} />`;
+const courseCard = `  <LinkCard title="The interactive course" description="Sixteen short lessons, each a simulation you operate: fill a GPU, share one, prove a model and roll it back." href=${JSON.stringify(`${BASE}/learn/`)} />`;
 const guideGrids = GUIDE_LABELS.flatMap(([sec, label]) => {
 	const files = guideIn(sec);
 	return files.length ? grid(label, files, sec === 'learn' ? [courseCard] : []) : [];

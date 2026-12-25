@@ -148,6 +148,13 @@ export function chips(k, x, y, w, words, cls = () => '', { hgt = 25, px = 7.1, g
   return [out, cy + hgt];
 }
 
+/** Text broken into lines of at most `chars`. */
+export function para(k, x, y, chars, text, c = '', lead = 18) {
+  const out = [''];
+  for (const word of text.split(' ')) { if ((out.at(-1) + word).length >= chars) out.push(''); out[out.length - 1] += (out.at(-1) ? ' ' : '') + word; }
+  return out.map((line, i) => T(x, y + i * lead, line, c, { k: `${k}${i}` }));
+}
+
 export const tick = (k, x, y, c = 'sa') => P(k, `M${x} ${y}l4 4 7-9`, `fn ${c} wide`);
 export const cross = (k, x, y, c = 'sr', s = 8) => P(k, `M${x} ${y}l${s} ${s}m0-${s}l-${s} ${s}`, `fn ${c} wide`);
 
@@ -164,5 +171,9 @@ export const glyph = {
   drafting: 'M-14-6h22m-6-5l6 5-6 5M-14 7h10m-5-5l5 5-5 5M4 7h2M10 7h2',
   engines: 'M-6-6h12v12h-12zM-3-11v5M3-11v5M-3 6v5M3 6v5M-11-3h5M-11 3h5M6-3h5M6 3h5',
   proof: 'M-14-9h28M-9 2h18M-9-2v8M9-2v8M4-12v24',
+  training: 'M-15-9h11v7h-11zM-15 3h11v7h-11zM-4-5h6l5 5M-4 6h6l5-5M7-4h8v8h-8z',
+  adapters: 'M-14-11h16v22h-16zM-9-11v22M-4-11v22M-14-4h16M-14 4h16M6-11h3v22h-3zM12-3h4v6h-4z',
+  accelerators: 'M-15-10h8v8h-8zM-4-10h8v8h-8zM7-10h8v8h-8zM-15 3h8v8h-8zM-4 3h8v8h-8zM7 3h8v8h-8zM-7-6h3M4-6h3M-7 7h3M4 7h3M-11-2v5M0-2v5M11-2v5',
+  kernels: 'M-14-9h10v18h-10zM-4-4h6M-4 4h6M5-9h9v18h-9zM5-4h-3M5 4h-3M-11-3h4M-11 3h4',
   agents: 'M-10-8h20v14h-20zM-4-2v3M4-2v3M0-8v-5M-14-3v5M14-3v5M-5 11h10',
 };

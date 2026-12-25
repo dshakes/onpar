@@ -150,7 +150,7 @@
       ],
       "date": "2026-12-25",
       "hardware": "Apple M4 Max, 128 GB",
-      "limit": "Eleven commands and the app, on macOS. Starting a model is different: the engine asks huggingface.co unless you set HF_HUB_OFFLINE=1. The Linux method has not been run."
+      "limit": "Eleven commands and the app, on macOS. Starting a model already on disk was checked for MLX, llama.cpp and Ollama, not for vLLM or SGLang. The Linux method has not been run."
     },
     {
       "claim": "19 of 28 models fit this Mac, at 32k context and 8 at once",

@@ -1,5 +1,5 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 900 366" width="900" height="366" role="img" aria-labelledby="t d" font-family="Geist,ui-sans-serif,-apple-system,'Segoe UI',Inter,system-ui,sans-serif">
-<title id='t'>When the box lands somewhere smaller</title><desc id='d'>What is given up, in order: context is halved until it reaches 2,048 tokens, then concurrency is halved until it reaches one, then the box is refused. Precision is not reduced.</desc>
+<title id='t'>When the box lands somewhere smaller</title><desc id='d'>What is given up, in order: context is halved until it reaches 2,048 tokens, then concurrency is halved until it reaches one, then the box is refused. Every published precision is tried at each step first.</desc>
 <style>
 :root{--s0:#C8F53C;--s1:#9D8CFF;--s2:#FFB547;--s3:#FF6B5E;--bg:#0B0C0E;--panel:#131518;--ink:#F2F3EE;--ink2:#A0A69B;--muted:#A0A69B;--grid:#3B4047;--on:#0B0C0E;}
 @media (prefers-color-scheme:light){:root:not([data-theme=dark]){--s0:#3B6E00;--s1:#5B45E0;--s2:#9A5B00;--s3:#C4321F;--bg:#F7F7F2;--panel:#FFFFFF;--ink:#0E100C;--ink2:#565B50;--muted:#565B50;--grid:#C3C5B9;--on:#F7F7F2;}}
@@ -8,7 +8,7 @@
 </style>
 <rect width="900" height="366" fill="var(--bg)"/>
 <text x="28" y="30" class="t">When the box lands somewhere smaller</text>
-<text x="28" y="50" class="sub">Context first, then concurrency. Precision is not touched, and every cut is reported</text>
+<text x="28" y="50" class="sub">Context first, then requests. Each step tries every published precision, and every cut is reported</text>
 <text x="186" y="112" class="lb" text-anchor="end">as packed</text>
 <rect x="200.0" y="92.0" width="380.0" height="26.0" rx="4" fill="var(--s0)"/>
 <text x="596" y="110" class="m">32k context · 8 at once</text>

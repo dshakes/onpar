@@ -1,0 +1,9 @@
+$ tools/egress_ollama.sh llama3.2:3b
+
+  listener works, it noted:  GET http://example.invalid/ HTTP/1.1
+  ollama 0.21.0
+  llama3.2:3b answered:  The three primary colours are:
+  start, one answer, then 20 seconds idle. asked for:  nothing
+  refused connections in its log:  0
+
+# recorded 2026-12-25 on M4 Max · 128 GB · with the network cut off by sandbox-exec

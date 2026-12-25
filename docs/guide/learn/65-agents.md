@@ -32,11 +32,13 @@ $ onpar crew "a support agent with tool calls for 20 people"
     use case           agent
       from "agent"
     workload           interactive
-    concurrency        4
+    people             20
+    concurrency        4  [assumed]
+      4 of 20 people are taken to be waiting for an answer at the same moment. That is an assumed 1 in 5, not a measurement; say "20 at once" to plan for all of them
     context            32768  [assumed]
       not stated in the goal; say it to change the sizing
     (assumed) tool calling on: agent loops call tools
-    (assumed) prefix sharing assumed 0.9 (published agent traces report 90-96%); `onpar distill` measures yours
+    (assumed) prefix sharing assumed 0.9: an agent sends its instructions and history again on every step. Nobody measured yours; `onpar distill` does, and `onpar advise --prefix-sharing` takes it
   SCOUT
     hardware           M4 Max · 96 GB usable
     candidate          qwen3.5-122b-a10b at q4
@@ -49,18 +51,19 @@ $ onpar crew "a support agent with tool calls for 20 people"
     (memory) no measurement is stored for this exact stack
 
   READY TO SERVE, NOT TO CUT OVER
-    Sized and configured. UNPROVEN: nothing here says this model is on par with the one you pay for. Only a receipt from `onpar prove` on your own traffic does. Assumed, not stated: context.
+    Sized and configured. UNPROVEN: nothing here says this model is on par with the one you pay for. Only a receipt from `onpar prove` on your own traffic does. Assumed, not stated: concurrency, context.
 
   next, and it is yours to run:
-    onpar run qwen3.5-122b-a10b --context 32768 --concurrency 4   # serve it
+    onpar run qwen3.5-122b-a10b --context 32768 --concurrency 4 --use-case agent   # serve it
     onpar measure   # turn the estimate into a measurement
     onpar observe --upstream <your API>   # record real traffic, redacted
     onpar distill && onpar prove   # the proof, with intervals
 ```
 
 `[assumed]` is a sentence to confirm. `[estimate]` is a number nothing has timed.
-Lines with no tag are computed. The four requests come from a rule: a fifth of a team
-of 20 is taken to be in flight at once.
+Lines with no tag are computed. The four requests are an
+assumption: one person in five is taken to be waiting for an answer at the same moment.
+Say "20 at once" in the goal to plan for everyone.
 
 ## What does it remember?
 
@@ -83,4 +86,4 @@ tagged `assumed`.
 
 It also does not start a server, tune by trial, or resume a run from its log.
 
-Back to [the curriculum](10-curriculum.md).
+Next: [training, adapters, chips and kernels](70-training-adapters-chips-kernels.md).

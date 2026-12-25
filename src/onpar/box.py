@@ -323,20 +323,24 @@ def hf_revision(repo: str, timeout: float = 10.0) -> str | None:
     """The commit SHA the model index reports for `repo`, or None.
 
     None is a real answer and is recorded as one: a lock that pinned `main`
-    because it could not read a revision would be reproducible in name only.
+    because it could not read a revision would be reproducible in name only. It
+    means the index answered and named no commit, and nothing else.
+
+    Raises:
+        OSError: the index was not reached, or refused. `HTTPError` is one, so a
+            repo that is missing, private or gated says so with its code.
+        ValueError: it answered with something that is not JSON.
     """
-    import urllib.error
     import urllib.request
 
     from .catalog_update import USER_AGENT
 
-    url = f"https://huggingface.co/api/models/{repo}"
+    # llama.cpp's `:QUANT` picks a file inside the repo and is not part of its name.
+    url = f"https://huggingface.co/api/models/{repo.partition(':')[0]}"
     req = urllib.request.Request(url, headers={"User-Agent": USER_AGENT}, method="GET")
-    try:
-        with urllib.request.urlopen(req, timeout=timeout) as resp:  # noqa: S310 — https only
-            sha = json.loads(resp.read()).get("sha")
-    except (OSError, json.JSONDecodeError, ValueError):
-        return None
+    with urllib.request.urlopen(req, timeout=timeout) as resp:  # noqa: S310 — https only
+        doc = json.loads(resp.read())
+    sha = doc.get("sha") if isinstance(doc, dict) else None
     return sha if isinstance(sha, str) and sha else None
 
 
@@ -970,9 +974,19 @@ def build(
         detail = "; ".join(f"{s.target.id}: {s.reason}" for s in skipped)
         raise ValueError(f"no target could be built for {model.id!r} — {detail}")
 
+    import urllib.error
+
     weights = []
     for repo, used_by in repos.items():
-        sha = revision_of(repo)
+        try:
+            sha = revision_of(repo)
+            why = "the model index answered and named no commit for this repo"
+        except urllib.error.HTTPError as e:
+            sha, why = None, f"the model index refused the lookup: HTTP {e.code} {e.reason}"
+        except OSError as e:
+            sha, why = None, f"the model index could not be reached: {getattr(e, 'reason', e)}"
+        except ValueError as e:
+            sha, why = None, f"the model index sent something that is not JSON: {e}"
         weights.append(
             Weight(
                 repo=repo,
@@ -981,8 +995,7 @@ def build(
                 unpinned_reason=(
                     ""
                     if sha
-                    else "the model index returned no revision for this repo, so "
-                    "nothing is pinned here. Pulling `main` is not reproducible "
+                    else f"{why}. So nothing is pinned here. Pulling `main` is not reproducible "
                     "and this lock will not pretend otherwise"
                 ),
             )
@@ -1151,12 +1164,13 @@ def _lock(model: ModelSpec, generated: str, weights: list[Weight]) -> str:
         "weights": [
             {
                 "repo": w.repo,
-                "source": f"https://huggingface.co/{w.repo}",
+                "source": f"https://huggingface.co/{w.repo.partition(':')[0]}",
                 "revision": w.revision,
                 "pinned": w.pinned,
                 **({} if w.pinned else {"unpinned_reason": w.unpinned_reason}),
                 "targets": list(w.targets),
-                "fetch": f"huggingface-cli download {w.repo}"
+                "fetch": f"huggingface-cli download {w.repo.partition(':')[0]}"
+                + (f" --include '*{w.repo.partition(':')[2]}*'" if ":" in w.repo else "")
                 + (f" --revision {w.revision}" if w.revision else ""),
             }
             for w in weights

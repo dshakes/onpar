@@ -19,8 +19,11 @@ cache is written under `tmp_path`.
 from __future__ import annotations
 
 import ast
+import io
 import json
 import re
+import urllib.error
+import urllib.request
 from itertools import takewhile
 from pathlib import Path
 
@@ -439,3 +442,37 @@ def test_building_twice_produces_identical_bytes(tmp_path):
 
 def test_demo_runs():
     box.demo()
+
+
+@pytest.mark.parametrize(
+    "answer,said",
+    [
+        (urllib.error.HTTPError("u", 401, "Unauthorized", None, None), "HTTP 401 Unauthorized"),
+        (urllib.error.URLError("certificate verify failed"), "certificate verify failed"),
+        (TimeoutError("timed out"), "could not be reached: timed out"),
+        (b"<html>", "not JSON"),
+        (b"{}", "answered and named no commit"),
+    ],
+    ids=["refused", "tls", "timeout", "html", "no-sha"],
+)
+def test_an_unpinned_lock_gives_the_real_reason(tmp_path, monkeypatch, answer, said):
+    """Every failure used to read as "the model index returned no revision"."""
+
+    def urlopen(req, timeout=0):
+        assert ":" not in req.full_url.partition("/api/models/")[2], "asked for a file's name"
+        if isinstance(answer, Exception):
+            raise answer
+        return io.BytesIO(answer)
+
+    monkeypatch.setattr(urllib.request, "urlopen", urlopen)
+    b = build(tmp_path=tmp_path, revision=box.hf_revision)
+    assert not any(w.pinned for w in b.weights)
+    assert all(said in w.unpinned_reason for w in b.weights), b.weights[0].unpinned_reason
+
+
+def test_a_gguf_is_fetched_by_its_repo_and_its_precision(tmp_path):
+    """`huggingface-cli download org/name:Q8_0` is not a command that works."""
+    w = box.Weight("org/name-GGUF:Q8_0", SHA, ("metal",))
+    text = box._lock(catalog.get(MODEL), "2026-12-25", [w])
+    assert "download org/name-GGUF --include '*Q8_0*' --revision" in text
+    assert "https://huggingface.co/org/name-GGUF\n" in text.replace('"', "")

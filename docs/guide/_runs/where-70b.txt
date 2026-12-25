@@ -1,0 +1,65 @@
+$ onpar where llama-3.3-70b --context 32k
+
+
+  Llama 3.3 70B · 70.6B · Llama 3.3 !
+  at 32,768 context, concurrency 1
+
+  hardware                  engine     quant     total  ~tok/s    $/hr   $/Mtok
+  -----------------------------------------------------------------------------
+  AMD MI300X 192 GB         vllm       fp16     153.5G      25    2.50    27.65
+  NVIDIA B200 192 GB        vllm       fp16     153.5G      53    5.50    29.02
+  4× NVIDIA H100            vllm       fp16     153.5G      78   11.60    41.17
+  TPU v5p (4 chips)         vllm-tpu   fp16     153.5G      47   16.80   100.33
+  TPU v6e Trillium (8 chip  vllm-tpu   fp16     153.5G      54   21.60   111.22
+  8× NVIDIA H200            vllm       fp16     153.5G     220   28.80    36.44
+  Apple M3 Ultra 512 GB     llama.cpp  q8        82.5G       7       -        - slow
+  Apple M4 Max 128 GB       llama.cpp  q8        82.5G       5       -        - slow
+  AMD Ryzen AI Max+ 395 12  llama.cpp  q8        82.5G       2       -        - slow
+
+  WILL NOT RUN
+  NVIDIA L4                 weights alone need 132 GB at fp16, 22 GB usable
+  NVIDIA RTX 4090           weights alone need 132 GB at fp16, 22 GB usable
+  NVIDIA RTX 5090           weights alone need 132 GB at fp16, 29 GB usable
+  NVIDIA L40S               weights alone need 132 GB at fp16, 43 GB usable
+  NVIDIA A100 40 GB         weights alone need 132 GB at fp16, 36 GB usable
+  NVIDIA A100 80 GB         weights alone need 132 GB at fp16, 72 GB usable; fits at q4 with --engine llama.cpp
+  NVIDIA H100 80 GB SXM     weights alone need 132 GB at fp16, 72 GB usable; fits at q4 with --engine llama.cpp
+  NVIDIA H200 141 GB        weights alone need 132 GB at fp16, 127 GB usable; fits at q8 with --engine llama.cpp
+  2× NVIDIA H100            short by 9.5 GB — weights fit, but KV at 32,768 ctx x1 does not; fits at q8 with --engine llama.cpp
+  TPU v5e (8 chips)         weights alone need 132 GB at fp16, 115 GB usable
+  CPU only (64 GB DDR5)     short by 6.6 GB — weights fit, but KV at 32,768 ctx x1 does not
+  Apple M4 Pro 48 GB        weights alone need 37 GB at q4, 36 GB usable
+  NVIDIA RTX 3060 12 GB     weights alone need 132 GB at fp16, 11 GB usable
+  NVIDIA RTX 3090           weights alone need 132 GB at fp16, 22 GB usable
+  NVIDIA RTX 4060 Ti 16 GB  weights alone need 132 GB at fp16, 14 GB usable
+  NVIDIA RTX 4070 Ti Super  weights alone need 132 GB at fp16, 14 GB usable
+  NVIDIA RTX 4080 Super     weights alone need 132 GB at fp16, 14 GB usable
+  NVIDIA RTX 5070 Ti        weights alone need 132 GB at fp16, 14 GB usable
+  NVIDIA RTX 5080           weights alone need 132 GB at fp16, 14 GB usable
+  AMD Radeon RX 7900 XTX    weights alone need 37 GB at q4, 22 GB usable
+  AMD Radeon RX 9070 XT     weights alone need 37 GB at q4, 14 GB usable
+  Intel Arc A770 16 GB      weights alone need 37 GB at q4, 14 GB usable
+  Intel Arc B580            weights alone need 37 GB at q4, 11 GB usable
+  Apple M1 16 GB            weights alone need 37 GB at q4, 12 GB usable
+  Apple M1 Pro 16 GB        weights alone need 37 GB at q4, 12 GB usable
+  Apple M1 Max 64 GB        short by 3.4 GB — weights fit, but KV at 32,768 ctx x1 does not
+  Apple M2 16 GB            weights alone need 37 GB at q4, 12 GB usable
+  Apple M2 Pro 32 GB        weights alone need 37 GB at q4, 24 GB usable
+  Apple M2 Max 64 GB        short by 3.4 GB — weights fit, but KV at 32,768 ctx x1 does not
+  Apple M3 16 GB            weights alone need 37 GB at q4, 12 GB usable
+  Apple M3 Pro 36 GB        weights alone need 37 GB at q4, 27 GB usable
+  Apple M3 Max 48 GB        weights alone need 37 GB at q4, 36 GB usable
+  Apple M4 16 GB            weights alone need 37 GB at q4, 12 GB usable
+  Apple M4 Pro 24 GB        weights alone need 37 GB at q4, 18 GB usable
+  Apple M4 Max 36 GB        weights alone need 37 GB at q4, 27 GB usable
+  Apple M4 Max 64 GB        short by 3.4 GB — weights fit, but KV at 32,768 ctx x1 does not
+  NVIDIA DGX Spark          weights alone need 132 GB at fp16, 96 GB usable; fits at q8 with --engine llama.cpp
+  NVIDIA Jetson AGX Orin 6  weights alone need 132 GB at fp16, 48 GB usable
+  Snapdragon X Elite 32 GB  weights alone need 37 GB at q4, 22 GB usable
+
+  $/Mtok assumes the machine is busy at the requested concurrency;
+  a box at 10% utilisation costs about ten times this per token.
+  Throughput figures are roofline estimates, not measurements.
+
+
+# recorded 2026-12-25 on M4 Max · 128 GB · onpar 1.8.0, from the source of this branch
