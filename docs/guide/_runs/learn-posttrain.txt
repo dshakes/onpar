@@ -1,0 +1,29 @@
+$ python3 tools/learn_sdk.py posttrain
+
+made-up scores, out of 1,000 each, against a 90% bar:
+  format 860, summarise 770, reason 400
+
+LEAVE ON THE INCUMBENT:
+  · reason — 50% below the bar. That is a different capability level, not a calibration problem — training will not bridge it, and saying so is worth more than selling the attempt
+
+WORTH TRAINING:
+prompt · format · 20 examples
+  source: the failing captures themselves — read 20 of them
+  1. read the 20 worst-scoring captured pairs for this cluster before writing any training config
+  2. a gap this small is usually a missing instruction or an output-format mismatch, not a capability gap
+  3. re-prove after the prompt change; it is free and reversible, which no training run is
+  risks:
+    · none worth the word — this is the reversible option, and it spends reading time rather than a GPU budget
+lora · summarise · 3,000 examples
+  source: captured traffic for this cluster — the prompt your users sent and the answer your-paid-model gave. Already redacted, already clustered.
+  1. export the 3,000 captured pairs for this cluster only — training on clusters that already pass spends money to move a number that is already above the bar
+  2. hold back 20% as a test split, sampled by the same clustering so the split is in-distribution rather than random
+  3. LoRA at rank 16 on the candidate base; a full fine-tune is rarely warranted for a single task shape and is far harder to roll back
+  4. serve the adapter alongside the base model — one set of weights, many adapters, so the other clusters are untouched
+  5. re-prove against the SAME eval set. A new eval set would make the before and after incomparable, which is the commonest way a fine-tune appears to work
+  risks:
+    · the gap is 13%; distillation closes gaps of this size often, not always. Budget for the possibility that it does not
+    · the adapter learns the incumbent's failures too — captured output is not ground truth, it is what the expensive model happened to say
+    · an adapter trained on today's traffic decays as traffic drifts; the guard's traffic-drift check applies to it as much as to the receipt
+
+# recorded 2026-12-25 on M4 Max · 128 GB · onpar 1.8.0, from the source of this branch
