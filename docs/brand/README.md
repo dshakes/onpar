@@ -2,8 +2,8 @@
 
 ![onpar](../assets/brand/logo-banner.svg)
 
-A graphics card with a mind: an open model living on hardware you own. One eye is violet for the
-model you pay for, one is green for the open one, and they are the same size and level: on par.
+A mind made of memory: a brain cut into level sheets of silicon. One half is violet for the model
+you pay for, one is green for the open one. They have the same shape and the same height: on par.
 
 Everything here is generated. Change the script and run it again. Do not edit a file by hand.
 
@@ -13,12 +13,12 @@ python3 tools/illustrations.py               # the drawings below
 python3 tools/diagrams.py                    # the diagrams and the social card
 ```
 
-To change the logo, name any concept from [round three](concepts3.md) or [round two](concepts.md).
+To change the logo, name any concept from round [four](concepts4.md), [three](concepts3.md) or [two](concepts.md).
 To change the colours, name one of the [three palettes](palettes.md). One command applies it to
 every file, the site and the app:
 
 ```bash
-python3 tools/brand.py --concept cortex --raster
+python3 tools/brand.py --concept gyrus --raster
 python3 tools/brand.py --palette ledger --raster
 ```
 
@@ -30,7 +30,7 @@ python3 tools/brand.py --palette ledger --raster
 |---|---|
 | `logo-banner.svg` | the README header, animated |
 | `logo-hero.svg`, `logo-hero.gif` | the large animated one: requests go in, tokens come out |
-| `logo-animated.svg`, `-on-dark` | the mark with the name; it looks about, blinks and nods |
+| `logo-animated.svg`, `-on-dark` | the mark with the name; the two halves open, light climbs them, they close level |
 | `mark-animated.svg` | the mark alone, animated, for dark pages; `mark-animated-on-light.svg` for light |
 | `logo.gif` | where an SVG is not accepted |
 | `mark.svg`, `-on-dark`, `-mono-black`, `-mono-white` | the still mark |
@@ -42,16 +42,18 @@ A reader who asks for reduced motion gets the finished mark, still. The GIF cann
 prefer the SVG.
 
 Leave a quarter of its width clear around the mark. Do not recolour it, tilt it, flip it or set
-it on a photograph. Do not give it a mouth, arms or speech: it is a graphics card. From 64 px up use
-`mark.svg`. Below that use `favicon.svg` or the lockup, which are drawn for small sizes.
+it on a photograph. Do not colour the two halves the same, except when the whole mark is one colour, and do not make
+one half taller. From 64 px up use `mark.svg`. Below that use `favicon.svg` or the lockup, which are
+drawn for small sizes. In the name, the letter o has the same gap down its middle as the mark. That
+belongs to the logo; in text, write onpar as usual.
 
 In the app the mark is also the status light:
 
 | State | It |
 |---|---|
 | nothing happening | is still |
-| working | spins its fans, and the connector lights in turn |
-| just finished | closes its eyes, smiles and nods, once |
+| working | sends light up through the sheets, and each rises a little as it passes |
+| just finished | opens once, settles level, and the line between the halves lights |
 
 With reduced motion it is still in every state, and the words beside it say the same thing.
 
@@ -60,8 +62,8 @@ and an open half with one outline, which is the comparison the product makes.
 
 ## How we depict the product
 
-**Logo.** The product in one figure. The card is your hardware, the brain is the open model that
-now lives on it, and the two eyes are the comparison: paid and open, the same size.
+**Logo.** The product in one figure. The sheets are memory, which is what decides the model you can
+run. The brain is the model. The two halves are the comparison: paid and open, level.
 
 **Landing scene.** The same story with the lid off. Requests come in as grey blocks, two graphics
 cards sit on a board, the memory cells beside them fill as the model takes up room, and green tokens leave. The

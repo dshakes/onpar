@@ -66,7 +66,7 @@ HUB_OVERRIDES = ("HF_ENDPOINT", "MODEL_ENDPOINT")
 #: How each engine writes its own name.
 ENGINE_NAMES = {"mlx": "MLX", "vllm": "vLLM", "sglang": "SGLang", "ollama": "Ollama"}
 
-#: `onpar advise`, for someone who does not run servers. The exact sentence is one switch away.
+#: `onpar advise`, for someone who does not run servers. The exact one is a press away.
 PLAIN_ADVICE = {
     "measure-prefix-sharing": "If your prompts all start with the same text, measure how much. "
     "That text can be read once instead of every time.",
@@ -1457,7 +1457,7 @@ def _settings_path() -> Path:
 
 
 def technical() -> bool:
-    """Whether this person asked for technical wording. Plain until they do."""
+    """Whether this person asked to see the agents' working. Hidden until they do."""
     try:
         doc = json.loads(_settings_path().read_text(encoding="utf-8"))
         return doc["technical"] is True
@@ -1466,7 +1466,8 @@ def technical() -> bool:
 
 
 def set_technical(body: dict[str, Any]) -> dict[str, bool]:
-    """Remember the wording. On disk, not in the page: the window's port changes each launch."""
+    """Remember whether to show the working. On disk, not in the page:
+    the window's port changes each launch."""
     from .atomicio import atomic_write_json
 
     want = body.get("technical")

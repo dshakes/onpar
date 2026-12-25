@@ -249,10 +249,22 @@ def test_every_everyday_choice_and_agent_has_an_icon():
         assert re.search(rf"\b{name}: \['[a-z]+', '", JS), name
 
 
-def test_both_wordings_are_written_and_the_switch_says_which(page):
-    assert ":root:not([data-words=technical]) .tech-only,[data-words=technical] .plain-only" in CSS
-    pressed = {e.attrs["id"] for e in page if "aria-pressed" in e.attrs}
-    assert pressed == {"plain", "technical"}
+def test_the_working_is_one_button_beside_what_it_changes(page):
+    """It was a Plain / Technical switch in the corner of every screen. On seven of the
+    nine measured it changed nothing or nearly nothing, so it sits with the plan now."""
+    assert ":root:not([data-words=technical]) .tech-only{display:none" in CSS
+    [button] = [e for e in page if "aria-pressed" in e.attrs]
+    assert button.attrs["id"] == "technical" and button.text == "Show the working"
+    assert "crew" in {a.attrs.get("id") for a in button.up}, "it is away from the agents"
+    # Showing it adds to the plain words and never takes them away.
+    assert "plain-only" not in CSS + JS
+    # Only the agents, the plan and the refusal have working to show; it stays out of the rest.
+    lines = [ln for ln in JS.splitlines() if "tech-only" in ln]
+    assert len(lines) == 5
+    # The change is said, not only shown, and it is kept.
+    assert "$('crew-said').textContent = on ? 'The working is shown" in JS
+    assert "post('/api/wording', {technical: on})" in JS
+    assert '"/api/wording"' in Path(ui.__file__).read_text()
     from onpar import advise
 
     source = Path(advise.__file__).read_text().split("def reconcile", 1)[0]

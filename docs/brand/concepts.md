@@ -1,7 +1,7 @@
 # Eight logo concepts, round two
 
 This round was not chosen: it was abstract, and none of it showed the product. The current logo
-is from [round three](concepts3.md). These eight still work and can still be applied.
+is from [round four](concepts4.md). These eight still work and can still be applied.
 
 ![Every concept at every size](concepts.png)
 

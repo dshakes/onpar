@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en" data-mode="plain">
+<html lang="en">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
@@ -16,8 +16,8 @@
 <meta name="twitter:card" content="summary_large_image">
 <link rel="icon" href="assets/brand/favicon.svg" type="image/svg+xml">
 <link rel="preload" href="assets/fonts/Geist-Variable.woff2" as="font" type="font/woff2" crossorigin>
-<!-- Before first paint: a saved theme or reading mode must not flash the other one. -->
-<script>try{const d=document.documentElement;d.classList.add('js');const t=localStorage.getItem('onpar-theme');if(t)d.dataset.theme=t;const m=localStorage.getItem('onpar-mode');if(m)d.dataset.mode=m}catch{}</script>
+<!-- Before first paint: a saved theme must not flash the other one. -->
+<script>try{const d=document.documentElement;d.classList.add('js');const t=localStorage.getItem('onpar-theme');if(t)d.dataset.theme=t;}catch{}</script>
 <link rel="stylesheet" href="assets/brand/tokens.css">
 <link rel="stylesheet" href="assets/illus.css">
 <link rel="stylesheet" href="assets/site.css">
@@ -47,9 +47,6 @@
       <a href="docs/">Docs</a>
       <a href="https://github.com/dshakes/onpar">GitHub</a>
     </nav>
-    <div class="mode" role="group" aria-label="Reading mode">
-      <button type="button" data-set-mode="plain" aria-pressed="true">Plain</button><button type="button" data-set-mode="tech" aria-pressed="false">Technical</button>
-    </div>
     <button class="find" id="find" type="button" aria-haspopup="dialog" hidden><svg viewBox="0 0 20 20" width="16" height="16" aria-hidden="true"><circle cx="8.5" cy="8.5" r="5.5" fill="none" stroke="currentColor" stroke-width="2"/><path d="M13 13l5 5" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg><span class="sr">Search and commands</span><kbd aria-hidden="true">⌘K</kbd></button>
     <button class="theme" id="theme" type="button" aria-label="Switch between light and dark">
       <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><circle cx="12" cy="12" r="8" fill="none" stroke="currentColor" stroke-width="2"/><path d="M12 4a8 8 0 0 1 0 16z" fill="currentColor"/></svg>
@@ -67,8 +64,7 @@
     <picture><source media="(prefers-reduced-motion:reduce)" srcset="assets/brand/mark.svg"><img class="mark for-light" src="assets/brand/mark-animated-on-light.svg" alt="" width="84" height="84"></picture>
     <h1><span>Run your own AI.</span> <span>Prove it&rsquo;s on par.</span></h1>
     <p class="lead">onpar finds an open AI model your computer can run, sets it up, and tests it against your paid one.</p>
-    <div class="cmd big p"><code>pip install onpar &amp;&amp; onpar</code><button class="copy" type="button" data-c="pip install onpar &amp;&amp; onpar" hidden>Copy</button></div>
-    <div class="cmd big t"><code>uvx --from onpar onpar fit</code><button class="copy" type="button" data-c="uvx --from onpar onpar fit" hidden>Copy</button></div>
+    <div class="cmd big"><code>pip install onpar &amp;&amp; onpar</code><button class="copy" type="button" data-c="pip install onpar &amp;&amp; onpar" hidden>Copy</button></div>
     <p class="beta"><b>Beta</b> 1.9.0. Open source. No telemetry.</p>
     <p class="small"><a href="demos/">Watch demos</a> <span aria-hidden="true">·</span> <a href="trust/">Check every claim</a></p>
   </div>
@@ -84,10 +80,10 @@
     <div class="rail" id="rail">
       <svg class="wires" aria-hidden="true"></svg>
       <ol>
-        <li data-agent="profiler"><span class="orb"><svg class="ill" aria-hidden="true"><use href="#i-profiler"/></svg></span><b>Profiler</b><small class="t">reads your goal</small></li>
-        <li data-agent="scout"><span class="orb"><svg class="ill" aria-hidden="true"><use href="#i-scout"/></svg></span><b>Scout</b><small class="t">finds a model</small></li>
-        <li data-agent="tuner"><span class="orb"><svg class="ill" aria-hidden="true"><use href="#i-tuner"/></svg></span><b>Tuner</b><small class="t">sets it up</small></li>
-        <li data-agent="critic"><span class="orb"><svg class="ill" aria-hidden="true"><use href="#i-critic"/></svg></span><b>Critic</b><small class="t">looks for holes</small></li>
+        <li data-agent="profiler"><span class="orb"><svg class="ill" aria-hidden="true"><use href="#i-profiler"/></svg></span><b>Profiler</b></li>
+        <li data-agent="scout"><span class="orb"><svg class="ill" aria-hidden="true"><use href="#i-scout"/></svg></span><b>Scout</b></li>
+        <li data-agent="tuner"><span class="orb"><svg class="ill" aria-hidden="true"><use href="#i-tuner"/></svg></span><b>Tuner</b></li>
+        <li data-agent="critic"><span class="orb"><svg class="ill" aria-hidden="true"><use href="#i-critic"/></svg></span><b>Critic</b></li>
       </ol>
     </div>
     <div class="stage" id="stage"></div>
@@ -117,7 +113,7 @@
 <section class="wrap" id="get">
   <h2>What you&nbsp;get.</h2>
   <!-- gen:bento -->
-<ul class="bento"><li class="wide"><a class="tile glow" href="#memory"><h3>Know it fits first</h3><div class="b-mem" data-steps="[[1,13.8,0.8,2.6],[2,13.8,1.5,2.6],[4,13.8,3.1,2.6],[8,13.8,6.1,2.6],[16,13.8,12.2,2.6],[32,13.8,24.5,2.6]]" data-usable="28.8" data-top="40.9"><div class="b-bar"><i class="w" style="width:33.7%"></i><i class="k" style="width:29.8%"></i><i class="o" style="width:6.4%"></i><s style="left:70.4%"></s></div><p><b>16 at once</b> <span>28.6 of 28.8 GB</span></p></div><small>gpt-oss 20B on RTX 5090</small></a></li><li class="wide"><a class="tile glow" href="#proof"><h3>Proof that tightens</h3><div class="b-proof" data-steps="[[5,57],[10,72],[20,84],[40,91],[80,95],[160,98]]" data-bar="90"><div class="b-line"><i style="left:91%"></i><s style="left:90%"></s></div><p><b>40 of 40 right</b> <span>at least 91%</span></p></div><small class="t">95% interval, 90% bar</small></a></li><li class=""><a class="tile glow" href="learn/#agents"><h3>Four agents, one plan</h3><div class="b-crew"><svg class="ill" aria-hidden="true"><use href="#i-profiler"/></svg><svg class="ill" aria-hidden="true"><use href="#i-scout"/></svg><svg class="ill" aria-hidden="true"><use href="#i-tuner"/></svg><svg class="ill" aria-hidden="true"><use href="#i-critic"/></svg><em></em></div></a></li><li class=""><a class="tile glow" href="#stop-move"><h3>Move gradually</h3><div class="b-dial" data-steps="[0,5,25,50,100]"><svg viewBox="0 0 140 84" aria-hidden="true"><path class="d on" pathLength="100" d="M14 70A56 56 0 0 1 126 70" stroke-dasharray="3.5 200" stroke-dashoffset="0"/><path class="d on" pathLength="100" d="M14 70A56 56 0 0 1 126 70" stroke-dasharray="18.5 200" stroke-dashoffset="-5"/><path class="d on" pathLength="100" d="M14 70A56 56 0 0 1 126 70" stroke-dasharray="23.5 200" stroke-dashoffset="-25"/><path class="d" pathLength="100" d="M14 70A56 56 0 0 1 126 70" stroke-dasharray="48.5 200" stroke-dashoffset="-50"/><path class="n" d="M70 70V26"/><circle cx="70" cy="70" r="6"/></svg><b>25%</b></div></a></li><li class=""><a class="tile glow" href="#install"><h3>Stays on your machine</h3><div class="b-home"><svg class="ill" aria-hidden="true"><use href="#i-laptop"/></svg><em></em><em></em><em></em></div></a></li></ul>
+<ul class="bento"><li class="wide"><a class="tile glow" href="#memory"><h3>Know it fits first</h3><div class="b-mem" data-steps="[[1,13.8,0.8,2.6],[2,13.8,1.5,2.6],[4,13.8,3.1,2.6],[8,13.8,6.1,2.6],[16,13.8,12.2,2.6],[32,13.8,24.5,2.6]]" data-usable="28.8" data-top="40.9"><div class="b-bar"><i class="w" style="width:33.7%"></i><i class="k" style="width:29.8%"></i><i class="o" style="width:6.4%"></i><s style="left:70.4%"></s></div><p><b>16 at once</b> <span>28.6 of 28.8 GB</span></p></div><small>gpt-oss 20B on RTX 5090</small></a></li><li class="wide"><a class="tile glow" href="#proof"><h3>Proof that tightens</h3><div class="b-proof" data-steps="[[5,57],[10,72],[20,84],[40,91],[80,95],[160,98]]" data-bar="90"><div class="b-line"><i style="left:91%"></i><s style="left:90%"></s></div><p><b>40 of 40 right</b> <span>at least 91%</span></p></div><small>95% interval, 90% bar</small></a></li><li class=""><a class="tile glow" href="learn/#agents"><h3>Four agents, one plan</h3><div class="b-crew"><svg class="ill" aria-hidden="true"><use href="#i-profiler"/></svg><svg class="ill" aria-hidden="true"><use href="#i-scout"/></svg><svg class="ill" aria-hidden="true"><use href="#i-tuner"/></svg><svg class="ill" aria-hidden="true"><use href="#i-critic"/></svg><em></em></div></a></li><li class=""><a class="tile glow" href="#stop-move"><h3>Move gradually</h3><div class="b-dial" data-steps="[0,5,25,50,100]"><svg viewBox="0 0 140 84" aria-hidden="true"><path class="d on" pathLength="100" d="M14 70A56 56 0 0 1 126 70" stroke-dasharray="3.5 200" stroke-dashoffset="0"/><path class="d on" pathLength="100" d="M14 70A56 56 0 0 1 126 70" stroke-dasharray="18.5 200" stroke-dashoffset="-5"/><path class="d on" pathLength="100" d="M14 70A56 56 0 0 1 126 70" stroke-dasharray="23.5 200" stroke-dashoffset="-25"/><path class="d" pathLength="100" d="M14 70A56 56 0 0 1 126 70" stroke-dasharray="48.5 200" stroke-dashoffset="-50"/><path class="n" d="M70 70V26"/><circle cx="70" cy="70" r="6"/></svg><b>25%</b></div></a></li><li class=""><a class="tile glow" href="#install"><h3>Stays on your machine</h3><div class="b-home"><svg class="ill" aria-hidden="true"><use href="#i-laptop"/></svg><em></em><em></em><em></em></div></a></li></ul>
 <!-- /gen:bento -->
 </section>
 
@@ -129,57 +125,57 @@
     <ol class="stops">
       <li id="stop-capture"><button type="button" class="node"><svg class="ill" aria-hidden="true"><use href="#i-capture"/></svg><span>Capture</span></button>
         <div class="panel"><div><h3>Capture</h3>
-          <p class="p">Keep a copy of your requests. Emails, phone and card numbers it recognises are struck out first.</p>
-          <p class="t">A gateway records traffic while you run it. Redaction happens before the write and fails closed. <a href="docs/adr/0015-in-the-path-only-while-migrating/">Why it leaves your path</a></p>
-          <div class="cmd t"><code>onpar observe --upstream https://api.openai.com/v1</code></div></div>
+          <p>Keep a copy of your requests. Emails, phone and card numbers it recognises are struck out first.</p>
+          <details class="how"><summary>In detail</summary><p>A gateway records traffic while you run it. Redaction happens before the write and fails closed. <a href="docs/adr/0015-in-the-path-only-while-migrating/">Why it leaves your path</a></p>
+          <div class="cmd"><code>onpar observe --upstream https://api.openai.com/v1</code></div></details></div>
           <div class="pics"><!-- gen:stop-capture -->
 <button type="button" class="zoom" aria-label="Enlarge the recorded output"><img src="assets/shots/term-observe.svg" alt="Start-up of the capture gateway. No request was sent in this recording." width="799" height="196" loading="lazy"></button>
 <!-- /gen:stop-capture --></div></div></li>
       <li id="stop-sort"><button type="button" class="node"><svg class="ill" aria-hidden="true"><use href="#i-sort"/></svg><span>Sort</span></button>
         <div class="panel"><div><h3>Sort by task</h3>
-          <p class="p">Similar requests are grouped, so each kind of work is judged separately.</p>
-          <p class="t">Captures become task shapes, and each shape becomes a sampled eval set.</p>
-          <div class="cmd t"><code>onpar distill --out evalset.json</code></div></div>
+          <p>Similar requests are grouped, so each kind of work is judged separately.</p>
+          <details class="how"><summary>In detail</summary><p>Captures become task shapes, and each shape becomes a sampled eval set.</p>
+          <div class="cmd"><code>onpar distill --out evalset.json</code></div></details></div>
           <div class="pics"><!-- gen:stop-sort -->
 <button type="button" class="zoom" aria-label="Enlarge the recorded output"><img src="assets/shots/term-distill.svg" alt="197 requests from a script that imitates a support product, sorted into 7 tasks." width="768" height="376" loading="lazy"></button>
 <!-- /gen:stop-sort --></div></div></li>
       <li id="stop-size"><button type="button" class="node"><svg class="ill" aria-hidden="true"><use href="#i-size"/></svg><span>Size</span></button>
         <div class="panel"><div><h3>Size</h3>
-          <p class="p">Work out which models fit in your computer&rsquo;s memory before downloading anything.</p>
-          <p class="t">Weights, KV cache and overhead against usable memory, at your context and concurrency. <a href="docs/adr/0031-weights-are-sized-at-the-precision-the-engine-loads/">How weights are counted</a></p>
-          <div class="cmd t"><code>onpar fit --explain qwen3-30b-a3b --context 32k --concurrency 8</code></div></div>
+          <p>Work out which models fit in your computer&rsquo;s memory before downloading anything.</p>
+          <details class="how"><summary>In detail</summary><p>Weights, KV cache and overhead against usable memory, at your context and concurrency. <a href="docs/adr/0031-weights-are-sized-at-the-precision-the-engine-loads/">How weights are counted</a></p>
+          <div class="cmd"><code>onpar fit --explain qwen3-30b-a3b --context 32k --concurrency 8</code></div></details></div>
           <div class="pics"><!-- gen:stop-size -->
 <button type="button" class="zoom" aria-label="Enlarge the recorded output"><img src="assets/shots/term-explain.svg" alt="Every figure can be opened up and checked by hand." width="689" height="356" loading="lazy"></button><button type="button" class="zoom" aria-label="Enlarge the app screen"><img src="assets/shots/app-explore-dark.png" alt="Every model onpar knows, sized for this computer." width="1440" height="900" loading="lazy"></button>
 <!-- /gen:stop-size --></div></div></li>
       <li id="stop-run"><button type="button" class="node"><svg class="ill" aria-hidden="true"><use href="#i-run"/></svg><span>Run</span></button>
         <div class="panel"><div><h3>Run</h3>
-          <p class="p">Start the model with the right engine for your machine. Your existing app can talk to it.</p>
-          <p class="t">onpar writes the engine&rsquo;s native command and starts it. The endpoint speaks the OpenAI API.</p>
-          <div class="cmd t"><code>onpar run qwen3-30b-a3b --structured-output --dry-run</code></div></div>
+          <p>Start the model with the right engine for your machine. Your existing app can talk to it.</p>
+          <details class="how"><summary>In detail</summary><p>onpar writes the engine&rsquo;s native command and starts it. The endpoint speaks the OpenAI API.</p>
+          <div class="cmd"><code>onpar run qwen3-30b-a3b --structured-output --dry-run</code></div></details></div>
           <div class="pics"><!-- gen:stop-run -->
 <button type="button" class="zoom" aria-label="Enlarge the recorded output"><img src="assets/shots/term-run.svg" alt="What onpar would start. It is the engine&#x27;s own command and runs without onpar." width="799" height="296" loading="lazy"></button><button type="button" class="zoom" aria-label="Enlarge the app screen"><img src="assets/shots/app-deploy-dark.png" alt="One model running, and the memory it takes." width="1440" height="900" loading="lazy"></button>
 <!-- /gen:stop-run --></div></div></li>
       <li id="stop-prove"><button type="button" class="node"><svg class="ill" aria-hidden="true"><use href="#i-prove"/></svg><span>Prove</span></button>
         <div class="panel"><div><h3>Prove</h3>
-          <p class="p">Ask the open model your own past questions and compare its answers with the paid model&rsquo;s.</p>
-          <p class="t">A task passes only when its whole 95% interval clears the bar. The result is a receipt you can check again.</p>
-          <div class="cmd t"><code>onpar prove evalset.json --candidate-endpoint http://127.0.0.1:8001/v1 --out receipt.json</code></div></div>
+          <p>Ask the open model your own past questions and compare its answers with the paid model&rsquo;s.</p>
+          <details class="how"><summary>In detail</summary><p>A task passes only when its whole 95% interval clears the bar. The result is a receipt you can check again.</p>
+          <div class="cmd"><code>onpar prove evalset.json --candidate-endpoint http://127.0.0.1:8001/v1 --out receipt.json</code></div></details></div>
           <div class="pics"><!-- gen:stop-prove -->
 <button type="button" class="zoom" aria-label="Enlarge the recorded output"><img src="assets/shots/term-receipt.svg" alt="One of seven tasks cleared the bar, so one fifth of the traffic may move." width="673" height="236" loading="lazy"></button>
 <!-- /gen:stop-prove --></div></div></li>
       <li id="stop-move"><button type="button" class="node"><svg class="ill" aria-hidden="true"><use href="#i-gateway"/></svg><span>Move</span></button>
         <div class="panel"><div><h3>Move gradually</h3>
-          <p class="p">First the open model answers in the background. Then it takes a small share, and a person approves every increase.</p>
-          <p class="t">Shadow, then 5%, 25%, 50% and all. An advance has to clear a threshold that accounts for repeated looks.</p>
-          <div class="cmd t"><code>onpar migrate --status</code></div></div>
+          <p>First the open model answers in the background. Then it takes a small share, and a person approves every increase.</p>
+          <details class="how"><summary>In detail</summary><p>Shadow, then 5%, 25%, 50% and all. An advance has to clear a threshold that accounts for repeated looks.</p>
+          <div class="cmd"><code>onpar migrate --status</code></div></details></div>
           <div class="pics"><!-- gen:stop-move -->
 <button type="button" class="zoom" aria-label="Enlarge the recorded output"><img src="assets/shots/term-hold.svg" alt="A real migration attempt. It has held at every look so far." width="705" height="296" loading="lazy"></button>
 <!-- /gen:stop-move --></div></div></li>
       <li id="stop-guard"><button type="button" class="node"><svg class="ill" aria-hidden="true"><use href="#i-guard"/></svg><span>Guard</span></button>
         <div class="panel"><div><h3>Guard</h3>
-          <p class="p">If the open model starts failing or slows down, traffic goes back to the paid one by itself.</p>
-          <p class="t">The gateway rolls back on its own error rate and latency. A drop in answer quality is proposed to a person. <a href="docs/adr/0030-the-gateway-rolls-back-on-its-own-health-and-nothing-else/">The rule</a></p>
-          <div class="cmd t"><code>onpar guard receipt.json</code></div></div>
+          <p>If the open model starts failing or slows down, traffic goes back to the paid one by itself.</p>
+          <details class="how"><summary>In detail</summary><p>The gateway rolls back on its own error rate and latency. A drop in answer quality is proposed to a person. <a href="docs/adr/0030-the-gateway-rolls-back-on-its-own-health-and-nothing-else/">The rule</a></p>
+          <div class="cmd"><code>onpar guard receipt.json</code></div></details></div>
           <div class="pics"><!-- gen:stop-guard -->
 <button type="button" class="zoom" aria-label="Enlarge the recorded output"><img src="assets/shots/term-guard.svg" alt="The guard re-checks a receipt after the model or the engine changes." width="516" height="116" loading="lazy"></button>
 <!-- /gen:stop-guard --></div></div></li>
@@ -194,9 +190,9 @@
     <form class="dials">
       <label>Machine<select id="m-machine"></select></label>
       <label>Model<select id="m-model"></select></label>
-      <fieldset><legend><span class="p">Detail kept</span><span class="t">Precision</span></legend><div class="seg" id="m-quant"></div></fieldset>
-      <label><span class="row"><span class="p">Conversation length</span><span class="t">Context</span><output id="o-ctx"></output></span><input type="range" id="m-ctx" min="0" max="5" value="3"></label>
-      <label><span class="row"><span class="p">People at once</span><span class="t">Concurrency</span><output id="o-conc"></output></span><input type="range" id="m-conc" min="0" max="5" value="3"></label>
+      <fieldset><legend>Detail kept</legend><div class="seg" id="m-quant"></div></fieldset>
+      <label><span class="row"><span>Conversation length</span><output id="o-ctx"></output></span><input type="range" id="m-ctx" min="0" max="5" value="3"></label>
+      <label><span class="row"><span>People at once</span><output id="o-conc"></output></span><input type="range" id="m-conc" min="0" max="5" value="3"></label>
     </form>
     <div class="tank"><noscript><img src="assets/edu-memory.svg" alt="How weights, conversation memory and overhead share a machine's memory" width="900" height="420"></noscript></div>
   </div>
@@ -209,8 +205,7 @@
     <div class="move">
       <svg id="cells" role="img" aria-label="Of every 100 requests, 20 may move to the open model and 80 stay on the paid one"></svg>
       <p><b class="ok-t"><span data-count="20">20</span>%</b> may move. The rest <b class="v-t">stays paid</b> until proven.</p>
-      <p class="p small">Scripted test, 197 requests (one typed by hand). <a href="https://github.com/dshakes/onpar/blob/main/docs/guide/_runs/prove.txt">See the run</a></p>
-      <p class="t small">197 requests, 196 from a script that imitates a support product and one typed by hand, 2026-12-25, M4 Max. The one pass would not survive a correction for testing seven tasks. <a href="https://github.com/dshakes/onpar/blob/main/docs/guide/_runs/prove.txt">Whole run</a></p>
+      <p class="small">Scripted test, 197 requests (one typed by hand), 2026-12-25. The one pass would not survive a correction for testing seven tasks. <a href="https://github.com/dshakes/onpar/blob/main/docs/guide/_runs/prove.txt">See the run</a></p>
     </div>
   </div>
 </section>
@@ -235,14 +230,17 @@
 </section>
 
 <section class="wrap" id="hardware">
-  <h2>Your machine<span class="t">, its&nbsp;engine</span>.</h2>
+  <h2>Your&nbsp;machine.</h2>
   <!-- gen:machines -->
 <div class="hw-big"><a class="hw-run" href="https://github.com/dshakes/onpar/blob/main/docs/guide/_runs/aws-second-run-2026-12-25/57-iw.txt"><svg class="ill" aria-hidden="true"><use href="#i-chip"/></svg><b>NVIDIA L4</b><span class="ok">Ran<span class="sr"> on it: gpt-oss 20B through the operator</span></span></a><a class="hw-run" href="https://github.com/dshakes/onpar/blob/main/docs/guide/_runs/aws-l40s-2026-12-25/00-nvidia-smi.txt"><svg class="ill" aria-hidden="true"><use href="#i-chip"/></svg><b>NVIDIA L40S</b><span class="ok">Ran<span class="sr"> on it: vLLM and SGLang load tests</span></span></a><a class="hw-run" href="https://github.com/dshakes/onpar/blob/main/docs/guide/_runs/fit.txt"><svg class="ill" aria-hidden="true"><use href="#i-laptop"/></svg><b>Apple M4 Max 128 GB</b><span class="ok">Ran<span class="sr"> on it: Sized, served, measured and proved on</span></span></a><a class="hw-run" href="https://github.com/dshakes/onpar/blob/main/docs/guide/_runs/aws-second-run-2026-12-25/73-multi-memory.txt"><svg class="ill" aria-hidden="true"><use href="#i-gpus"/></svg><b>4× NVIDIA L4</b><span class="ok">Ran<span class="sr"> on it</span></span></a></div>
 <ul class="hw-small" aria-label="45 more machines sized from the catalogue" data-sum="45 more it can size"><li tabindex="0" aria-label="CPU only (64 GB DDR5), 45 GB usable. Sized, not run on."><svg class="ill" aria-hidden="true"><use href="#i-tower"/></svg><span class="tip">CPU only (64 GB DDR5)<i>45 GB usable</i></span></li><li tabindex="-1" aria-label="TPU v5e (8 chips), 115 GB usable. Sized, not run on."><svg class="ill" aria-hidden="true"><use href="#i-tpu"/></svg><span class="tip">TPU v5e (8 chips)<i>115 GB usable</i></span></li><li tabindex="-1" aria-label="TPU v6e Trillium (8 chips), 230 GB usable. Sized, not run on."><svg class="ill" aria-hidden="true"><use href="#i-tpu"/></svg><span class="tip">TPU v6e Trillium (8 chips)<i>230 GB usable</i></span></li><li tabindex="-1" aria-label="TPU v5p (4 chips), 342 GB usable. Sized, not run on."><svg class="ill" aria-hidden="true"><use href="#i-tpu"/></svg><span class="tip">TPU v5p (4 chips)<i>342 GB usable</i></span></li><li tabindex="-1" aria-label="Apple M4 Pro 48 GB, 36 GB usable. Sized, not run on."><svg class="ill" aria-hidden="true"><use href="#i-laptop"/></svg><span class="tip">Apple M4 Pro 48 GB<i>36 GB usable</i></span></li><li tabindex="-1" aria-label="NVIDIA RTX 4090, 22 GB usable. Sized, not run on."><svg class="ill" aria-hidden="true"><use href="#i-gpu"/></svg><span class="tip">NVIDIA RTX 4090<i>22 GB usable</i></span></li><li tabindex="-1" aria-label="NVIDIA RTX 5090, 29 GB usable. Sized, not run on."><svg class="ill" aria-hidden="true"><use href="#i-gpu"/></svg><span class="tip">NVIDIA RTX 5090<i>29 GB usable</i></span></li><li tabindex="-1" aria-label="NVIDIA A100 40 GB, 36 GB usable. Sized, not run on."><svg class="ill" aria-hidden="true"><use href="#i-chip"/></svg><span class="tip">NVIDIA A100 40 GB<i>36 GB usable</i></span></li><li tabindex="-1" aria-label="NVIDIA A100 80 GB, 72 GB usable. Sized, not run on."><svg class="ill" aria-hidden="true"><use href="#i-chip"/></svg><span class="tip">NVIDIA A100 80 GB<i>72 GB usable</i></span></li><li tabindex="-1" aria-label="NVIDIA H100 80 GB SXM, 72 GB usable. Sized, not run on."><svg class="ill" aria-hidden="true"><use href="#i-chip"/></svg><span class="tip">NVIDIA H100 80 GB SXM<i>72 GB usable</i></span></li><li tabindex="-1" aria-label="NVIDIA H200 141 GB, 127 GB usable. Sized, not run on."><svg class="ill" aria-hidden="true"><use href="#i-chip"/></svg><span class="tip">NVIDIA H200 141 GB<i>127 GB usable</i></span></li><li tabindex="-1" aria-label="AMD MI300X 192 GB, 173 GB usable. Sized, not run on."><svg class="ill" aria-hidden="true"><use href="#i-chip"/></svg><span class="tip">AMD MI300X 192 GB<i>173 GB usable</i></span></li><li tabindex="-1" aria-label="NVIDIA B200 192 GB, 173 GB usable. Sized, not run on."><svg class="ill" aria-hidden="true"><use href="#i-chip"/></svg><span class="tip">NVIDIA B200 192 GB<i>173 GB usable</i></span></li><li tabindex="-1" aria-label="2× NVIDIA H100, 144 GB usable. Sized, not run on."><svg class="ill" aria-hidden="true"><use href="#i-gpus"/></svg><span class="tip">2× NVIDIA H100<i>144 GB usable</i></span></li><li tabindex="-1" aria-label="Apple M3 Ultra 512 GB, 384 GB usable. Sized, not run on."><svg class="ill" aria-hidden="true"><use href="#i-minipc"/></svg><span class="tip">Apple M3 Ultra 512 GB<i>384 GB usable</i></span></li><li tabindex="-1" aria-label="4× NVIDIA H100, 288 GB usable. Sized, not run on."><svg class="ill" aria-hidden="true"><use href="#i-gpus"/></svg><span class="tip">4× NVIDIA H100<i>288 GB usable</i></span></li><li tabindex="-1" aria-label="8× NVIDIA H200, 1015 GB usable. Sized, not run on."><svg class="ill" aria-hidden="true"><use href="#i-rack"/></svg><span class="tip">8× NVIDIA H200<i>1015 GB usable</i></span></li><li tabindex="-1" aria-label="NVIDIA RTX 3060 12 GB, 11 GB usable. Sized, not run on."><svg class="ill" aria-hidden="true"><use href="#i-gpu"/></svg><span class="tip">NVIDIA RTX 3060 12 GB<i>11 GB usable</i></span></li><li tabindex="-1" aria-label="NVIDIA RTX 3090, 22 GB usable. Sized, not run on."><svg class="ill" aria-hidden="true"><use href="#i-gpu"/></svg><span class="tip">NVIDIA RTX 3090<i>22 GB usable</i></span></li><li tabindex="-1" aria-label="NVIDIA RTX 4060 Ti 16 GB, 14 GB usable. Sized, not run on."><svg class="ill" aria-hidden="true"><use href="#i-gpu"/></svg><span class="tip">NVIDIA RTX 4060 Ti 16 GB<i>14 GB usable</i></span></li><li tabindex="-1" aria-label="NVIDIA RTX 4070 Ti Super, 14 GB usable. Sized, not run on."><svg class="ill" aria-hidden="true"><use href="#i-gpu"/></svg><span class="tip">NVIDIA RTX 4070 Ti Super<i>14 GB usable</i></span></li><li tabindex="-1" aria-label="NVIDIA RTX 4080 Super, 14 GB usable. Sized, not run on."><svg class="ill" aria-hidden="true"><use href="#i-gpu"/></svg><span class="tip">NVIDIA RTX 4080 Super<i>14 GB usable</i></span></li><li tabindex="-1" aria-label="NVIDIA RTX 5070 Ti, 14 GB usable. Sized, not run on."><svg class="ill" aria-hidden="true"><use href="#i-gpu"/></svg><span class="tip">NVIDIA RTX 5070 Ti<i>14 GB usable</i></span></li><li tabindex="-1" aria-label="NVIDIA RTX 5080, 14 GB usable. Sized, not run on."><svg class="ill" aria-hidden="true"><use href="#i-gpu"/></svg><span class="tip">NVIDIA RTX 5080<i>14 GB usable</i></span></li><li tabindex="-1" aria-label="AMD Radeon RX 7900 XTX, 22 GB usable. Sized, not run on."><svg class="ill" aria-hidden="true"><use href="#i-gpu"/></svg><span class="tip">AMD Radeon RX 7900 XTX<i>22 GB usable</i></span></li><li tabindex="-1" aria-label="AMD Radeon RX 9070 XT, 14 GB usable. Sized, not run on."><svg class="ill" aria-hidden="true"><use href="#i-gpu"/></svg><span class="tip">AMD Radeon RX 9070 XT<i>14 GB usable</i></span></li><li tabindex="-1" aria-label="Intel Arc A770 16 GB, 14 GB usable. Sized, not run on."><svg class="ill" aria-hidden="true"><use href="#i-gpu"/></svg><span class="tip">Intel Arc A770 16 GB<i>14 GB usable</i></span></li><li tabindex="-1" aria-label="Intel Arc B580, 11 GB usable. Sized, not run on."><svg class="ill" aria-hidden="true"><use href="#i-gpu"/></svg><span class="tip">Intel Arc B580<i>11 GB usable</i></span></li><li tabindex="-1" aria-label="Apple M1 16 GB, 12 GB usable. Sized, not run on."><svg class="ill" aria-hidden="true"><use href="#i-laptop"/></svg><span class="tip">Apple M1 16 GB<i>12 GB usable</i></span></li><li tabindex="-1" aria-label="Apple M1 Pro 16 GB, 12 GB usable. Sized, not run on."><svg class="ill" aria-hidden="true"><use href="#i-laptop"/></svg><span class="tip">Apple M1 Pro 16 GB<i>12 GB usable</i></span></li><li tabindex="-1" aria-label="Apple M1 Max 64 GB, 48 GB usable. Sized, not run on."><svg class="ill" aria-hidden="true"><use href="#i-laptop"/></svg><span class="tip">Apple M1 Max 64 GB<i>48 GB usable</i></span></li><li tabindex="-1" aria-label="Apple M2 16 GB, 12 GB usable. Sized, not run on."><svg class="ill" aria-hidden="true"><use href="#i-laptop"/></svg><span class="tip">Apple M2 16 GB<i>12 GB usable</i></span></li><li tabindex="-1" aria-label="Apple M2 Pro 32 GB, 24 GB usable. Sized, not run on."><svg class="ill" aria-hidden="true"><use href="#i-laptop"/></svg><span class="tip">Apple M2 Pro 32 GB<i>24 GB usable</i></span></li><li tabindex="-1" aria-label="Apple M2 Max 64 GB, 48 GB usable. Sized, not run on."><svg class="ill" aria-hidden="true"><use href="#i-laptop"/></svg><span class="tip">Apple M2 Max 64 GB<i>48 GB usable</i></span></li><li tabindex="-1" aria-label="Apple M3 16 GB, 12 GB usable. Sized, not run on."><svg class="ill" aria-hidden="true"><use href="#i-laptop"/></svg><span class="tip">Apple M3 16 GB<i>12 GB usable</i></span></li><li tabindex="-1" aria-label="Apple M3 Pro 36 GB, 27 GB usable. Sized, not run on."><svg class="ill" aria-hidden="true"><use href="#i-laptop"/></svg><span class="tip">Apple M3 Pro 36 GB<i>27 GB usable</i></span></li><li tabindex="-1" aria-label="Apple M3 Max 48 GB, 36 GB usable. Sized, not run on."><svg class="ill" aria-hidden="true"><use href="#i-laptop"/></svg><span class="tip">Apple M3 Max 48 GB<i>36 GB usable</i></span></li><li tabindex="-1" aria-label="Apple M4 16 GB, 12 GB usable. Sized, not run on."><svg class="ill" aria-hidden="true"><use href="#i-laptop"/></svg><span class="tip">Apple M4 16 GB<i>12 GB usable</i></span></li><li tabindex="-1" aria-label="Apple M4 Pro 24 GB, 18 GB usable. Sized, not run on."><svg class="ill" aria-hidden="true"><use href="#i-laptop"/></svg><span class="tip">Apple M4 Pro 24 GB<i>18 GB usable</i></span></li><li tabindex="-1" aria-label="Apple M4 Max 36 GB, 27 GB usable. Sized, not run on."><svg class="ill" aria-hidden="true"><use href="#i-laptop"/></svg><span class="tip">Apple M4 Max 36 GB<i>27 GB usable</i></span></li><li tabindex="-1" aria-label="Apple M4 Max 64 GB, 48 GB usable. Sized, not run on."><svg class="ill" aria-hidden="true"><use href="#i-laptop"/></svg><span class="tip">Apple M4 Max 64 GB<i>48 GB usable</i></span></li><li tabindex="-1" aria-label="NVIDIA DGX Spark, 96 GB usable. Sized, not run on."><svg class="ill" aria-hidden="true"><use href="#i-minipc"/></svg><span class="tip">NVIDIA DGX Spark<i>96 GB usable</i></span></li><li tabindex="-1" aria-label="NVIDIA Jetson AGX Orin 64 GB, 48 GB usable. Sized, not run on."><svg class="ill" aria-hidden="true"><use href="#i-board"/></svg><span class="tip">NVIDIA Jetson AGX Orin 64 GB<i>48 GB usable</i></span></li><li tabindex="-1" aria-label="AMD Ryzen AI Max+ 395 128 GB, 96 GB usable. Sized, not run on."><svg class="ill" aria-hidden="true"><use href="#i-minipc"/></svg><span class="tip">AMD Ryzen AI Max+ 395 128 GB<i>96 GB usable</i></span></li><li tabindex="-1" aria-label="Snapdragon X Elite 32 GB, 22 GB usable. Sized, not run on."><svg class="ill" aria-hidden="true"><use href="#i-laptop"/></svg><span class="tip">Snapdragon X Elite 32 GB<i>22 GB usable</i></span></li></ul>
 <!-- /gen:machines -->
+  <details class="how"><summary>Seven engines, four run so far</summary>
   <!-- gen:engines -->
-<ul class="engines t"><li><a href="https://github.com/dshakes/onpar/blob/main/docs/guide/_runs/aws-l40s-2026-12-25/10-load.txt"><b>vllm</b><span>GPU serving, Linux</span><span class="ok"><span class="sr">Run</span></span></a></li><li><a href="https://github.com/dshakes/onpar/blob/main/docs/guide/_runs/aws-l40s-2026-12-25/45-load.txt"><b>sglang</b><span>GPU serving with shared prefixes</span><span class="ok"><span class="sr">Run</span></span></a></li><li><a href="https://github.com/dshakes/onpar/blob/main/docs/guide/_runs/measure.txt"><b>llama.cpp</b><span>Any computer, any GPU maker</span><span class="ok"><span class="sr">Run</span></span></a></li><li><a href="https://github.com/dshakes/onpar/blob/main/docs/guide/_runs/app-2026-12-25.txt"><b>mlx</b><span>Apple silicon</span><span class="ok"><span class="sr">Run</span></span></a></li><li><div><b>ollama</b><span>Already on many laptops</span><span class="no">Not run</span></div></li><li><div><b>llm-d</b><span>Kubernetes, many replicas</span><span class="no">Not run</span></div></li><li><div><b>vllm-tpu</b><span>Google TPU</span><span class="no">Not run</span></div></li></ul>
+<ul class="engines"><li><a href="https://github.com/dshakes/onpar/blob/main/docs/guide/_runs/aws-l40s-2026-12-25/10-load.txt"><b>vllm</b><span>GPU serving, Linux</span><span class="ok"><span class="sr">Run</span></span></a></li><li><a href="https://github.com/dshakes/onpar/blob/main/docs/guide/_runs/aws-l40s-2026-12-25/45-load.txt"><b>sglang</b><span>GPU serving with shared prefixes</span><span class="ok"><span class="sr">Run</span></span></a></li><li><a href="https://github.com/dshakes/onpar/blob/main/docs/guide/_runs/measure.txt"><b>llama.cpp</b><span>Any computer, any GPU maker</span><span class="ok"><span class="sr">Run</span></span></a></li><li><a href="https://github.com/dshakes/onpar/blob/main/docs/guide/_runs/app-2026-12-25.txt"><b>mlx</b><span>Apple silicon</span><span class="ok"><span class="sr">Run</span></span></a></li><li><div><b>ollama</b><span>Already on many laptops</span><span class="no">Not run</span></div></li><li><div><b>llm-d</b><span>Kubernetes, many replicas</span><span class="no">Not run</span></div></li><li><div><b>vllm-tpu</b><span>Google TPU</span><span class="no">Not run</span></div></li></ul>
 <!-- /gen:engines -->
+  <p class="small">The solver knows seven engines with adapters. Four have run.</p>
+  </details>
 </section>
 
 <section class="wrap" id="limits">
@@ -259,7 +257,6 @@
       <li><svg class="ill" aria-hidden="true"><use href="#i-laptop"/></svg>Windows or Linux app</li>
     </ul></div>
   </div>
-  <p class="t small">The solver knows seven engines with adapters. Four have run. <a href="docs/95-ga-readiness/">What is left before general availability</a></p>
 </section>
 
 <section class="wrap" id="install">
@@ -267,25 +264,29 @@
   <div class="installs">
     <div><p>Python</p><div class="cmd"><code>pip install onpar</code><button class="copy" type="button" data-c="pip install onpar" hidden>Copy</button></div></div>
     <div><p>macOS</p><div class="cmd"><code>brew install dshakes/tap/onpar</code><button class="copy" type="button" data-c="brew install dshakes/tap/onpar" hidden>Copy</button></div></div>
-    <div class="t"><p>With capture and proof</p><div class="cmd"><code>pip install onpar onpar-gateway onpar-core</code><button class="copy" type="button" data-c="pip install onpar onpar-gateway onpar-core" hidden>Copy</button></div></div>
-    <div class="t"><p>One exact build</p><div class="cmd"><code>uvx --from onpar==1.9.0 onpar fit</code><button class="copy" type="button" data-c="uvx --from onpar==1.9.0 onpar fit" hidden>Copy</button></div></div>
-    <div class="t"><p>npm. This runs onpar==1.9.0 exactly</p><div class="cmd"><code>npx onpar-cli@1.9.0 fit</code><button class="copy" type="button" data-c="npx onpar-cli@1.9.0 fit" hidden>Copy</button></div></div>
     <div><p>The app</p><div class="cmd"><code>onpar ui</code><button class="copy" type="button" data-c="onpar ui" hidden>Copy</button></div></div>
-    <div class="t"><p>In your terminal, thirty-six lessons</p><div class="cmd"><code>onpar learn basics</code><button class="copy" type="button" data-c="onpar learn basics" hidden>Copy</button></div></div>
   </div>
+  <details class="how"><summary>Other ways to install</summary><div class="installs">
+    <div><p>With capture and proof</p><div class="cmd"><code>pip install onpar onpar-gateway onpar-core</code><button class="copy" type="button" data-c="pip install onpar onpar-gateway onpar-core" hidden>Copy</button></div></div>
+    <div><p>Without installing it</p><div class="cmd"><code>uvx --from onpar==1.9.0 onpar fit</code><button class="copy" type="button" data-c="uvx --from onpar==1.9.0 onpar fit" hidden>Copy</button></div></div>
+    <div><p>npm. This runs onpar==1.9.0 exactly</p><div class="cmd"><code>npx onpar-cli@1.9.0 fit</code><button class="copy" type="button" data-c="npx onpar-cli@1.9.0 fit" hidden>Copy</button></div></div>
+    <div><p>In your terminal, thirty-six lessons</p><div class="cmd"><code>onpar learn basics</code><button class="copy" type="button" data-c="onpar learn basics" hidden>Copy</button></div></div>
+  </div></details>
 </section>
 </main>
 
 <footer class="wrap">
-  <div class="stats t">
+  <details class="how"><summary>In numbers</summary>
+  <div class="stats">
     <div><div class="n grad">3820</div><div class="l">tests · 3472 Python, 348 Rust</div></div>
     <div><div class="n">28</div><div class="l">models in the catalogue</div></div>
     <div><div class="n">7</div><div class="l">engines, 4 of them run so far</div></div>
     <div><div class="n">29</div><div class="l">diagrams drawn by code</div></div>
   </div>
-  <p><a href="learn/">Learn</a> <a href="docs/">Docs</a> <a href="lab/">Lab</a> <a href="https://github.com/dshakes/onpar">GitHub</a> <span class="t"><a href="assets/fit-explorer.json">Every sizing as JSON</a> <a href="https://github.com/dshakes/onpar/tree/main/docs/guide/_runs">Raw recordings</a></span></p>
-  <p class="t"><code>onpar learn</code> has thirty-six lessons in the terminal.</p>
-    <p>Apache-2.0. No cookies, no third-party requests. <button type="button" id="calm" aria-pressed="false" hidden>Pause motion</button></p>
+  <p><a href="assets/fit-explorer.json">Every sizing as JSON</a> <a href="https://github.com/dshakes/onpar/tree/main/docs/guide/_runs">Raw recordings</a> <a href="docs/95-ga-readiness/">What is left before general availability</a></p>
+  <p><code>onpar learn</code> has thirty-six lessons in the terminal.</p></details>
+  <p><a href="learn/">Learn</a> <a href="docs/">Docs</a> <a href="lab/">Lab</a> <a href="https://github.com/dshakes/onpar">GitHub</a></p>
+  <p>Apache-2.0. No cookies, no third-party requests. <button type="button" id="calm" aria-pressed="false" hidden>Pause motion</button></p>
 </footer>
 
 <dialog id="light" aria-label="Recorded evidence">

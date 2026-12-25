@@ -99,7 +99,7 @@ function showLesson(i) {
         <div class="panel"><div class="transport"><button type="button" class="btn primary" id="play"></button><button type="button" class="btn" id="step">Step</button><button type="button" class="btn" id="reset">Reset</button></div>
         <div class="controls">${sim.controls.map(controlHtml).join('')}</div></div>
       </figure>
-      <aside><div class="text"></div>
+      <aside><fieldset class="seg mode"><legend class="vh">Explain this lesson</legend>${[['plain', 'In plain words'], ['tech', 'With the maths']].map(([v, n]) => `<label><input type="radio" name="mode" value="${v}"${saved.mode === v ? ' checked' : ''}><span>${n}</span></label>`).join('')}</fieldset><div class="text"></div><p class="vh" id="told" role="status"></p>
         ${L.way ? `<div class="way"><strong>${esc(L.way[0])} to get it wrong</strong><p>${esc(L.way[1])}</p><button type="button" class="btn small" id="way">Show me the mistake</button></div>` : ''}
         <section class="guide" aria-labelledby="gh"><h2 id="gh"><svg viewBox="-20 -20 40 40" width="30" height="30" aria-hidden="true"><path d="${glyph.agents}" class="fn sa"/></svg>Ask why</h2>
           ${L.asks.map(([q, a], j) => `<div class="ask"><button type="button" aria-expanded="false" aria-controls="an${j}" data-ask="${j}">${esc(q)}</button><p id="an${j}" hidden>${esc(a)}</p></div>`).join('')}
@@ -189,14 +189,14 @@ function showLesson(i) {
     if (!open) { b.setAttribute('aria-expanded', 'true'); $(`#an${b.dataset.ask}`).hidden = false; checking = false; put(L.asks[b.dataset.ask][2]); }
   });
   const text = () => { $('.text').innerHTML = L[saved.mode === 'tech' ? 'tech' : 'plain']; };
-  text(); render(); document.addEventListener('mode', text); slim.addEventListener('change', render);
+  $('.mode').addEventListener('change', (e) => { saved.mode = e.target.value; save(); text(); $('#told').textContent = saved.mode === 'tech' ? 'The explanation below now has the maths.' : 'The explanation below is now in plain words.'; });
+  text(); render(); slim.addEventListener('change', render);
   if (!still.matches) play(true);
-  stopView = () => { clearTimeout(timer); document.removeEventListener('mode', text); slim.removeEventListener('change', render); };
+  stopView = () => { clearTimeout(timer); slim.removeEventListener('change', render); };
   const cur = $('.rail [aria-current]'), ol = $('.rail ol'); ol.scrollLeft = cur.offsetLeft - ol.clientWidth / 2 + 30;
 }
 
 /* ── Wiring ──────────────────────────────────────────────────────────── */
-function setMode(m) { saved.mode = m; save(); document.querySelector(`[name=mode][value=${m}]`).checked = true; document.dispatchEvent(new Event('mode')); }
 let first = true;
 function route() {
   stopView(); clearTimeout(timer); clearInterval(timer);
@@ -207,11 +207,10 @@ function route() {
   first = false;
 }
 document.addEventListener('click', (e) => {
-  const m = e.target.closest?.('[data-mode]'); if (m) setMode(m.dataset.mode);
+  const m = e.target.closest?.('[data-mode]'); if (m) { saved.mode = m.dataset.mode; save(); }
   if (e.target.closest?.('[data-skip]')) { e.preventDefault(); main.focus(); }
 });
-for (const r of document.querySelectorAll('[name=mode]')) r.addEventListener('change', () => setMode(r.value));
 addEventListener('hashchange', route);
-try { await load(); setMode(saved.mode === 'tech' ? 'tech' : 'plain'); route(); } catch (e) {
+try { await load(); if (saved.mode !== 'tech') saved.mode = 'plain'; route(); } catch (e) {
   main.innerHTML = `<p class="nojs">The lesson data did not load (${esc(e.message)}). The written version is in the <a href="../docs/">docs</a>.</p>`;
 }
