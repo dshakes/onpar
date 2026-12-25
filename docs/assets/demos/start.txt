@@ -1,9 +1,9 @@
 # Ask for something, get a plan
-# recorded 2026-12-25 on Apple M4 Max, 128 GB · onpar 1.8.0 · commit 91e5545 · 24.2 s
+# recorded 2026-12-25 on Apple M4 Max, 128 GB · onpar 1.8.0 · commit 8ac50c8 with local changes · 24.4 s
 
 $ onpar
 
-  ≂ onpar
+  ◐ onpar
 
   This computer: M4 Max, 128 GB of memory. AI models can use about 96 GB of it.
   21 of the 28 models onpar knows fit here. Nothing you type leaves it.

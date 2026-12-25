@@ -1,12 +1,12 @@
 # Start a model, then time it
-# recorded 2026-12-25 on Apple M4 Max, 128 GB · onpar 1.8.0 · commit 91e5545 · 37.7 s
+# recorded 2026-12-25 on Apple M4 Max, 128 GB · onpar 1.8.0 · commit 8ac50c8 with local changes · 38.0 s
 # before recording: the picture is held still while the app times the model, so that filming does not disturb it
-# waiting sped up x6: 21.1 s of real time
 # waiting sped up x6: 21.0 s of real time
+# waiting sped up x6: 21.1 s of real time
 
 [  3.2 s] click: Choose, beside Llama 3.1 8B
 [  6.6 s] click: Start Llama 3.1 8B
-[ 10.0 s] on screen:
+[ 10.2 s] on screen:
           Running
           Llama 3.1 8B at q4
           Speed, one request
@@ -14,7 +14,7 @@
           Estimate
           About 33 words a second
           Ready in
-          1s
+          2s
           Measured
           Uses 22.0 GB of the 96.0 GB models can use here
           Weights
@@ -26,13 +26,13 @@
           Free
           74.0 GB
           Address for your own programs
-          http://127.0.0.1:52103/v1
+          http://127.0.0.1:56661/v1
           Same thing in a terminal
           Details: engine MLX
-[ 10.7 s] click: Optimize
-[ 12.9 s] click: Measure speed
-[ 40.5 s] on screen:
-          This run is 36% slower than predicted.
+[ 10.9 s] click: Optimize
+[ 13.1 s] click: Measure speed
+[ 40.6 s] on screen:
+          This run is 42% slower than predicted.
           In tokens a second, on five short replies.
           Do not rely on this number. onpar will not record it.
           Quit other heavy programs, wait a minute, then measure again.
@@ -41,40 +41,40 @@
           ~86.6
           Estimate
           Seen
-          55.1
+          50.5
           Not a measurement
           First token after
-          96 ms
+          86 ms
           Not a measurement
           Replies timed
           5
           Spread
-          50%
+          21%
           between fastest and slowest
           Full report
           Same thing in a terminal
-[ 41.5 s] click: Measure again
-[ 69.1 s] on screen:
-          This run is 36% slower than predicted.
+[ 41.7 s] click: Measure again
+[ 69.3 s] on screen:
+          This run is 42% slower than predicted.
           In tokens a second, on five short replies.
           Do not rely on this number. onpar will not record it.
           Quit other heavy programs, wait a minute, then measure again.
-          Why: 3 reasons
+          Why: 2 reasons
           Predicted for this test
           ~86.6
           Estimate
           Seen
-          55.6
+          49.8
           Not a measurement
           First token after
-          96 ms
+          87 ms
           Not a measurement
           Replies timed
           5
           Spread
-          24%
+          10%
           between fastest and slowest
           Full report
           Same thing in a terminal
-[ 70.1 s] click: Deploy
-[ 71.0 s] click: Stop
+[ 70.4 s] click: Deploy
+[ 71.2 s] click: Stop

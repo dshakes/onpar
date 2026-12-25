@@ -361,3 +361,21 @@ def test_a_real_terminal_can_hold_the_conversation(tmp_path):
     assert run.wait(30) == 0
     os.close(main)
     assert "What do you want to build?" in seen.decode() and "Nothing was started" in seen.decode()
+
+
+def test_mlx_stays_offline_when_the_weights_are_on_disk(tmp_path, monkeypatch):
+    """MLX asks the Hub about a cached repo at start; offline mode stops that."""
+    from types import SimpleNamespace
+
+    from onpar import app, launch
+
+    monkeypatch.delenv("HF_HUB_OFFLINE", raising=False)
+    plan = SimpleNamespace(engine="mlx", repo="org/name")
+    monkeypatch.setattr(app, "on_disk", lambda repo: 4096)
+    assert launch._stay_offline(plan) == {"HF_HUB_OFFLINE": "1"}
+    monkeypatch.setattr(app, "on_disk", lambda repo: None)
+    assert launch._stay_offline(plan) == {}, "a first start still has to download"
+    monkeypatch.setattr(app, "on_disk", lambda repo: 4096)
+    assert launch._stay_offline(SimpleNamespace(engine="vllm", repo="org/name")) == {}
+    monkeypatch.setenv("HF_HUB_OFFLINE", "0")
+    assert launch._stay_offline(plan) == {}, "the person's own setting wins"

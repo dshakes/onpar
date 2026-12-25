@@ -29,7 +29,7 @@ $ python3 tools/egress_check.py --with llama-3.1-8b
   ok    onpar ui: open Home, plan a goal, read Explore and Prove
           asked for: nothing
   ok    onpar ui: start llama-3.1-8b on mlx, from the copy on disk   (ready)
-          asked for: proxy huggingface.co:443
+          asked for: nothing
   ok    onpar ui: start llama-3.1-8b on mlx, with HF_HUB_OFFLINE=1   (ready)
           asked for: nothing
   ok    onpar ui: send it one prompt   (11 words back)
@@ -42,4 +42,4 @@ $ python3 tools/egress_check.py --with llama-3.1-8b
 
   passed
 
-# recorded 2026-12-25 on M4 Max · 128 GB · onpar 1.8.0, from the source at 91e5545
+# recorded 2026-12-25 on M4 Max · 128 GB · onpar 1.8.0, from the source at 8ac50c8 plus the offline fix

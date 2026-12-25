@@ -997,6 +997,26 @@ def _healthy(base: str, model: str = "onpar-probe", timeout: float = 10.0) -> bo
         return False
 
 
+def _stay_offline(launch_plan: LaunchPlan) -> dict[str, str]:
+    """Keep MLX off the network when the weights are already on disk.
+
+    `mlx_lm.server` asks huggingface.co about a repo at start even when a
+    complete copy is cached (seen in `docs/guide/_runs/demo-egress.txt`). With
+    `HF_HUB_OFFLINE=1` it asks for nothing and serves the cached copy. Set only
+    for MLX, where that was checked, only when the copy is complete, and never
+    over a value the person set themselves.
+    """
+    if launch_plan.engine != "mlx" or "HF_HUB_OFFLINE" in os.environ:
+        return {}
+    from . import app  # here, not at the top: `app` imports this module
+
+    try:
+        cached = app.on_disk(launch_plan.repo)
+    except (ValueError, OSError):
+        return {}
+    return {"HF_HUB_OFFLINE": "1"} if cached else {}
+
+
 def serve(
     launch_plan: LaunchPlan,
     *,
@@ -1039,7 +1059,7 @@ def serve(
         # stopping the launcher would leave the engine holding the GPU.
         proc = subprocess.Popen(  # noqa: S603 — argv is generated, not user text
             launch_plan.argv,
-            env={**os.environ, **dict(launch_plan.env)},
+            env={**os.environ, **dict(launch_plan.env), **_stay_offline(launch_plan)},
             **(
                 {
                     "stdin": subprocess.DEVNULL,

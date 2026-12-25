@@ -7,9 +7,9 @@
       "date": "2026-12-25",
       "hardware": "Apple M4 Max, 128 GB",
       "onpar": "1.8.0",
-      "commit": "91e5545",
+      "commit": "8ac50c8 with local changes",
       "model": "none was run",
-      "seconds": 24.2,
+      "seconds": 24.4,
       "commands": [
         "onpar"
       ],
@@ -17,10 +17,10 @@
       "sped_up": [],
       "facts": {},
       "bytes": {
-        "mp4": 798907,
-        "webm": 1053177,
-        "gif": 384098,
-        "jpg": 199675
+        "mp4": 799506,
+        "webm": 1053856,
+        "gif": 386064,
+        "jpg": 199672
       }
     },
     {
@@ -30,9 +30,9 @@
       "date": "2026-12-25",
       "hardware": "Apple M4 Max, 128 GB",
       "onpar": "1.8.0",
-      "commit": "91e5545",
+      "commit": "8ac50c8 with local changes",
       "model": "none was run",
-      "seconds": 32.9,
+      "seconds": 33.3,
       "commands": [
         "onpar ui"
       ],
@@ -40,10 +40,10 @@
       "sped_up": [],
       "facts": {},
       "bytes": {
-        "mp4": 1614592,
-        "webm": 1357883,
-        "gif": 1364766,
-        "jpg": 158345
+        "mp4": 1698607,
+        "webm": 1353580,
+        "gif": 1295745,
+        "jpg": 158083
       }
     },
     {
@@ -53,9 +53,9 @@
       "date": "2026-12-25",
       "hardware": "Apple M4 Max, 128 GB",
       "onpar": "1.8.0",
-      "commit": "91e5545",
+      "commit": "8ac50c8 with local changes",
       "model": "Llama 3.1 8B, 4-bit, on MLX",
-      "seconds": 37.7,
+      "seconds": 38.0,
       "commands": [
         "onpar ui"
       ],
@@ -64,42 +64,42 @@
       ],
       "sped_up": [
         {
-          "from_s": 13.1,
-          "to_s": 16.6,
-          "times": 6,
-          "real_seconds": 21.1
-        },
-        {
-          "from_s": 24.1,
-          "to_s": 27.6,
+          "from_s": 13.2,
+          "to_s": 16.7,
           "times": 6,
           "real_seconds": 21.0
+        },
+        {
+          "from_s": 24.3,
+          "to_s": 27.8,
+          "times": 6,
+          "real_seconds": 21.1
         }
       ],
       "facts": {
-        "load_per_core_before": 0.63,
+        "load_per_core_before": 0.65,
         "timings": [
           {
             "predicted_tok_s": 86.5938827519004,
-            "seen_tok_s": 55.13952669299977,
+            "seen_tok_s": 50.4523446785743,
             "usable": false,
             "samples": 5,
-            "first_token_ms": 96
+            "first_token_ms": 86
           },
           {
             "predicted_tok_s": 86.5938827519004,
-            "seen_tok_s": 55.55475560110208,
+            "seen_tok_s": 49.82078166345451,
             "usable": false,
             "samples": 5,
-            "first_token_ms": 96
+            "first_token_ms": 87
           }
         ]
       },
       "bytes": {
-        "mp4": 1624208,
-        "webm": 1276986,
-        "gif": 1259045,
-        "jpg": 125588
+        "mp4": 1663402,
+        "webm": 1294293,
+        "gif": 1171114,
+        "jpg": 124732
       }
     },
     {
@@ -109,9 +109,9 @@
       "date": "2026-12-25",
       "hardware": "Apple M4 Max, 128 GB",
       "onpar": "1.8.0",
-      "commit": "91e5545",
+      "commit": "8ac50c8 with local changes",
       "model": "Llama 3.1 8B, 4-bit, on MLX",
-      "seconds": 25.2,
+      "seconds": 26.2,
       "commands": [
         "onpar ui"
       ],
@@ -121,10 +121,10 @@
       "sped_up": [],
       "facts": {},
       "bytes": {
-        "mp4": 832240,
-        "webm": 850163,
-        "gif": 704818,
-        "jpg": 156054
+        "mp4": 892855,
+        "webm": 983339,
+        "gif": 718756,
+        "jpg": 156247
       }
     },
     {
@@ -134,9 +134,9 @@
       "date": "2026-12-25",
       "hardware": "Apple M4 Max, 128 GB",
       "onpar": "1.8.0",
-      "commit": "91e5545",
+      "commit": "8ac50c8 with local changes",
       "model": "none was run",
-      "seconds": 25.1,
+      "seconds": 25.0,
       "commands": [
         "onpar fit --context 32k --concurrency 8 --quiet",
         "onpar fit --explain qwen3-30b-a3b --context 32k --concurrency 8"
@@ -145,10 +145,10 @@
       "sped_up": [],
       "facts": {},
       "bytes": {
-        "mp4": 835468,
-        "webm": 1031964,
-        "gif": 250122,
-        "jpg": 188260
+        "mp4": 834983,
+        "webm": 1042257,
+        "gif": 250744,
+        "jpg": 188351
       }
     },
     {
@@ -158,23 +158,23 @@
       "date": "2026-12-25",
       "hardware": "Apple M4 Max, 128 GB",
       "onpar": "1.8.0",
-      "commit": "91e5545",
+      "commit": "8ac50c8 with local changes",
       "model": "Qwen3 30B-A3B, 8-bit, on llama.cpp, against recorded gpt-4o-mini replies",
-      "seconds": 41.1,
+      "seconds": 41.9,
       "commands": [
         "onpar distill --capture ~/.onpar/captures.log --out evalset.json",
-        "onpar prove evalset.json --candidate-endpoint http://127.0.0.1:58654/v1 --candidate qwen3-30b-a3b --candidate-model Qwen/Qwen3-30B-A3B-GGUF:Q8_0 --incumbent gpt-4o-mini --collect-workers 4 --out receipt.json",
+        "onpar prove evalset.json --candidate-endpoint http://127.0.0.1:57886/v1 --candidate qwen3-30b-a3b --candidate-model Qwen/Qwen3-30B-A3B-GGUF:Q8_0 --incumbent gpt-4o-mini --collect-workers 4 --out receipt.json",
         "onpar receipt receipt.json"
       ],
       "before_recording": [
-        "served first, in another terminal: onpar run qwen3-30b-a3b --structured-output --port 58654"
+        "served first, in another terminal: onpar run qwen3-30b-a3b --structured-output --port 57886"
       ],
       "sped_up": [
         {
           "from_s": 14.7,
-          "to_s": 23.7,
+          "to_s": 24.5,
           "times": 12,
-          "real_seconds": 108.5
+          "real_seconds": 118.4
         }
       ],
       "facts": {
@@ -184,10 +184,10 @@
         "unproven_tasks": 6
       },
       "bytes": {
-        "mp4": 1227039,
-        "webm": 1793408,
-        "gif": 516615,
-        "jpg": 260056
+        "mp4": 1237382,
+        "webm": 2019315,
+        "gif": 518127,
+        "jpg": 260157
       }
     }
   ]

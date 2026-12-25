@@ -122,8 +122,8 @@ It cuts the network, sends every request to a listener that writes down the addr
 [The recorded result](guide/_runs/demo-egress.txt), on a Mac on 2026-12-25:
 
 - The eleven commands asked for nothing. Neither did the app when it opened and planned a goal.
-- Starting a model asked for huggingface.co, although a copy was already on the disk. That request came from the engine, MLX. With the request refused, the model started and then failed to answer.
-- With `HF_HUB_OFFLINE=1` set, the same model started and answered a prompt, and nothing was asked for.
+- Starting a model on MLX from a copy already on the disk asked for nothing. Before 1.8.0 it asked for huggingface.co: MLX checks the repo at start. onpar now starts MLX with `HF_HUB_OFFLINE=1` when a complete copy is on disk.
+- The model answered a prompt, and nothing was asked for.
 - The command that was meant to use the network was caught.
 
 It cannot list requests from a program that is not Python and ignores the proxy settings. Such a program is still cut off. **The Linux method has not been run**, because Docker was not answering on the machine used.
@@ -151,7 +151,7 @@ There is no telemetry, no update check and no account. These are all the cases f
 
 Two of these send your prompts somewhere: `prove` and `distill --name-endpoint`. If you name a server on the internet, they go there. Use a local one to keep them.
 
-To run a model you already have with no outside contact, start onpar with `HF_HUB_OFFLINE=1 onpar ui`. This was checked with MLX only.
+onpar keeps MLX off the network when the model is already on disk. That was checked with MLX only; for the other engines, set `HF_HUB_OFFLINE=1` yourself and check.
 
 ## What is not proven
 
@@ -173,7 +173,7 @@ Most of this will matter to you more than anything above.
 ## How it is built and checked
 
 <!-- gen:tests -->
-- **Tests.** 3,587 automated tests: 3,239 in Python and 348 in Rust. They run on every pull request. Most use made-up input. They show that the code does what its author meant, not that it suits you.
+- **Tests.** 3,596 automated tests: 3,248 in Python and 348 in Rust. They run on every pull request. Most use made-up input. They show that the code does what its author meant, not that it suits you.
 <!-- /gen:tests -->
 
 - **Review.** AI agents review each pull request. A blocking finding fails a required check. A person merges. The agents are not independent auditors, and they have missed defects.
