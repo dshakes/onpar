@@ -18,7 +18,7 @@ That needs [uv](https://docs.astral.sh/uv/) and nothing else. It prints a table 
 **Checked on a real GPU:** on an NVIDIA L40S, vLLM started from the command onpar printed, unchanged, and held 1,006 output tokens per second across 32 streams ([recording](docs/guide/_runs/aws-l40s-2026-12-25/)).
 
 [![status](https://img.shields.io/badge/status-beta-22d3ee?style=flat-square)](#status-beta-and-what-is-not-verified)
-[![tests](https://img.shields.io/badge/tests-3530-34d399?style=flat-square)](#development)
+[![tests](https://img.shields.io/badge/tests-3584-34d399?style=flat-square)](#development)
 [![license](https://img.shields.io/badge/license-Apache--2.0-a78bfa?style=flat-square)](LICENSE)
 &nbsp; [Website](https://dshakes.github.io/onpar/) · [Docs](https://dshakes.github.io/onpar/docs/) · [Install](#install)
 
@@ -216,7 +216,7 @@ Unpinned commands fetch the newest release — currently **1.7.0**. `npx onpar-c
 ```bash
 cargo test --all                                   # 348 Rust
 cargo clippy --all-targets -- -D warnings
-uv run --with pytest --with pyyaml --python 3.13 pytest -q   # 3182 Python
+uv run --with pytest --with pyyaml --python 3.13 pytest -q   # 3236 Python
 ```
 
-**3530 tests.** 3182 Python, 348 Rust. Read [`CLAUDE.md`](CLAUDE.md) before you contribute: it holds the conventions and the rules that must not break. Report a vulnerability privately, as [SECURITY.md](SECURITY.md) describes. Licence: [Apache-2.0](LICENSE).
+**3584 tests.** 3236 Python, 348 Rust. Read [`CLAUDE.md`](CLAUDE.md) before you contribute: it holds the conventions and the rules that must not break. Report a vulnerability privately, as [SECURITY.md](SECURITY.md) describes. Licence: [Apache-2.0](LICENSE).

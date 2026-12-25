@@ -7,8 +7,8 @@ same way. So this module has one hard rule. **When stdout is not a TTY, or
 component returns its input untouched in that mode, and the stdout styler is
 never installed.
 
-On a TTY the same content gets colour from one palette (the names and values
-are the brand tokens in ``site/assets/brand/tokens.css``), a header naming the
+On a TTY the same content gets colour from one palette (the brand's hues; see
+``PALETTE`` for why not its exact values), a header naming the
 command, coloured status marks, the regret block in alarm red, intervals dimmed
 after their point estimate, the ``next:`` footer boxed, and a drawn progress
 bar on stderr. ``unstyle`` inverts all of it, and the tests hold every styled
@@ -28,21 +28,27 @@ from collections.abc import Iterator, Sequence
 from contextlib import contextmanager
 from typing import TextIO
 
-#: Brand tokens, by their token names. Truecolor: every terminal onpar's users
-#: run (iTerm2, Terminal.app, kitty, WezTerm, VS Code, Windows Terminal) has it.
+#: The brand's hues, by meaning: green is the open model and what is proven, violet
+#: the closed model, amber an estimate or a caution, red a refusal. Mid-tones, not the
+#: brand's own lime: a terminal does not say what its background is, and lime on white
+#: cannot be read. Each is at least 3:1 on both black and white; a test holds them to it.
+#: Truecolor: every terminal onpar's users run (iTerm2, Terminal.app, kitty, WezTerm,
+#: VS Code, Windows Terminal) has it.
 #: ponytail: no 256-colour fallback; add one if a user reports a terminal without
 #: truecolor.
 PALETTE: dict[str, str] = {
-    "incumbent": "#f0a340",
-    "candidate": "#2fd4c4",
-    "proof": "#8fb3ff",
-    "alarm": "#ff6b81",
-    "muted": "#5b7385",
-    "ink2": "#93aab8",
+    "incumbent": "#8b78f0",
+    "candidate": "#649a00",
+    "proof": "#649a00",
+    "estimate": "#c07a00",
+    "alarm": "#e5493a",
+    "muted": "#80857b",
+    "ink2": "#80857b",
 }
 
-MARKS = {"✓": "proof", "✗": "alarm", "⚠": "incumbent", "·": "muted"}
-BRAND = "▮▮"
+MARKS = {"✓": "proof", "✗": "alarm", "⚠": "estimate", "·": "muted"}
+#: A level line over a moving one: the logo, as one character.
+BRAND = "≂"
 
 ANSI = re.compile(r"\x1b\[[0-9;]*[mK]")
 _RESET = "\x1b[0m"
@@ -67,8 +73,8 @@ _LEADS: tuple[tuple[str, str, bool], ...] = (
     ("MUST STAY", "alarm", True),
     ("RECEIPT VOID", "alarm", True),
     ("[void]", "alarm", False),
-    ("NOT PROVEN", "incumbent", False),
-    ("NOT FEASIBLE", "incumbent", False),
+    ("NOT PROVEN", "estimate", False),
+    ("NOT FEASIBLE", "estimate", False),
     ("receipt still holds", "proof", False),
     ("[note]", "ink2", False),
 )
@@ -162,7 +168,7 @@ class Term:
 
     def title(self, command: str, purpose: str) -> str:
         """The per-command header: brand mark, command, one-line purpose."""
-        mark = self.paint(BRAND[0], "incumbent") + self.paint(BRAND[1], "candidate")
+        mark = self.paint(BRAND, "candidate", bold=True)
         name = self.paint(f"onpar {command}", bold=True)
         return f"  {mark} {name} {self.paint(f'· {purpose}', 'muted')}"
 

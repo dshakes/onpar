@@ -172,6 +172,9 @@ class Refusal:
     reason: str
     tried: tuple[str, ...] = ()
     next_step: str = ""
+    #: The Hub was asked and has no such files. Not set when it could not be reached,
+    #: so a caller that moves on to another model never calls a dead network "absent".
+    absent: bool = False
 
     def render(self) -> str:
         out = [f"  REFUSED   {self.reason}"]
@@ -666,6 +669,7 @@ def resolve_weights(
             "find the real repo on huggingface.co and set it with "
             "`onpar catalog-add <repo> --network`"
         ),
+        absent=True,
     )
 
 

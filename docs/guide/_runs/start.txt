@@ -1,0 +1,15 @@
+$ onpar
+
+  onpar 1.7.0
+
+  This computer: M4 Max, 128 GB of memory. AI models can use about 96 GB of it.
+  21 of the 28 models onpar knows fit here, for one person at a time.
+
+  next:
+    onpar                           in a terminal: say what you want, and four agents plan it
+    onpar crew "a chat assistant"   the same plan, with no questions asked
+    onpar fit                       every model that fits, with the arithmetic
+    onpar ui                        the app, in your browser
+    onpar learn                     how this works, on this computer's own numbers
+
+# recorded 2026-12-25 on M4 Max · 128 GB · onpar 1.7.0
