@@ -11,13 +11,12 @@ const wait = (ms) => new Promise((r) => setTimeout(r, calm() ? 0 : ms));
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
 const ill = (n) => `<svg class="ill" aria-hidden="true"><use href="#i-${n}"/></svg>`;
 const load = (n) => fetch(`assets/data/${n}.json`).then((r) => { if (!r.ok) throw new Error(`${n}.json: ${r.status}`); return r.json(); });
-const both = (plain, tech) => `<span class="p">${plain}</span><span class="t">${tech}</span>`;
 const store = (k, v) => { try { localStorage.setItem(k, v); } catch {} };
 // Draw in CSS pixels, so type in a chart is the same size at every width.
 const onWidth = (el, fn) => { let w = 0; new ResizeObserver(() => requestAnimationFrame(() => { const n = Math.round(el.clientWidth); if (n && n !== w) { w = n; fn(n); } })).observe(el); };
 const once = (el, fn, margin = '0px') => { const o = new IntersectionObserver((es) => { if (es.some((e) => e.isIntersecting)) { o.disconnect(); fn(); } }, { rootMargin: margin, threshold: margin === '0px' ? 0.35 : 0 }); o.observe(el); };
 
-/* --- theme, reading mode, copy --- */
+/* --- theme, copy --- */
 // A change of the whole page is one crossfade where the browser can, and instant where it cannot.
 function change(fn, kind = 'fade') {
   if (!document.startViewTransition || calm() || document.hidden) { fn(); return; }
@@ -32,14 +31,6 @@ function flipTheme() {
   store('onpar-theme', now === 'light' ? 'dark' : 'light');
 }
 $('#theme').addEventListener('click', flipTheme);
-function setMode(m) {
-  root.dataset.mode = m;
-  $$('[data-set-mode]').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.setMode === m)));
-  document.dispatchEvent(new Event('onpar-mode'));
-}
-setMode(root.dataset.mode === 'tech' ? 'tech' : 'plain');
-const pickMode = (m) => { change(() => setMode(m)); store('onpar-mode', m); };
-$$('[data-set-mode]').forEach((b) => b.addEventListener('click', () => pickMode(b.dataset.setMode)));
 
 function setCalm(on) {
   root.classList.toggle('calm', on);
@@ -168,7 +159,6 @@ function read(machine, goal) {
   return { events, get, blocks: events.filter((e) => e.type === 'block'), verdict: events.findLast((e) => e.type === 'verdict') };
 }
 const one = (e) => (Array.isArray(e?.value) ? e.value[0] : e?.value);
-const assumed = (e) => (e?.kind === 'assumed' ? ' <span class="pill">assumed</span>' : '');
 const estimate = '<span class="pill est">estimate, not measured</span>';
 const words = (tokens) => (Math.round((tokens * 0.75) / 100) * 100).toLocaleString('en');
 const ENGINE = { vllm: 'vLLM', sglang: 'SGLang', mlx: 'MLX', 'llama.cpp': 'llama.cpp', 'vllm-tpu': 'vLLM for TPU', 'llm-d': 'llm-d', ollama: 'Ollama' };
@@ -179,30 +169,27 @@ function results(r) {
   const use = one(r.get('use case')), conc = r.get('concurrency'), ctx = r.get('context');
   const label = sim.goal.label.toLowerCase();
   if (blockedBy('profiler')) {
-    out.push({ role: 'profiler', bad: true, html: both(`<b class="no-t">Refused.</b> A search index works differently, and onpar does not size those models.`, `<b class="no-t">BLOCKED</b> ${esc(blockedBy('profiler').why)}`) });
+    out.push({ role: 'profiler', bad: true, html: '<b class="no-t">Refused.</b> A search index works differently, and onpar does not size those models.' });
     return out;
   }
   out.push({ role: 'profiler', pass: `${use} · ${conc.value} at once`,
-    html: both(`A ${esc(label)} job. About ${conc.value} request${conc.value === 1 ? '' : 's'} at the same moment, up to ${words(ctx.value)} words each.`,
-      `use case ${esc(use)} · workload ${esc(one(r.get('workload')))} · concurrency ${conc.value}${assumed(conc)} · context ${ctx.value}${assumed(ctx)}`) });
+    html: `A ${esc(label)} job. About ${conc.value} request${conc.value === 1 ? '' : 's'} at the same moment, up to ${words(ctx.value)} words each.` });
   if (blockedBy('scout')) {
-    out.push({ role: 'scout', bad: true, html: both(`<b class="no-t">Nothing fits.</b> None of the ${Object.keys(sim.data.models).length} models onpar knows can do this job on this machine.`, `<b class="no-t">BLOCKED</b> ${esc(blockedBy('scout').why)}`) });
+    out.push({ role: 'scout', bad: true, html: `<b class="no-t">Nothing fits.</b> None of the ${Object.keys(sim.data.models).length} models onpar knows can do this job on this machine.` });
     return out;
   }
   const cand = r.get('candidate'), [id, quant] = one(cand).split(' at '), name = sim.data.models[id];
   const [need, free] = cand.why.match(/[\d.]+/g).map(Number), tps = r.get('decode tok/s'), fits = r.get('fits').value.length;
   Object.assign(r, { need, free, name });
   out.push({ role: 'scout', pass: `${name.replace(/ \(.*/, '')} · ${quant}`,
-    html: both(`<b>${esc(name.replace(/ \(.*/, ''))}</b> fits with ${free} GB to spare. ${tps ? `<span class="est">About ${Math.round(tps.value)} word-pieces a second</span> ${estimate}` : ''}`,
-      `<b>${esc(id)}</b> at ${esc(quant)} · ${esc(cand.why)} · ${fits} of ${Object.keys(sim.data.models).length} fit${tps ? ` · <span class="est">${tps.value} tok/s</span> ${estimate}` : ''}`) });
+    html: `<b>${esc(name.replace(/ \(.*/, ''))}</b> fits with ${free} GB to spare. ${tps ? `<span class="est">About ${Math.round(tps.value)} word-pieces a second</span> ${estimate}` : ''}` });
   const eng = r.get('engine'), knobs = r.get('settings').value;
   out.push({ role: 'tuner', pass: `${one(eng)} · ${knobs.length} settings`,
-    html: both(`Runs on <b>${ENGINE[one(eng)] || esc(one(eng))}</b>, with ${knobs.length} settings chosen for this job.`,
-      `<b>${esc(one(eng))}</b> · ${esc(knobs.join(' · '))}`) });
+    html: `Runs on <b>${ENGINE[one(eng)] || esc(one(eng))}</b>, with ${knobs.length} settings chosen for this job.` });
   const bad = blockedBy('tuner');
   out.push({ role: 'critic', bad: !!bad,
-    html: bad ? both('<b class="no-t">Blocked.</b> This machine cannot meet what the job asks for.', `<b class="no-t">BLOCKED</b> ${esc(bad.why)}`)
-      : both('<b class="ok-t">Ready to start.</b> Not proven yet: only your own requests can show it matches the paid model.', `<b class="ok-t">${esc(r.verdict.name)}</b> · ${esc(r.verdict.why)}`) });
+    html: bad ? '<b class="no-t">Blocked.</b> This machine cannot meet what the job asks for.'
+      : '<b class="ok-t">Ready to start.</b> Not proven yet: only your own requests can show it matches the paid model.' });
   return out;
 }
 
@@ -432,10 +419,10 @@ once($('#mem'), async () => {
     const m = d.machines.find((x) => x.id === sm.value), mod = d.models.find((x) => x.id === sq.value), c = +rc.value, n = +rn.value;
     const e = engineOf(m, c, n), can = Object.keys(mod.parts[e]), all = ORDER.filter((q) => Object.values(mod.parts).some((p) => p[q]));
     if (!can.includes(quant)) quant = can.filter((q) => need(mod, e, q, c, n).t <= m.usable).sort((a, b) => ORDER.indexOf(a) - ORDER.indexOf(b))[0] || can.at(-1);
-    $('#m-quant').innerHTML = all.map((q) => `<button type="button" data-q="${q}" aria-pressed="${q === quant}" ${can.includes(q) ? '' : `disabled title="${d.engines[e]} does not load ${q} for this model"`}>${both(PLAIN[q], q)}</button>`).join('');
+    $('#m-quant').innerHTML = all.map((q) => `<button type="button" data-q="${q}" aria-pressed="${q === quant}" ${can.includes(q) ? '' : `disabled title="${d.engines[e]} does not load ${q} for this model"`}>${PLAIN[q]}</button>`).join('');
     $$('#m-quant button').forEach((b) => b.addEventListener('click', () => { quant = b.dataset.q; draw(); $(`#m-quant [data-q=${quant}]`).focus(); }));
     const ctx = d.contexts[c], conc = d.concurrency[n];
-    $('#o-ctx').innerHTML = both(`${words(ctx)} words`, `${ctx / 1024}k`);
+    $('#o-ctx').textContent = `${words(ctx)} words`;
     $('#o-conc').textContent = conc;
     rc.setAttribute('aria-valuetext', `${ctx} tokens`); rn.setAttribute('aria-valuetext', `${conc} at once`);
     const x = need(mod, e, quant, c, n), ok = x.t <= m.usable, long = ctx > mod.max;
@@ -444,7 +431,7 @@ once($('#mem'), async () => {
     if (!seen) { tank.innerHTML = '<p class="says" role="status"></p><p class="hint"></p><svg class="bar" role="img"><g class="static"></g><rect class="w"/><rect class="k"/><g class="cuts"></g><rect class="o"/><rect class="over"/><g class="marks"></g></svg>'; seen = true; W = tank.clientWidth; return draw(); }
     $('.says', tank).innerHTML = ok ? `<span class="ok-t">Fits.</span> ${gb(m.usable - x.t)} GB to spare.` : `<span class="no-t">Refused.</span> Needs ${gb(x.t)} GB.`;
     $('.hint', tank).innerHTML = (long ? `<span class="est">Longer than this model was built for (${mod.max / 1024}k).</span> ` : '')
-      + (ok ? both('', `${d.engines[e]} at ${quant}: ${gb(x.w)} + ${gb(x.k)} + ${gb(x.o)} = ${gb(x.t)} of ${gb(m.usable)} GB.`)
+      + (ok ? `${d.engines[e]} at ${quant}: ${gb(x.w)} + ${gb(x.k)} + ${gb(x.o)} = ${gb(x.t)} of ${gb(m.usable)} GB.`
         : `This machine has ${gb(m.usable)} GB for models. ${next ? `The smallest one here that would do: <b>${esc(next.name)}</b>.` : 'No machine in the catalogue would do.'}`);
     const svg = $('svg.bar', tank), set = (q, a) => Object.entries(a).forEach(([k, v]) => $(q, svg).setAttribute(k, v));
     svg.setAttribute('viewBox', `0 0 ${W} 250`);
@@ -457,15 +444,13 @@ once($('#mem'), async () => {
     // One slice of conversation memory per request being answered.
     $('.cuts', svg).innerHTML = (b - a) / conc > 5 ? Array.from({ length: conc - 1 }, (_, i) => { const q = a + ((b - a) * (i + 1)) / conc; return `<path d="M${q} ${y}v${h}" style="stroke:var(--bg);stroke-width:1.5"/>`; }).join('') : '';
     $('.static', svg).innerHTML = `<use href="#i-${m.pic}" x="${Math.min(lim, W) - 78}" y="4" width="70" height="70"/><rect x="0" y="${y}" width="${lim}" height="${h}" style="fill:var(--surface)"/>`;
-    const lab = [['Model', 'Weights', x.w, 0, 'accent-text', 1], ['Conversations', 'KV cache', x.k, a, 'accent-text', 0.55], ['Working room', 'Overhead', x.o, b, 'ink2', 0.6]];
+    const lab = [['Model', x.w, 'accent-text', 1], ['Conversations', x.k, 'accent-text', 0.55], ['Working room', x.o, 'ink2', 0.6]];
     const col = Math.min(170, W / 3);
-    const tech = root.dataset.mode === 'tech';
     $('.marks', svg).innerHTML = `<path d="M${lim} ${y - 14}V${y + h + 10}" style="stroke:var(--${ok ? 'ink' : 'red'});stroke-width:3;stroke-linecap:round"/>`
-      + lab.map(([p, t, v, , color, o], i) => `<rect x="${i * col}" y="203" width="12" height="12" rx="3" style="fill:var(--${color});opacity:${o}"/><text x="${i * col + 20}" y="214">${tech ? t : p}</text><text class="v" x="${i * col + 20}" y="238">${gb(v)} GB</text>`).join('');
+      + lab.map(([name, v, color, o], i) => `<rect x="${i * col}" y="203" width="12" height="12" rx="3" style="fill:var(--${color});opacity:${o}"/><text x="${i * col + 20}" y="214">${name}</text><text class="v" x="${i * col + 20}" y="238">${gb(v)} GB</text>`).join('');
   }
   [sm, sq].forEach((el) => el.addEventListener('change', () => { if (el === sq) quant = null; draw(); }));
   [rc, rn].forEach((el) => el.addEventListener('input', draw));
-  document.addEventListener('onpar-mode', draw);
   draw();
   onWidth(tank, (w) => { W = w; draw(); });
 }, '600px');
@@ -476,21 +461,21 @@ load('proof').then((d) => {
   let shown = still.matches;
   el.innerHTML = '<svg></svg><p class="tell" aria-live="polite"></p>';
   const svg = $('svg', el), tell = $('.tell', el);
-  const rest = () => { tell.innerHTML = both('Past the bar: proven.', `95% intervals for ${esc(d.candidate)} against ${esc(d.incumbent)}. A pass needs the low end at ${d.bar}% or more.`); };
+  const rest = () => { tell.innerHTML = 'Past the bar: proven.'; };
   const say = (t) => {
     const how = t.proven ? '<b class="ok-t">Proven.</b>' : t.needs ? `<b>Not proven.</b> It needs ${t.needs} graded requests at this rate.` : '<b>Not proven.</b> More requests would not help at this rate.';
-    tell.innerHTML = `<b>${esc(root.dataset.mode === 'tech' ? t.name : t.plain)}</b>: ${t.rate}% over ${t.n} ${t.n === 1 ? 'request' : 'requests'}, so between ${t.low}% and ${t.high}%. ${how}`;
+    tell.innerHTML = `<b>${esc(t.plain)}</b>: ${t.rate}% over ${t.n} ${t.n === 1 ? 'request' : 'requests'}, so between ${t.low}% and ${t.high}%. ${how}`;
   };
   function draw(w) {
     const wide = w > 620, left = wide ? 250 : 0, right = 26, rowH = wide ? 50 : 60, top = 56, H = top + d.tasks.length * rowH + 6;
-    const X = (v) => left + ((v - 20) / 80) * (w - left - right), tech = root.dataset.mode === 'tech';
+    const X = (v) => left + ((v - 20) / 80) * (w - left - right);
     svg.setAttribute('viewBox', `0 0 ${w} ${H}`); svg.setAttribute('height', H);
     svg.innerHTML = `<path d="M${X(100)} 40V${H}" style="stroke:var(--violet);stroke-width:3"/><path d="M${X(d.bar)} 40V${H}" style="stroke:var(--ink);stroke-width:2;stroke-dasharray:2 6;stroke-linecap:round"/>
       <rect x="${X(d.bar)}" y="40" width="${X(100) - X(d.bar)}" height="${H - 40}" style="fill:var(--accent-text);opacity:.1"/>
-      <text class="ax" x="${w}" y="14" text-anchor="end" style="fill:var(--violet)">${tech ? esc(d.incumbent) : 'the paid model'}</text>
+      <text class="ax" x="${w}" y="14" text-anchor="end" style="fill:var(--violet)">the paid model</text>
       <text class="ax" x="${X(d.bar) - 8}" y="32" text-anchor="end">${d.bar}% bar</text>`
       + d.tasks.map((t, i) => {
-        const y = top + i * rowH + rowH / 2 + (wide ? 0 : 9), c = t.proven ? 'accent-text' : 'ink2', name = tech ? t.name : t.plain;
+        const y = top + i * rowH + rowH / 2 + (wide ? 0 : 9), c = t.proven ? 'accent-text' : 'ink2', name = t.plain;
         return `<g class="row" tabindex="0" role="img" data-i="${i}" aria-label="${esc(name)}: ${t.rate}% over ${t.n}, interval ${t.low} to ${t.high}. ${t.proven ? 'Proven' : 'Not proven'}.">
           <rect class="hit" x="${wide ? -12 : -6}" y="${top + i * rowH + 1}" width="${w + (wide ? 12 : 6)}" height="${rowH - 2}" rx="10"/>
           <text x="0" y="${wide ? y + 5 : y - 14}" ${t.proven ? 'style="fill:var(--accent-text);font-weight:600"' : ''}>${esc(name.length > 34 ? `${name.slice(0, 33)}…` : name)}</text>
@@ -499,9 +484,7 @@ load('proof').then((d) => {
       }).join('');
     $$('.row', svg).forEach((g) => { const t = d.tasks[+g.dataset.i]; ['pointerenter', 'focus'].forEach((ev) => g.addEventListener(ev, () => say(t))); ['pointerleave', 'blur'].forEach((ev) => g.addEventListener(ev, rest)); });
   }
-  let width = 0;
-  onWidth(el, (w) => { width = w; draw(w); });
-  document.addEventListener('onpar-mode', () => { rest(); if (width) draw(width); });
+  onWidth(el, draw);
   rest();
   once(el, () => { shown = true; $$('.iv', svg).forEach((p) => { p.style.strokeDashoffset = 0; }); });
   const cells = $('#cells');
@@ -572,8 +555,6 @@ load('proof').then((d) => {
     ...[['How it works', '#loop'], ['Start', '#start'], ['What you get', '#get'], ['Will it fit?', '#memory'], ['Proof', '#proof'], ['Evidence', '#evidence'], ['Machines and engines', '#hardware'], ['Status', '#limits'], ['Install', '#install']].map(([n, h]) => ({ n, k: 'Section', go: goTo(h) })),
     { n: 'Copy the install command', k: 'Command', go: async () => { try { await navigator.clipboard.writeText('pip install onpar'); } catch { location.hash = '#install'; } } },
     { n: 'Switch light and dark', k: 'Command', go: flipTheme },
-    { n: 'Read it in plain words', k: 'Command', go: () => pickMode('plain') },
-    { n: 'Read it in technical words', k: 'Command', go: () => pickMode('tech') },
     { n: 'Pause or resume motion', k: 'Command', go: () => $('#calm').click() },
     { n: 'Demos', k: 'Docs', go: goTo('demos/') },
     { n: 'Trust: every claim, checked', k: 'Docs', go: goTo('trust/') },

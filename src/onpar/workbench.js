@@ -40,9 +40,8 @@ function icon(name, cls) {
 const spinner = () => icon('run', 'spin');
 const button = (text, click, cls) => h('button', {type: 'button', class: cls, click}, text);
 
-/* A command the person could type instead of pressing the button. One press away in
-   plain words, open in technical ones, and always open where the command is the point. */
-let technical = false;
+/* A command the person could type instead of pressing the button. One press away, and
+   always open where the command is the point. */
 function cmd(text, label = 'Same thing in a terminal', pinned = false) {
   if (!text) return null;
   // A flag never breaks across lines; what is copied is the plain text.
@@ -52,16 +51,13 @@ function cmd(text, label = 'Same thing in a terminal', pinned = false) {
     catch { getSelection().selectAllChildren(code); toast('done', 'Selected. Press Cmd+C or Ctrl+C to copy'); }
     setTimeout(() => copy.replaceChildren(icon('copy')), 1500);
   }}, icon('copy'));
-  return h('details', {class: pinned ? 'cmd pinned' : 'cmd', open: pinned || technical}, h('summary', {}, label), h('div', {}, code, copy));
+  return h('details', {class: pinned ? 'cmd pinned' : 'cmd', open: pinned}, h('summary', {}, label), h('div', {}, code, copy));
 }
-/* The same thing said twice; the switch in the corner shows one of them. */
-const both = (plain, tech) => [h('span', {class: 'plain-only'}, plain), h('span', {class: 'tech-only'}, tech)];
-function wording(on) {
-  technical = on;
+/* The agents' own figures and reasons, under what each one said in plain words. The button
+   beside the plan shows them. Nothing it does reaches another screen. */
+function working(on) {
   document.documentElement.dataset.words = on ? 'technical' : 'plain';
   $('technical').setAttribute('aria-pressed', on);
-  $('plain').setAttribute('aria-pressed', !on);
-  for (const d of document.querySelectorAll('details.cmd:not(.pinned)')) d.open = on;
 }
 
 /* ── talking to the server ─────────────────────────────────────────────────
@@ -470,7 +466,7 @@ let hello = null, playing = 0, atWork = false;
 async function welcome() {
   if (hello) return;
   hello = await get('/api/welcome');
-  wording(hello.technical);
+  working(hello.technical);
   put('machine', h('span', {}, 'Four agents plan it on this computer: '), h('b', {}, hello.machine), h('span', {}, `. Models can use about ${num(hello.usable_gb, 0)} GB, and ${hello.fits} of the ${hello.known} onpar knows fit.`));
   put('choices', hello.choices.map(c => h('button', {type: 'button', class: 'choice', click: press(() => agents(c.goal, c.label))},
     icon(USE_ICON[c.use_case][0]), h('b', {}, c.label), h('span', {}, c.about))));
@@ -528,7 +524,7 @@ function agentCard(a) {
   const doubt = a.role === 'critic' && a.state === 'done';
   return h('li', {class: 'agent', 'data-state': a.state, 'data-role': a.role},
     h('div', {class: 'top'}, h('span', {class: 'face'}, icon(AGENT_ICON[a.role][0])), h('div', {}, h('h2', {class: 'title'}, a.name), h('span', {}, SAY[a.state]))),
-    over ? h('p', {}, both(a.plain, ticks(a.technical))) : p(a.job),
+    over ? [p(a.plain), h('p', {class: 'tech-only dim'}, ticks(a.technical))] : p(a.job),
     h('div', {class: 'foot'}, a.state === 'working' ? $('ripple').content.firstElementChild.cloneNode(true) : null,
       a.state === 'blocked' ? tag(['cross', 'Refused', 'bad']) : doubt ? tag(['alert', 'Not proven', 'est']) : null,
       over ? h('button', {type: 'button', class: 'quiet small', 'aria-label': `Why, ${a.name}`, click: () => sheet(`${a.name}: how it got there`, whyAgent(a))}, 'Why') : null));
@@ -538,7 +534,7 @@ const FACT = {computed: ['check', 'Worked out', 'good'], assumed: ['estimate', '
   block: ['cross', 'Refused', 'bad'], note: ['wait', 'Note', 'plain'], verdict: ['prove', 'Verdict', 'plain']};
 const whyAgent = a => [p(`${a.job}. It took ${a.ms} ms. No language model was asked: this is arithmetic and tables, on this computer.`),
   h('div', {class: 'stack'}, a.facts.map(f => h('div', {class: 'card'}, h('div', {class: 'bar'}, h('b', {}, sentence(f.name)), tag(FACT[f.kind] || FACT.note)),
-    f.value ? p(f.value) : null, f.why ? h('div', {class: 'dim'}, prose(sentence(f.why))) : null, f.source ? h('p', {class: 'dim tech-only'}, `From ${f.source}`) : null)))];
+    f.value ? p(f.value) : null, f.why ? h('div', {class: 'dim'}, prose(sentence(f.why))) : null, f.source ? h('p', {class: 'dim'}, `From ${f.source}`) : null)))];
 
 const doing = steps => press(() => { showPlan({steps: steps.map(fresh)}, p('Press once for each step. Nothing downloads until you say yes.')); return runStep(); });
 function planCard(r, took) {
@@ -548,9 +544,10 @@ function planCard(r, took) {
     return runStep();
   });
   return h('div', {class: 'card'}, h('div', {class: 'split'},
-    h('div', {}, h('div', {}, h('span', {class: 'label'}, 'Your plan'), h('h2', {class: 'title'}, r.name), h('span', {class: 'dim'}, both(
-      `The largest model that runs well here, using ${r.engine.title}`, `${r.body.model} at ${r.body.quant}, on ${r.engine.title}, ${r.body.context.toLocaleString()} tokens, ${r.body.concurrency} at once`))),
-      h('div', {class: 'figs'}, both(fig('Writes about', r.speed.words_per_sec ?? '?', 'words a second', r.speed.kind), fig('Speed, one request', rate == null ? '?' : `~${num(rate, 0)}`, 'tokens/s', r.speed.kind))),
+    h('div', {}, h('div', {}, h('span', {class: 'label'}, 'Your plan'), h('h2', {class: 'title'}, r.name), h('span', {class: 'dim'}, `The largest model that runs well here, using ${r.engine.title}`),
+        h('p', {class: 'dim tech-only'}, `${r.body.model} at ${r.body.quant}, ${r.body.context.toLocaleString()} tokens, ${r.body.concurrency} at once`)),
+      h('div', {class: 'figs'}, fig('Writes about', r.speed.words_per_sec ?? '?', 'words a second', r.speed.kind),
+        h('div', {class: 'tech-only'}, fig('Speed, one request', rate == null ? '?' : `~${num(rate, 0)}`, 'tokens/s', r.speed.kind))),
       memoryBar(r.memory)),
     h('div', {class: 'doubt'}, tag(['alert', 'Not proven', 'est']), p(r.unproven),
       r.assumed.length ? [h('b', {}, 'Assumed, because you did not say'), h('ul', {}, r.assumed.map(t => h('li', {}, sentence(t)))), p('To change it, say it in the bar above, like “for 20 people”.')] : null,
@@ -559,7 +556,7 @@ function planCard(r, took) {
     h('div', {class: 'actions'}, button(r.on_disk ? `Start ${r.name}` : 'Check its size and start', start),
       r.instead && !r.on_disk ? button(`Start ${r.instead.name}, already here`, doing(ready(r.instead.steps)), 'quiet') : null,
       button('See other models', () => go('explore'), 'quiet'), button('Compare the cost', () => { choose(r.body); go('cost'); }, 'quiet')),
-    h('details', {class: 'tech-only'}, h('summary', {}, 'The arithmetic'), h('pre', {tabindex: '0', 'aria-label': 'The arithmetic'}, r.arithmetic)),
+    h('details', {class: 'tech-only', open: true}, h('summary', {}, 'The arithmetic'), h('pre', {tabindex: '0', 'aria-label': 'The arithmetic'}, r.arithmetic)),
     cmd(r.command), p(`The agents took ${took.toFixed(took < 10 ? 1 : 0)} ms. They are shown slower so you can follow.`, 'dim'));
 }
 const refusalCard = r => h('div', {class: 'card'}, h('div', {}, tag(['cross', 'Not on this computer', 'bad']), h('h2', {class: 'title'}, r.plain)), p(r.way_out),
@@ -878,8 +875,8 @@ async function suggest() {
     }
   });
   put('suggestions', d.suggestions.length ? d.suggestions.map(s => h('div', {class: 'card'},
-    h('div', {class: 'bar'}, h('h3', {}, both(s.plain, s.action)), h('span', {class: 'tag plain'}, `${sentence(s.impact)} impact`)),
-    h('div', {class: 'stack tech-only'}, p(s.because), p(`Expect: ${s.expect}`, 'dim')), s.change ? cmd(s.command) : null,
+    h('div', {class: 'bar'}, h('h3', {}, s.plain), h('span', {class: 'tag plain'}, `${sentence(s.impact)} impact`)),
+    h('details', {}, h('summary', {}, 'Why, and what to expect'), h('div', {class: 'stack'}, p(s.action), p(s.because), p(`Expect: ${s.expect}`, 'dim'))), s.change ? cmd(s.command) : null,
     s.change ? h('p', {}, button(`Try ${settings(s.change)}`, attempt(s), 'quiet'))
       : p('This one cannot be tried with a restart.', 'dim'))) : p('Nothing to suggest for these settings.', 'dim'),
     cmd(d.command));
@@ -1056,9 +1053,11 @@ async function boot() {
     c.addEventListener('click', press(async () => { closePlan(); await ask(c.textContent); }));
   }
   $('again').addEventListener('click', () => { startOver(); $('goal').focus(); });
-  for (const id of ['plain', 'technical']) $(id).addEventListener('click', press(() => {
-    wording(id === 'technical');
-    return post('/api/wording', {technical});
+  $('technical').addEventListener('click', press(() => {
+    const on = $('technical').getAttribute('aria-pressed') !== 'true';
+    working(on);
+    $('crew-said').textContent = on ? 'The working is shown under each agent and the plan.' : 'The working is hidden.';
+    return post('/api/wording', {technical: on});
   }));
   $('plan-close').addEventListener('click', () => { closePlan(); $('goal').focus(); });
   $('plan-next').addEventListener('click', press(runStep));

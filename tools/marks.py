@@ -1,7 +1,8 @@
-"""The mark, sixteen ways. tools/brand.py draws whichever one is chosen, everywhere.
+"""The mark, twenty-four ways. tools/brand.py draws whichever one is chosen, everywhere.
 
 The eight here are round two, which is abstract. Round three, in tools/marks3.py, draws
-the hardware and the mind on it, and one of those is applied.
+the hardware and the mind on it. Round four, in tools/marks4.py, has depth and light, and
+one of those is applied.
 
 A concept is two drawings on a 32-unit grid and the CSS that moves the first:
 
@@ -10,9 +11,10 @@ A concept is two drawings on a 32-unit grid and the CSS that moves the first:
     css             keyframes on the art's classes. Only `transform` and `opacity`, so
                     it runs in an <img>, costs no layout, and reduced motion is one rule.
 
-No concept uses SMIL, an id, or a style attribute: the same markup goes into a file, a
-page and the app, whose content policy refuses inline style. What each one is for, and
-why the rest were not chosen: docs/brand/concepts.md and concepts3.md.
+No concept uses SMIL or a style attribute: the same markup goes into a file, a page and the
+app, whose content policy refuses inline style. The app's drawing has no ids either. What
+each one is for, and why the rest were not chosen: docs/brand/concepts.md, concepts3.md and
+concepts4.md.
 """
 
 from __future__ import annotations
@@ -41,6 +43,10 @@ class Concept:
     #: The app's two states: while something works, if not `css`, and once when it ends.
     work: str = ""
     done: str = ""
+    #: The mark for 30 to 64 px and for the app: no gradient, so no id. If not `art`.
+    plain: Callable[[str, str, str], str] | None = None
+    #: Whether the o of the name is cut down the middle, as the mark is.
+    cleft: bool = False
 
 
 def p(d: str, fill: str, cls: str = "") -> str:

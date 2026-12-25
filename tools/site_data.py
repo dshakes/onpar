@@ -1105,7 +1105,7 @@ def engine_row() -> str:
                 f'<li><div><b>{name}</b><span>{what}</span><span class="no">Not run</span>'
                 "</div></li>"
             )
-    return f'<ul class="engines t">{"".join(out)}</ul>'
+    return f'<ul class="engines">{"".join(out)}</ul>'
 
 
 def bento(mem: dict, pro: dict) -> str:
@@ -1158,7 +1158,7 @@ def bento(mem: dict, pro: dict) -> str:
          f'<div class="b-proof" data-steps="{js(pro["perfect"])}" data-bar="{pro["bar"]}">'
          f'<div class="b-line"><i style="left:{low}%"></i><s style="left:{pro["bar"]}%"></s></div>'
          f'<p><b>{n} of {n} right</b> <span>at least {low}%</span></p></div>'
-         f'<small class="t">95% interval, {pro["bar"]}% bar</small>'),
+         f'<small>95% interval, {pro["bar"]}% bar</small>'),
         ("", "learn/#agents", "Four agents, one plan",
          f'<div class="b-crew">{orbs}<em></em></div>'),
         ("", "#stop-move", "Move gradually",
