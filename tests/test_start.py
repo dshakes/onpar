@@ -171,7 +171,7 @@ def test_a_wrong_number_or_an_empty_line_is_asked_again(answer, capsys):
     answer("9", "", "0", "1", "x", "99", "q")
     assert cli.main([]) == 0
     out = capsys.readouterr().out
-    assert out.count("or use your own words.") == 2 and out.count("Pick a number from 1 to 5.") >= 1
+    assert out.count("or use your own words.") == 2 and out.count("Pick a number from 1 to 6.") >= 1
 
 
 def test_what_is_typed_cannot_write_to_the_terminal(answer, capsys):
@@ -363,19 +363,74 @@ def test_a_real_terminal_can_hold_the_conversation(tmp_path):
     assert "What do you want to build?" in seen.decode() and "Nothing was started" in seen.decode()
 
 
-def test_mlx_stays_offline_when_the_weights_are_on_disk(tmp_path, monkeypatch):
-    """MLX asks the Hub about a cached repo at start; offline mode stops that."""
+@pytest.mark.parametrize("engine", sorted(launch.OFFLINE_ENV))
+def test_the_engine_stays_offline_only_when_the_copy_it_will_open_is_complete(
+    tmp_path, monkeypatch, engine
+):
+    """Both ask the Hub about a cached repo at start; offline, both open `refs/main`."""
     from types import SimpleNamespace
 
-    from onpar import app, launch
+    var = launch.OFFLINE_ENV[engine]
+    for name in launch.OFFLINE_ENV.values():
+        monkeypatch.delenv(name, raising=False)
+    monkeypatch.setenv("HF_HUB_CACHE", str(tmp_path))
+    gguf = engine == "llama.cpp"
+    plan = SimpleNamespace(engine=engine, repo="org/name" + (":Q4_K_M" if gguf else ""))
+    repo = tmp_path / "models--org--name"
+    old = repo / "snapshots" / "old"
+    old.mkdir(parents=True)
+    (old / "config.json").write_text("{}")
+    (old / ("name-Q4_K_M.gguf" if gguf else "model.safetensors")).write_bytes(b"x" * 64)
+    assert app.on_disk(plan.repo) == 64
+    assert launch._stay_offline(plan) == {}, "no refs/main: offline would find nothing"
 
-    monkeypatch.delenv("HF_HUB_OFFLINE", raising=False)
-    plan = SimpleNamespace(engine="mlx", repo="org/name")
-    monkeypatch.setattr(app, "on_disk", lambda repo: 4096)
-    assert launch._stay_offline(plan) == {"HF_HUB_OFFLINE": "1"}
-    monkeypatch.setattr(app, "on_disk", lambda repo: None)
-    assert launch._stay_offline(plan) == {}, "a first start still has to download"
-    monkeypatch.setattr(app, "on_disk", lambda repo: 4096)
-    assert launch._stay_offline(SimpleNamespace(engine="vllm", repo="org/name")) == {}
-    monkeypatch.setenv("HF_HUB_OFFLINE", "0")
+    (repo / "refs").mkdir()
+    (repo / "refs" / "main").write_text("old")
+    assert launch._stay_offline(plan) == {var: "1"}
+
+    # A newer version was started and not finished. Offline would open that one.
+    (repo / "refs" / "main").write_text("new")
+    assert launch._stay_offline(plan) == {}
+
+    (repo / "refs" / "main").write_text("old")
+    monkeypatch.setenv(var, "0")
     assert launch._stay_offline(plan) == {}, "the person's own setting wins"
+
+
+@pytest.mark.parametrize("engine", ["vllm", "sglang", "ollama"])
+def test_an_engine_nobody_watched_is_not_told_to_stay_offline(monkeypatch, engine):
+    from types import SimpleNamespace
+
+    monkeypatch.setattr(app, "on_disk", lambda *_a, **_k: 4096)
+    assert launch._stay_offline(SimpleNamespace(engine=engine, repo="org/name")) == {}
+
+
+# --- a headcount is not a load -----------------------------------------------------------------
+
+
+def test_twenty_people_become_four_at_once_and_it_says_why(quiet):
+    steps = []
+    r = start.play("a helpdesk bot for 20 people", MACHINE, steps.append)
+    said = next(s for s in steps if s.get("role") == "profiler" and s["state"] == "done")
+    for part in ("20 people", "4 of them", "an assumption, 1 in 5", "“20 at once”"):
+        assert part in said["plain"], part
+    crowd = next(f for f in said["facts"] if f["name"] == "concurrency")
+    assert (crowd["value"], crowd["kind"]) == ("4", "assumed"), "a guess was shown as computed"
+    assert "4 of your 20 people" in r["assumed"][0]
+    # The CLI's `onpar crew` prints the same reason.
+    text = crew.conduct("a helpdesk bot for 20 people", hw=MACHINE, persist=False).render()
+    assert "4  [assumed]" in text and 'say "20 at once"' in text
+
+
+def test_the_words_it_offers_do_what_it_says(quiet):
+    r = start.play("a helpdesk bot for 20 people, 20 at once", MACHINE, lambda _s: None)
+    assert r["body"]["concurrency"] == 20
+    assert not any("people" in a for a in r["assumed"])
+
+
+def test_the_number_can_be_changed_from_the_menu(answer, capsys):
+    answer("a helpdesk bot for 20 people", "4", "lots", "0", "12", "q")
+    assert cli.main([]) == 0
+    out = capsys.readouterr().out
+    assert out.count("A whole number from 1 to") == 2
+    assert "planned for 4" in out and "planned for 12" in out and "for 12 people at once" in out

@@ -31,7 +31,7 @@ It was run on a real computer. The evidence is the recording, unless the limit s
 | The app starts, times and stops a model on a Mac | [app-2026-12-25.txt](guide/_runs/app-2026-12-25.txt), [app-run-measure.txt](assets/demos/app-run-measure.txt), [measure.txt](guide/_runs/measure.txt) | 2026-12-25, Apple M4 Max, 128 GB | One Mac. No speed timed on it counts yet: onpar marked every one, here and in measure.txt, as not a measurement, because the replies disagreed or the Mac was busy. |
 | One of seven tasks passed, so 20% of the requests may move | [prove.txt](guide/_runs/prove.txt), [receipt.txt](guide/_runs/receipt.txt), [figures.json](guide/_runs/figures.json) | 2026-12-25, Apple M4 Max, 128 GB | The requests come from a script, not from customers. The one pass would not survive a correction for testing seven tasks. |
 | The gateway adds 0.07 ms at the 95th percentile | [latency.rs](../onpar-gateway/tests/latency.rs), [20-prd.md](20-prd.md) | one computer, over loopback | A lower bound: there was no real network. The figure is written in the requirements page. No saved recording holds it, but the test measures it again. |
-| Sizing and planning send nothing out, in the terminal or the app | [demo-egress.txt](guide/_runs/demo-egress.txt), [egress_check.py](../tools/egress_check.py) | 2026-12-25, Apple M4 Max, 128 GB | Eleven commands and the app, on macOS. Starting a model is different: the engine asks huggingface.co unless you set HF_HUB_OFFLINE=1. The Linux method has not been run. |
+| Sizing and planning send nothing out, in the terminal or the app | [demo-egress.txt](guide/_runs/demo-egress.txt), [egress_check.py](../tools/egress_check.py) | 2026-12-25, Apple M4 Max, 128 GB | Eleven commands and the app, on macOS. Starting a model already on disk was checked for MLX, llama.cpp and Ollama, not for vLLM or SGLang. The Linux method has not been run. |
 
 ### Computed estimate: 4
 
@@ -115,6 +115,7 @@ Both should print the same list as before. That proves the command does not need
 ```bash
 git clone https://github.com/dshakes/onpar && cd onpar
 python3 tools/egress_check.py --with llama-3.1-8b
+python3 tools/egress_check.py --with llama-3.1-8b --engine llama.cpp
 ```
 
 It cuts the network, sends every request to a listener that writes down the address and refuses, and runs eleven commands and the app. Then it runs one command that does use the network, to show that the listener notices.
@@ -122,7 +123,8 @@ It cuts the network, sends every request to a listener that writes down the addr
 [The recorded result](guide/_runs/demo-egress.txt), on a Mac on 2026-12-25:
 
 - The eleven commands asked for nothing. Neither did the app when it opened and planned a goal.
-- Starting a model on MLX from a copy already on the disk asked for nothing. Before 1.8.0 it asked for huggingface.co: MLX checks the repo at start. onpar now starts MLX with `HF_HUB_OFFLINE=1` when a complete copy is on disk.
+- Starting a model on MLX or llama.cpp from a copy already on the disk asked for nothing. Left alone, both ask huggingface.co about the model each time they start. onpar tells them not to when a complete copy is on disk. [The MLX run](guide/_runs/egress-mlx.txt) and [the llama.cpp run](guide/_runs/egress-llamacpp.txt) show both ways.
+- [Ollama 0.21.0](guide/_runs/egress-ollama.txt) asked for nothing when it started or when it answered from a model it already had.
 - The model answered a prompt, and nothing was asked for.
 - The command that was meant to use the network was caught.
 
@@ -137,7 +139,8 @@ There is no telemetry, no update check and no account. These are all the cases f
 | You install or upgrade it | PyPI, npm or Homebrew | what your installer sends | your installer |
 | You start a model whose download name is not yet known, in the app or with `onpar run` | huggingface.co | the model's name | [`launch.py`](../src/onpar/launch.py), `hf_exists` |
 | The app shows how big a download is | huggingface.co | the model's name | [`app.py`](../src/onpar/app.py), `weights` |
-| The engine loads a model, even one already on your disk | huggingface.co | decided by the engine, not by onpar | vLLM, SGLang, llama.cpp, MLX |
+| The engine downloads a model you agreed to | huggingface.co | decided by the engine, not by onpar | vLLM, SGLang, llama.cpp, MLX |
+| vLLM or SGLang loads a model already on your disk | not checked, perhaps huggingface.co | decided by the engine, not by onpar | vLLM, SGLang |
 | `onpar box` pins a model's exact version | huggingface.co | the model's name | [`box.py`](../src/onpar/box.py), `hf_revision` |
 | `catalog update`, `catalog-add`, `discover` and `watch`, only with `--network` | huggingface.co | model names | [`catalog_update.py`](../src/onpar/catalog_update.py), `http_fetch` |
 | `onpar observe` runs | the provider you name | your app's requests, as they were | [`proxy.rs`](../onpar-gateway/src/proxy.rs) |
@@ -151,7 +154,7 @@ There is no telemetry, no update check and no account. These are all the cases f
 
 Two of these send your prompts somewhere: `prove` and `distill --name-endpoint`. If you name a server on the internet, they go there. Use a local one to keep them.
 
-onpar keeps MLX off the network when the model is already on disk. That was checked with MLX only; for the other engines, set `HF_HUB_OFFLINE=1` yourself and check.
+onpar keeps MLX and llama.cpp off the network when the model is already on disk, and both were checked. vLLM and SGLang need an NVIDIA GPU, so what they ask for at start has **not been verified** and onpar sets nothing for them. Set `HF_HUB_OFFLINE=1` yourself and check.
 
 ## What is not proven
 

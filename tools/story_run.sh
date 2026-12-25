@@ -53,7 +53,6 @@ need() {  # need <name> <what to run first> <file that must exist>
 }
 
 echo "recording into $OUT ($stamp)"
-record doctor        onpar doctor
 record fit           onpar fit --context 32k --concurrency 8
 record fit-explain   onpar fit --explain qwen3-30b-a3b --context 32k --concurrency 8
 record models        onpar models
@@ -77,6 +76,8 @@ fi
 if need distill "onpar observe (and send traffic through it)" "$HOME/.onpar/captures.log"; then
   record distill     onpar distill --out evalset.json
 fi
+# After distill: doctor says whether there is an eval set, so it has to look second.
+record doctor        onpar doctor
 if need prove "onpar distill" evalset.json; then
   if [ -n "$CANDIDATE" ]; then
     # Deterministic graders only: no judge endpoint means nothing here spends money.

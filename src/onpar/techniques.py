@@ -324,9 +324,10 @@ def render(use_case: UseCase, hardware_kind: str | None = None) -> str:
     return "\n".join(lines)
 
 
-#: A prefix share assumed for agent loops when none was measured. Two published
-#: agent traces reported 90-96% of prompt tokens served from cache; the low end
-#: is used. `onpar distill` measures the real figure, and a measured one wins.
+#: The share of an agent's prompt taken to repeat when none was measured. A judgement
+#: with no source in this repo: each step resends the instructions, the tool list and
+#: everything said so far, so most of a long prompt is old. `--prefix-sharing` replaces
+#: it, `onpar distill` measures the real figure, and a measured one wins.
 AGENT_PREFIX_SHARE = 0.9
 
 
@@ -356,8 +357,9 @@ def requirements_for(
             if req.prefix_sharing == 0.0:
                 req = replace(req, prefix_sharing=AGENT_PREFIX_SHARE)
                 notes.append(
-                    f"prefix sharing assumed {AGENT_PREFIX_SHARE} (published agent traces "
-                    "report 90-96%); `onpar distill` measures yours"
+                    f"prefix sharing assumed {AGENT_PREFIX_SHARE}: an agent sends its "
+                    "instructions and history again on every step. Nobody measured yours; "
+                    "`onpar distill` does, and `onpar advise --prefix-sharing` takes it"
                 )
         case UseCase.EXTRACTION:
             req = replace(req, structured_output=True)
@@ -404,9 +406,8 @@ def demo() -> None:
         "lora",
     }
 
-    # The assumed share has to sit inside the range the note cites for it; a
-    # constant outside it would make the printed justification false.
-    assert 0.90 <= AGENT_PREFIX_SHARE <= 0.96, AGENT_PREFIX_SHARE
+    # High enough to matter to the engine choice, and never a claim that all of it repeats.
+    assert 0.55 <= AGENT_PREFIX_SHARE < 1, AGENT_PREFIX_SHARE
     # A use case fills defaults and reports each assumption.
     req, notes = requirements_for(UseCase.AGENT)
     assert req.tool_calling and req.prefix_sharing == AGENT_PREFIX_SHARE

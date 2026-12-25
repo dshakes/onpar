@@ -1,0 +1,51 @@
+$ for m in qwen3.5-122b-a10b phi-4-14b gemma-4-31b; do onpar run $m --engine llama.cpp --quant q4 --context 8k --dry-run; done
+
+# before this change (main at b2ba1c6), with nothing remembered from an earlier run
+
+  qwen3.5-122b-a10b
+    REFUSED   none of these repos exist for qwen3.5-122b-a10b at q4 on llama.cpp. Names are not constructible — mlx-community/Llama-3.1-8B-Instruct-8bit is a 404 while the Meta- prefixed spelling is real — so this is a report of what was checked, not a guess at what to use
+    · Qwen/Qwen3.5-122B-A10B-GGUF
+    · bartowski/Qwen3.5-122B-A10B-GGUF
+    · TheBloke/Qwen3.5-122B-A10B-GGUF
+    · bartowski/Qwen3.5-122B-A10B-Instruct-GGUF
+    · TheBloke/Qwen3.5-122B-A10B-Instruct-GGUF
+
+  phi-4-14b
+    WEIGHTS   microsoft/phi-4-GGUF:Q4_K_M   (confirmed; 1 candidate(s) checked)
+    llama-server --hf-repo microsoft/phi-4-GGUF:Q4_K_M --ctx-size 262144 --parallel 32 --batch-size 2048 --ubatch-size 2048 --host 127.0.0.1 --port 8000
+    · speculative: llama.cpp speculation needs a draft GGUF: --model-draft takes a file, not a method name like 'eagle3'
+    · quantization: llama.cpp serves GGUF, which is already quantised on disk: fetch a q4-flavoured .gguf rather than converting at start-up
+
+  gemma-4-31b
+    REFUSED   none of these repos exist for gemma-4-31b at q4 on llama.cpp. Names are not constructible — mlx-community/Llama-3.1-8B-Instruct-8bit is a 404 while the Meta- prefixed spelling is real — so this is a report of what was checked, not a guess at what to use
+    · google/gemma-4-31B-it-GGUF
+    · bartowski/gemma-4-31B-it-GGUF
+    · TheBloke/gemma-4-31B-it-GGUF
+    · bartowski/Google-gemma-4-31B-it-GGUF
+    · TheBloke/Google-gemma-4-31B-it-GGUF
+    · bartowski/gemma-4-31B-it-Instruct-GGUF
+    · TheBloke/gemma-4-31B-it-Instruct-GGUF
+    · bartowski/Google-gemma-4-31B-it-Instruct-GGUF
+    · TheBloke/Google-gemma-4-31B-it-Instruct-GGUF
+
+# after this change, with nothing remembered from an earlier run
+
+  qwen3.5-122b-a10b
+    WEIGHTS   bartowski/Qwen_Qwen3.5-122B-A10B-GGUF:Q4_K_M   (confirmed; 2 candidate(s) checked)
+    llama-server --hf-repo bartowski/Qwen_Qwen3.5-122B-A10B-GGUF:Q4_K_M --ctx-size 262144 --parallel 32 --batch-size 2048 --ubatch-size 2048 --chat-template-kwargs '{"enable_thinking":false}' --reasoning-budget 0 --host 127.0.0.1 --port 8000
+    · speculative: llama.cpp speculation needs a draft GGUF: --model-draft takes a file, not a method name like 'eagle3'
+    · quantization: llama.cpp serves GGUF, which is already quantised on disk: fetch a q4-flavoured .gguf rather than converting at start-up
+
+  phi-4-14b
+    WEIGHTS   bartowski/phi-4-GGUF:Q4_K_M   (confirmed; 3 candidate(s) checked)
+    llama-server --hf-repo bartowski/phi-4-GGUF:Q4_K_M --ctx-size 262144 --parallel 32 --batch-size 2048 --ubatch-size 2048 --host 127.0.0.1 --port 8000
+    · speculative: llama.cpp speculation needs a draft GGUF: --model-draft takes a file, not a method name like 'eagle3'
+    · quantization: llama.cpp serves GGUF, which is already quantised on disk: fetch a q4-flavoured .gguf rather than converting at start-up
+
+  gemma-4-31b
+    WEIGHTS   bartowski/google_gemma-4-31B-it-GGUF:Q4_K_M   (confirmed; 2 candidate(s) checked)
+    llama-server --hf-repo bartowski/google_gemma-4-31B-it-GGUF:Q4_K_M --ctx-size 262144 --parallel 32 --batch-size 2048 --ubatch-size 2048 --host 127.0.0.1 --port 8000
+    · speculative: llama.cpp speculation needs a draft GGUF: --model-draft takes a file, not a method name like 'eagle3'
+    · quantization: llama.cpp serves GGUF, which is already quantised on disk: fetch a q4-flavoured .gguf rather than converting at start-up
+
+# recorded 2026-12-25 on M4 Max · 128 GB · onpar 1.8.0, asking the real Hub; nothing was downloaded

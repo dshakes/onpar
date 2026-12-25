@@ -55,6 +55,7 @@ from __future__ import annotations
 import contextlib
 import json
 import os
+import re
 import shlex
 import signal
 import subprocess
@@ -103,7 +104,14 @@ GGUF_SUFFIX = {"q4": "Q4_K_M", "q8": "Q8_0", "fp16": "F16"}
 #: Bumped whenever `candidates()` changes what it proposes, so answers cached by
 #: the old logic are ignored rather than trusted. Costs one HTTP call per model
 #: after an upgrade; buys never serving a repo the current resolver would reject.
-_RESOLVER_VERSION = "r2"
+_RESOLVER_VERSION = "r3"
+
+#: Who publishes GGUF conversions under the plain name of the model, best kept first.
+#: Asked of the Hub on 2026-12-25 for the 23 catalogue models that name a repo, a
+#: Q4_K_M file came from unsloth for 22, lmstudio-community for 19, ggml-org for 8 and
+#: bartowski for 6, plus 14 under its newer `Org_Model` spelling (see `candidates`).
+#: TheBloke had none. Add a publisher here, never a single model.
+GGUF_PUBLISHERS = ("bartowski", "unsloth", "lmstudio-community", "ggml-org")
 
 MLX_SUFFIX = {
     "q3": "3bit",
@@ -432,8 +440,26 @@ def _cache_write(path: Path, key: str, repo: str) -> None:
     update_json(path, lambda cur: {**(cur if isinstance(cur, dict) else {}), key: repo}, default={})
 
 
+def is_gguf_at(name: str, bits: str) -> bool:
+    """Whether a repo's file is model weights at `bits`, llama.cpp's spelling.
+
+    The label has to stand alone: `F16` is in `BF16` and in the picture reader
+    `mmproj-F16.gguf`, and neither is the model at F16.
+    """
+    base = name.rsplit("/", 1)[-1].lower()
+    return (
+        base.endswith(".gguf")
+        and not base.startswith("mmproj")
+        and re.search(rf"(^|[-_.]){re.escape(bits.lower())}[-.]", base) is not None
+    )
+
+
 def hf_exists(repo: str, timeout: float = 10.0) -> bool:
     """Whether `repo` is a real, readable model on the Hub.
+
+    With llama.cpp's `:QUANT` suffix, also whether it holds that precision. A GGUF
+    repo carries whichever files its publisher made: `microsoft/phi-4-gguf` has no
+    Q4_K_M, and llama-server would quietly take the first file it found instead.
 
     Raises:
         OSError: if the index could not be reached at all. That is deliberately
@@ -446,12 +472,18 @@ def hf_exists(repo: str, timeout: float = 10.0) -> bool:
 
     from .catalog_update import USER_AGENT
 
+    name, _, bits = repo.partition(":")
     req = urllib.request.Request(
-        MODEL_URL.format(repo=repo), headers={"User-Agent": USER_AGENT}, method="GET"
+        MODEL_URL.format(repo=name), headers={"User-Agent": USER_AGENT}, method="GET"
     )
     try:
         with urllib.request.urlopen(req, timeout=timeout) as resp:  # noqa: S310 — https only
-            return resp.status == 200
+            if resp.status != 200 or not bits:
+                return resp.status == 200
+            files = json.loads(resp.read()).get("siblings") or []
+            return any(is_gguf_at(str(f.get("rfilename", "")), bits) for f in files)
+    except json.JSONDecodeError as e:
+        raise OSError(f"the model index sent something that is not JSON for {name}") from e
     except urllib.error.HTTPError as e:
         if e.code in (401, 403, 404):
             return False
@@ -518,12 +550,16 @@ def candidates(model: ModelSpec, quant: str, engine: str) -> tuple[str, ...]:
         bits = GGUF_SUFFIX.get(quant)
         if bits is None:
             return ()
-        # The community publishes GGUF under two long-standing conventions, and
-        # which one a given model uses is not predictable — so both are proposed
-        # and each is existence-checked before it is printed.
-        out = [f"{org}/{stem}-GGUF" for stem in _stems(model) for org in ("bartowski", "TheBloke")]
+        # Which publisher has a given model is not predictable, so each is proposed
+        # and each is checked, files included, before it is printed.
+        out = [f"{org}/{stem}-GGUF" for stem in _stems(model) for org in GGUF_PUBLISHERS]
         if model.repo:
-            out.insert(0, f"{model.repo}-GGUF")
+            # The maker's own first, then bartowski's newer spelling, which keeps the
+            # maker's name in front: `bartowski/Qwen_Qwen3.5-9B-GGUF`.
+            out[:0] = [
+                f"{model.repo}-GGUF",
+                f"bartowski/{model.repo.replace('/', '_')}-GGUF",
+            ]
         return tuple(dict.fromkeys(out))
 
     if engine != "mlx":
@@ -561,7 +597,9 @@ def resolve_weights(
             registry names do not follow the catalogue's ids or the Hugging
             Face repo, so this only ever comes from the caller — see below.
         exists: existence check, injected. Defaults to [`hf_exists`]. Injected
-            rather than mocked so the test suite never opens a socket.
+            rather than mocked so the test suite never opens a socket. For
+            llama.cpp it is asked about `repo:QUANT`, and has to answer for the
+            file and not only the repo.
         cache: where confirmed resolutions are remembered. Defaults to
             [`state_dir`]`()/weights.json`.
 
@@ -633,20 +671,25 @@ def resolve_weights(
     checked: list[str] = []
     try:
         for repo in tried:
-            found = check(repo)
+            # `--hf-repo` takes an optional `:quant` suffix that selects the file
+            # inside the repo; the bare repo id lets llama-server default to
+            # Q4_K_M regardless of what the solver actually sized. It goes to the
+            # check too, so a repo without that file is passed over. `tried` is
+            # non-empty only when `quant` has a GGUF_SUFFIX entry.
+            final = f"{repo}:{GGUF_SUFFIX[quant]}" if engine == "llama.cpp" else repo
+            found = check(final)
             checked.append(repo)
             if found:
-                final = repo
-                if engine == "llama.cpp":
-                    # `--hf-repo` takes an optional `:quant` suffix that selects
-                    # the file inside the repo; the bare repo id lets
-                    # llama-server default to Q4_K_M regardless of what the
-                    # solver actually sized. `tried` is non-empty only when
-                    # `quant` has a GGUF_SUFFIX entry, so this is always a hit.
-                    final = f"{repo}:{GGUF_SUFFIX[quant]}"
                 _cache_write(path, key, final)
                 return Resolved(final, tuple(checked))
     except OSError as e:
+        from . import app  # here, not at the top: `app` imports this module
+
+        # With no network, a complete copy already here is a better answer than a
+        # refusal. Its name came from the Hub when it was downloaded.
+        if (here := app._cached_repo(model, quant, engine)) is not None:
+            _cache_write(path, key, here)
+            return Resolved(here, tuple(checked), from_cache=True)
         return Refusal(
             reason=(
                 f"could not reach the model index to confirm any repo — {e}. "
@@ -659,10 +702,11 @@ def resolve_weights(
 
     return Refusal(
         reason=(
-            f"none of these repos exist for {model.id} at {quant} on {engine}. "
-            f"Names are not constructible — mlx-community/Llama-3.1-8B-Instruct-8bit "
-            f"is a 404 while the Meta- prefixed spelling is real — so this is a "
-            f"report of what was checked, not a guess at what to use"
+            f"none of these repos exist for {model.id} at {quant} on {engine}"
+            + (f", or hold a {GGUF_SUFFIX[quant]} file. " if engine == "llama.cpp" else ". ")
+            + "Names are not constructible — mlx-community/Llama-3.1-8B-Instruct-8bit "
+            "is a 404 while the Meta- prefixed spelling is real — so this is a "
+            "report of what was checked, not a guess at what to use"
         ),
         tried=tried,
         next_step=(
@@ -997,24 +1041,45 @@ def _healthy(base: str, model: str = "onpar-probe", timeout: float = 10.0) -> bo
         return False
 
 
-def _stay_offline(launch_plan: LaunchPlan) -> dict[str, str]:
-    """Keep MLX off the network when the weights are already on disk.
+#: The environment variable that keeps each engine off the network. Only engines where
+#: it was watched working, with the network cut (`tools/egress_check.py`).
+OFFLINE_ENV = {
+    "mlx": "HF_HUB_OFFLINE",
+    # `--offline (env: LLAMA_ARG_OFFLINE)` in `llama-server --help`, build 10210. The
+    # variable and not the flag: a build too old to know it ignores a variable, and
+    # exits on a flag.
+    "llama.cpp": "LLAMA_ARG_OFFLINE",
+}
 
-    `mlx_lm.server` asks huggingface.co about a repo at start even when a
-    complete copy is cached (seen in `docs/guide/_runs/demo-egress.txt`). With
-    `HF_HUB_OFFLINE=1` it asks for nothing and serves the cached copy. Set only
-    for MLX, where that was checked, only when the copy is complete, and never
-    over a value the person set themselves.
+
+def _stay_offline(launch_plan: LaunchPlan) -> dict[str, str]:
+    """Keep the engine off the network when the weights are already on disk.
+
+    `mlx_lm.server` and `llama-server --hf-repo` both ask huggingface.co about a
+    repo at start even when a complete copy is cached. Told to stay offline, both
+    ask for nothing and serve the cached copy (`docs/guide/_runs/egress-llamacpp.txt`,
+    `egress-mlx.txt`). Set only when the copy that `refs/main` names is complete,
+    because offline that is the one copy they look for, and never over a value the
+    person set themselves.
+
+    Ollama 0.21.0 needs nothing: `ollama serve` asked for nothing at start or when
+    answering from a model it already had (`egress-ollama.txt`). vLLM and SGLang are
+    NOT VERIFIED: they need an NVIDIA GPU, so what they ask for has not been watched,
+    and nothing is set for them. Both load through `huggingface_hub`, which reads
+    `HF_HUB_OFFLINE`.
     """
-    if launch_plan.engine != "mlx" or "HF_HUB_OFFLINE" in os.environ:
+    var = OFFLINE_ENV.get(launch_plan.engine)
+    if var is None or var in os.environ:
         return {}
     from . import app  # here, not at the top: `app` imports this module
 
     try:
-        cached = app.on_disk(launch_plan.repo)
+        folder = app.repo_dir(launch_plan.repo.partition(":")[0])
+        named = (folder / "refs" / "main").read_text().strip()
+        cached = app.on_disk(launch_plan.repo, commit=named) if named else None
     except (ValueError, OSError):
         return {}
-    return {"HF_HUB_OFFLINE": "1"} if cached else {}
+    return {var: "1"} if cached else {}
 
 
 def serve(

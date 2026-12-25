@@ -5,8 +5,11 @@
 //! an OCI artifact so it moves through registries people already run.
 //!
 //! The interesting part is not packaging, it is **arrival**. A box packed on four
-//! H100s and pulled onto a single 24 GB L40S must re-quantise and re-fit rather
-//! than OOM on the first request. So a box is a *tuned starting point plus the
+//! H100s and pulled onto a single 24 GB L4 must be planned again rather than OOM
+//! on the first request: a lower precision, then less context, then fewer
+//! requests at once. Planning converts no weights. A lower precision means a
+//! different published checkpoint, and nothing here checks that one exists or
+//! makes it. So a box is a *tuned starting point plus the
 //! evidence behind it*, never a frozen command line — applying stale settings on
 //! different hardware is the "wrong auto-tune" failure of ADR-0004, arriving by
 //! post.
@@ -293,8 +296,9 @@ pub const MIN_DEGRADED_CONTEXT: u32 = 2048;
 /// Try the packed workload, then progressively smaller ones.
 ///
 /// A box pulled onto a smaller machine should give something up rather than
-/// nothing — that is the difference between "re-quantised, context 32k -> 16k"
-/// and "cannot run here". What it gave up is always reported: a deployment that
+/// nothing — that is the difference between "context reduced 32768 -> 16384" and
+/// "cannot run here". `rt.plan` has already tried each precision at every step, so
+/// context and then concurrency go only when the lowest one does not fit either. What it gave up is always reported: a deployment that
 /// silently serves a quarter of the context it was built for is worse than one
 /// that refuses, because nobody finds out until a long request truncates.
 fn resolve_here(
