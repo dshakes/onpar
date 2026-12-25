@@ -29,9 +29,9 @@
 <a href="../assets/demos/start.mp4">Download the recording</a></video>
 <div class="say"><h2>Ask for something, get a plan</h2><p>Type onpar and pick a goal. Four agents plan it for this computer and say what is not proven. Nothing is downloaded or started.</p>
 <pre tabindex="0"><code>onpar</code></pre>
-<dl><div><dt>Length</dt><dd>24 s, real time throughout</dd></div><div><dt>Model</dt><dd>none was run</dd></div><div><dt>Computer</dt><dd>Apple M4 Max, 128 GB</dd></div><div><dt>Recorded</dt><dd>2026-12-25, onpar 1.8.0, commit 8ac50c8 with local changes</dd></div></dl>
+<dl><div><dt>Length</dt><dd>24 s, real time throughout</dd></div><div><dt>Model</dt><dd>none was run</dd></div><div><dt>Computer</dt><dd>Apple M4 Max, 128 GB</dd></div><div><dt>Recorded</dt><dd>2026-12-25, onpar 1.8.0, commit fcdf977</dd></div></dl>
 <details><summary>Read the transcript</summary><pre tabindex="0" role="region" aria-label="Transcript: Ask for something, get a plan"><code># Ask for something, get a plan
-# recorded 2026-12-25 on Apple M4 Max, 128 GB · onpar 1.8.0 · commit 8ac50c8 with local changes · 24.4 s
+# recorded 2026-12-25 on Apple M4 Max, 128 GB · onpar 1.8.0 · commit fcdf977 · 24.2 s
 
 $ onpar
 
@@ -75,8 +75,12 @@ $ onpar
 
   Not proven: Nothing here shows its answers are as good as the paid AI you use now. Only a
   test on your own requests can.
-  I assumed 4 people at once and conversations of about 24,000 words. Say "for 20 people"
-  with your goal to change that.
+
+  Assumed, because you did not say:
+    · 4 people at once.
+    · conversations of about 24,000 words.
+  To change it, pick “Change how many at once” below, or put it in the goal, like “20 at
+  once” or “8k context”.
 
   What next?
 
@@ -84,10 +88,11 @@ $ onpar
     2  Start Qwen3 30B-A3B instead   already on this computer, nothing to download
     3  Open the app                  the same thing with buttons, in your browser
     4  Learn how this works          short lessons, using this computer's numbers
-    5  Show me the working           the arithmetic and the exact command
-    6  Quit                          nothing has been started
+    5  Change how many at once       planned for 4
+    6  Show me the working           the arithmetic and the exact command
+    7  Quit                          nothing has been started
 
-  › 5
+  › 6
 
   Qwen3.5 122B-A10B (MoE) @ q4, 32,768 ctx, concurrency 4
 
@@ -119,10 +124,11 @@ luded)
     2  Start Qwen3 30B-A3B instead   already on this computer, nothing to download
     3  Open the app                  the same thing with buttons, in your browser
     4  Learn how this works          short lessons, using this computer's numbers
-    5  Show me the working           the arithmetic and the exact command
-    6  Quit                          nothing has been started
+    5  Change how many at once       planned for 4
+    6  Show me the working           the arithmetic and the exact command
+    7  Quit                          nothing has been started
 
-  › 6
+  › 7
 $</code></pre>
 <p class="fine"><a href="../assets/demos/start.txt">Transcript as a text file</a></p></details></div>
 </article>

@@ -7,9 +7,9 @@
       "date": "2026-12-25",
       "hardware": "Apple M4 Max, 128 GB",
       "onpar": "1.8.0",
-      "commit": "8ac50c8 with local changes",
+      "commit": "fcdf977",
       "model": "none was run",
-      "seconds": 24.4,
+      "seconds": 24.2,
       "commands": [
         "onpar"
       ],
@@ -17,10 +17,10 @@
       "sped_up": [],
       "facts": {},
       "bytes": {
-        "mp4": 799506,
-        "webm": 1053856,
-        "gif": 386064,
-        "jpg": 199672
+        "mp4": 782443,
+        "webm": 1039268,
+        "gif": 379757,
+        "jpg": 192983
       }
     },
     {

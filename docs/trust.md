@@ -31,7 +31,7 @@ It was run on a real computer. The evidence is the recording, unless the limit s
 | The app starts, times and stops a model on a Mac | [app-2026-12-25.txt](guide/_runs/app-2026-12-25.txt), [app-run-measure.txt](assets/demos/app-run-measure.txt), [measure.txt](guide/_runs/measure.txt) | 2026-12-25, Apple M4 Max, 128 GB | One Mac. No speed timed on it counts yet: onpar marked every one, here and in measure.txt, as not a measurement, because the replies disagreed or the Mac was busy. |
 | One of seven tasks passed, so 20% of the requests may move | [prove.txt](guide/_runs/prove.txt), [receipt.txt](guide/_runs/receipt.txt), [figures.json](guide/_runs/figures.json) | 2026-12-25, Apple M4 Max, 128 GB | The requests come from a script, not from customers. The one pass would not survive a correction for testing seven tasks. |
 | The gateway adds 0.07 ms at the 95th percentile | [latency.rs](../onpar-gateway/tests/latency.rs), [20-prd.md](20-prd.md) | one computer, over loopback | A lower bound: there was no real network. The figure is written in the requirements page. No saved recording holds it, but the test measures it again. |
-| Sizing and planning send nothing out, in the terminal or the app | [demo-egress.txt](guide/_runs/demo-egress.txt), [egress_check.py](../tools/egress_check.py) | 2026-12-25, Apple M4 Max, 128 GB | Eleven commands and the app, on macOS. Starting a model is different: the engine asks huggingface.co unless you set HF_HUB_OFFLINE=1. The Linux method has not been run. |
+| Sizing and planning send nothing out, in the terminal or the app | [demo-egress.txt](guide/_runs/demo-egress.txt), [egress_check.py](../tools/egress_check.py) | 2026-12-25, Apple M4 Max, 128 GB | Eleven commands and the app, on macOS. Starting a model already on disk was checked for MLX, llama.cpp and Ollama, not for vLLM or SGLang. The Linux method has not been run. |
 
 ### Computed estimate: 4
 
@@ -174,7 +174,7 @@ Most of this will matter to you more than anything above.
 ## How it is built and checked
 
 <!-- gen:tests -->
-- **Tests.** 3,615 automated tests: 3,267 in Python and 348 in Rust. They run on every pull request. Most use made-up input. They show that the code does what its author meant, not that it suits you.
+- **Tests.** 3,639 automated tests: 3,291 in Python and 348 in Rust. They run on every pull request. Most use made-up input. They show that the code does what its author meant, not that it suits you.
 <!-- /gen:tests -->
 
 - **Review.** AI agents review each pull request. A blocking finding fails a required check. A person merges. The agents are not independent auditors, and they have missed defects.

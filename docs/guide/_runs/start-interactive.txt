@@ -38,8 +38,12 @@ $ onpar
 
   Not proven: Nothing here shows its answers are as good as the paid AI you use now. Only a
   test on your own requests can.
-  I assumed 4 people at once and conversations of about 24,000 words. Say "for 20 people"
-  with your goal to change that.
+
+  Assumed, because you did not say:
+    · 4 people at once.
+    · conversations of about 24,000 words.
+  To change it, pick “Change how many at once” below, or put it in the goal, like “20 at
+  once” or “8k context”.
 
   What next?
 
@@ -47,10 +51,11 @@ $ onpar
     2  Start Qwen3 30B-A3B instead   already on this computer, nothing to download
     3  Open the app                  the same thing with buttons, in your browser
     4  Learn how this works          short lessons, using this computer's numbers
-    5  Show me the working           the arithmetic and the exact command
-    6  Quit                          nothing has been started
+    5  Change how many at once       planned for 4
+    6  Show me the working           the arithmetic and the exact command
+    7  Quit                          nothing has been started
 
-  › 5
+  › 6
 
   Qwen3.5 122B-A10B (MoE) @ q4, 32,768 ctx, concurrency 4
 
@@ -81,9 +86,10 @@ $ onpar
     2  Start Qwen3 30B-A3B instead   already on this computer, nothing to download
     3  Open the app                  the same thing with buttons, in your browser
     4  Learn how this works          short lessons, using this computer's numbers
-    5  Show me the working           the arithmetic and the exact command
-    6  Quit                          nothing has been started
+    5  Change how many at once       planned for 4
+    6  Show me the working           the arithmetic and the exact command
+    7  Quit                          nothing has been started
 
-  › 6
+  › 7
 
-# recorded 2026-12-25 on M4 Max · 128 GB · onpar 1.8.0
+# recorded 2026-12-25 on M4 Max · 128 GB · onpar 1.8.1

@@ -10,6 +10,15 @@ Sequenced so each phase ships something **independently useful** — no phase is
 > production traffic. [GA readiness](95-ga-readiness.md) is the status page. onpar is
 > a beta.
 
+## What is new in 1.8.1
+
+- **Models already on disk start without contacting anyone.** MLX and llama.cpp are started offline when a complete copy is cached. Evidence: [demo-egress.txt](guide/_runs/demo-egress.txt), [egress-llamacpp.txt](guide/_runs/egress-llamacpp.txt). Limit: not verified for vLLM and SGLang.
+- **The plan says what it assumed.** "For 20 people" is planned as 4 requests at once (one in five mid-request), and the guided start now says so and offers to change it. Recording: [start-people.txt](guide/_runs/start-people.txt).
+- **More downloads are found.** The weights lookup tries four publishers and checks the exact file exists. Recording: [weights-lookup.txt](guide/_runs/weights-lookup.txt).
+- **Checked in three browser engines and on phone sizes**, with an automated accessibility audit; the app's goal box was unusable on phones and is fixed. Write-up: [browser-accessibility.md](browser-accessibility.md). Limit: scripted, with no person using a screen reader, no real Safari and no real phone.
+- **The native macOS window is verified** with the new look ([capture](assets/shots/verify/native-window-dark.jpg)).
+- **Four more lessons:** training, adapters, other chips, kernels (16 in all).
+
 ## What is new in 1.8.0
 
 - **`onpar` with no arguments is a guided start.** It names the machine, asks what you want to build, runs the four agents (Profiler, Scout, Tuner, Critic) and offers the next step. Nothing starts or downloads until you choose it. Recording: [start-interactive.txt](guide/_runs/start-interactive.txt). Limit: run on one Apple silicon Mac. In a script it never prompts and exits 0, where it used to exit 2.

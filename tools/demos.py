@@ -844,6 +844,14 @@ def wait_for_quiet(limit: float = 0.65, timeout: float = 900) -> float:
 PROMPT = "Explain in three sentences why a small business might run AI on its own computer."
 
 
+def _row(screen: str, label: str) -> str:
+    """The number of the menu row carrying `label`, in the menu shown last."""
+    plain = re.sub(r"\x1b\[[0-9;?]*[A-Za-z]", "", screen)
+    found = re.findall(rf"(\d+)\s+{re.escape(label)}", plain)
+    assert found, f"no menu row says {label!r}"
+    return found[-1]
+
+
 def start(chrome: Chrome, film: Film, env: dict[str, str]) -> None:
     sh = Shell(env, scratch("start"))
     try:
@@ -854,9 +862,10 @@ def start(chrome: Chrome, film: Film, env: dict[str, str]) -> None:
         sh.type("1", r"What next\?[\s\S]*› $")
         film.poster = time.time()
         time.sleep(8)
-        sh.type("5", r"What next\?[\s\S]*› $")
+        # Rows are found by their label: the menu gains rows between releases.
+        sh.type(_row(sh.said(), "Show me the working"), r"What next\?[\s\S]*› $")
         time.sleep(6)
-        sh.type("6")
+        sh.type(_row(sh.said(), "Quit"))
         time.sleep(1.5)
         film.end = time.time()
     finally:
