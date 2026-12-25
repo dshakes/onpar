@@ -1,5 +1,10 @@
 #!/usr/bin/env python3
-"""Generate site/assets/fit-explorer.json from the real fit solver.
+"""Generate the site's data files from the real fit solver.
+
+``site/assets/fit-explorer.json`` feeds the landing page's explorer.
+``site/assets/learn/learn.json`` feeds the course at ``site/learn/``: the same
+solver, the planner, the interval arithmetic and excerpts of the recordings in
+``docs/guide/_runs``.
 
 Every number written here is onpar's solver output.  The site explorer
 fetches this file at page-load and renders it; it never runs the solver
@@ -16,10 +21,14 @@ import json
 import pathlib
 import re
 import sys
+import tempfile
+import textwrap
 from datetime import UTC, datetime
 
 ROOT = pathlib.Path(__file__).resolve().parents[1]
 OUT = ROOT / "site" / "assets" / "fit-explorer.json"
+LEARN_OUT = ROOT / "site" / "assets" / "learn" / "learn.json"
+RUNS = ROOT / "docs" / "guide" / "_runs"
 
 CONTEXTS = [8_192, 32_768, 131_072]
 CONCURRENCIES = [1, 8, 32]
@@ -149,15 +158,430 @@ def generate() -> dict:
     }
 
 
-def write(payload: dict) -> None:
-    OUT.parent.mkdir(parents=True, exist_ok=True)
+# --- the course (site/learn/) ---------------------------------------------------
+
+LEARN_CONTEXTS = [2_048, 4_096, 8_192, 16_384, 32_768, 65_536, 131_072]
+LEARN_MACHINES = ("cpu-64", "m4-pro-48", "m4-max-128", "rtx-4090", "l40s", "h100", "h100-x4")
+#: One of each shape: dense, big dense, mixture of experts, hybrid, latent attention.
+LEARN_MODELS = (
+    "llama-3.1-8b",
+    "qwen3.5-9b",
+    "qwen3-30b-a3b",
+    "qwen3-32b",
+    "gemma-4-31b",
+    "llama-3.3-70b",
+    "deepseek-v3",
+)
+LEARN_QUANTS = ("fp16", "q8", "q4")
+#: Published by the model's own config; the catalogue stores only `kv_heads`.
+#: The same figure `onpar learn intermediate 1` uses.
+QWEN3_32B_ATTENTION_HEADS = 64
+WILSON_ITEMS, WILSON_MISSES = 120, 8
+LEARN_GOALS = (
+    ("a support agent with tool calls for 20 people", "m4-max-128"),
+    ("a private chat assistant for one person", "m1-16"),
+    ("a coding assistant for 200 engineers with 128k context", "m1-16"),
+)
+ENGINE_MACHINES = ("m4-max-128", "h100", "mi300x", "rx-7900-xtx", "cpu-64", "tpu-v5e-8")
+
+_L40S, _EKS = "aws-l40s-2026-12-25", "aws-second-run-2026-12-25"
+_MAC = "Apple M4 Max, 128 GB"
+#: lesson -> captures: (caption, recording, first line, last line, command or None).
+#: The lines are matched in the recording and copied, so an excerpt cannot be typed.
+CAPTURES: dict[str, list[tuple[str, str, str, str, str | None]]] = {
+    "model": [(_MAC, "learn-1.txt", "Qwen3.5 122B", "Just the weights", None)],
+    "tokens": [
+        (
+            "NVIDIA L40S, vLLM 0.35.0",
+            f"{_L40S}/10-load.txt",
+            "concurrency 1:",
+            "aggregate",
+            "onpar measure --load 1,4,16,32",
+        )
+    ],
+    "memory": [
+        (_MAC, "fit-explain.txt", "Qwen3 30B", "headroom", None),
+        ("NVIDIA L40S", f"{_L40S}/00-nvidia-smi.txt", "name, memory", "NVIDIA L40S", "nvidia-smi"),
+        (
+            "NVIDIA L40S, vLLM starting up",
+            f"{_EKS}/63-vllm-memory.txt",
+            "Model loading took",
+            "GPU KV cache size",
+            "vllm serve Qwen/Qwen3.5-9B",
+        ),
+    ],
+    "attention": [
+        (
+            "NVIDIA L40S",
+            f"{_L40S}/05-explain.txt",
+            "Qwen3.5 9B",
+            "8 of 32 layers",
+            "onpar fit --explain qwen3.5-9b --context 32k --concurrency 8",
+        ),
+        (
+            "NVIDIA L40S, SGLang 1.0.1 starting up",
+            f"{_L40S}/44-sglang-memory.txt",
+            "Mamba Cache is allocated",
+            "KV Cache is allocated",
+            None,
+        ),
+    ],
+    "quantisation": [
+        (
+            "NVIDIA L40S, before the fix: 8 bits planned",
+            f"{_L40S}/05-explain.txt",
+            "Qwen3.5 9B",
+            "weights",
+            "onpar fit --explain qwen3.5-9b --context 32k --concurrency 8",
+        ),
+        (
+            "The same card: vLLM loaded 16 bits",
+            f"{_L40S}/07-vllm-memory.txt",
+            "Model loading took",
+            "Model loading took",
+            None,
+        ),
+        (
+            "NVIDIA L40S, after the fix: 16 bits planned",
+            f"{_EKS}/60-fit.txt",
+            "model   ",
+            "Qwen3.5 4B",
+            "onpar fit --context 32k --concurrency 8",
+        ),
+    ],
+    "speed": [
+        (
+            "NVIDIA L40S, vLLM 0.35.0: accepted",
+            f"{_L40S}/09-measure.txt",
+            "sample 1",
+            "report it as",
+            "onpar measure",
+        ),
+        (
+            f"{_MAC}: refused, the machine was busy",
+            "measure.txt",
+            "sample 1",
+            "the machine was busy before",
+            None,
+        ),
+    ],
+    "batching": [
+        (
+            "NVIDIA L40S, vLLM 0.35.0",
+            f"{_L40S}/10-load.txt",
+            "concurrency 32:",
+            "goodput",
+            "onpar measure --load 1,4,16,32",
+        )
+    ],
+    "caching": [(_MAC, "distill.txt", "12 agent sessions", "~56% of prompt", None)],
+    "drafting": [
+        (
+            "NVIDIA L40S on Kubernetes",
+            f"{_L40S}/22-kubectl-onpar-plan.txt",
+            "speculative        eagle3",
+            "concurrency 8 leaves",
+            "kubectl onpar plan",
+        ),
+        (
+            "The same plan, further down",
+            f"{_L40S}/22-kubectl-onpar-plan.txt",
+            "gaps",
+            "· speculative",
+            None,
+        ),
+    ],
+    "engines": [
+        (_MAC, "run-dry.txt", "MODEL ", "llama-server", None),
+        (
+            "NVIDIA L40S split four ways on Kubernetes",
+            f"{_L40S}/31-plan-timesliced.txt",
+            "warnings",
+            "· time-slicing",
+            "kubectl onpar plan",
+        ),
+    ],
+    "proof": [
+        (_MAC, "receipt.txt", "Migration receipt", "Movable:", None),
+        (_MAC, "migrate.txt", "migration to", "currently shadow", None),
+    ],
+}
+
+
+def _excerpt(name: str, first: str, last: str) -> str:
+    """Lines of a recording from the one holding `first` to the next holding `last`."""
+    lines = (RUNS / name).read_text().splitlines()
+    a = next((i for i, ln in enumerate(lines) if first in ln), None)
+    if a is None:
+        raise ValueError(f"{name}: no line contains {first!r}")
+    b = next((i for i, ln in enumerate(lines[a:], a) if last in ln), None)
+    if b is None:
+        raise ValueError(f"{name}: no line after {first!r} contains {last!r}")
+    # A server log's "(EngineCore pid=…) INFO … [file:line]" prefix is noise here;
+    # the page says prefixes are cut and links the whole file.
+    cut = [
+        re.sub(r"^(\(\w+ pid=\d+\) INFO [\d-]+ [\d:]+ |\[[\d: -]+PID\d+\] )(\[[^\]]+\] )?", "", ln)
+        for ln in lines[a : b + 1]
+    ]
+    return textwrap.dedent("\n".join(cut)).strip("\n")
+
+
+def _capture(row: tuple[str, str, str, str, str | None]) -> dict:
+    caption, name, first, last, command = row
+    # Most cluster recordings hold the output only. The page shows the command that
+    # produces it as a comment, and says it is not part of the recording.
+    recorded = command is None
+    if command is None:
+        head = (RUNS / name).read_text().split("\n", 1)[0]
+        command = head[2:] if head.startswith("$ ") else ""
+    return {
+        "caption": caption,
+        "date": "2026-12-25",
+        "file": f"docs/guide/_runs/{name}",
+        "cmd": command,
+        "cmd_recorded": recorded,
+        "text": _excerpt(name, first, last),
+    }
+
+
+def _load_levels() -> list[dict]:
+    """The L40S load test, read out of its recording."""
+    text = (RUNS / _L40S / "10-load.txt").read_text()
+    pat = (
+        r"concurrency (\d+):.*?TTFT ms\s+p50 (\d+).*?ITL ms\s+p50 ([\d.]+)"
+        r".*?tok/s/req\s+p50 ([\d.]+).*?aggregate\s+([\d.]+)"
+    )
+    keys = ("streams", "ttft_ms", "itl_ms", "each", "all")
+    rows = [
+        dict(zip(keys, map(float, m.groups()), strict=True)) for m in re.finditer(pat, text, re.S)
+    ]
+    if [r["streams"] for r in rows] != [1, 4, 16, 32]:
+        raise ValueError(f"10-load.txt no longer holds four levels: {rows}")
+    return rows
+
+
+def learn() -> dict:
+    """Every number the course shows, from the code that owns it."""
+    sys.path.insert(0, str(ROOT / "src"))
+
+    from dataclasses import replace
+
+    from onpar import catalog, crew, plan
+    from onpar import fit as F
+    from onpar.hardware_catalog import get
+    from onpar.launch import ENGINE_HARDWARE
+    from onpar.prove import gate
+    from onpar.prove.stats import samples_needed, wilson
+
+    def gb(n: float) -> float:
+        return round(n / GB, 3)
+
+    hw = {i: get(i).to_hardware() for i in LEARN_MACHINES}
+    models = {i: catalog.get(i) for i in LEARN_MODELS}
+    any_hw = hw["h100"]
+
+    machines = [
+        {
+            "id": i,
+            "name": get(i).name,
+            "kind": h.kind,
+            "total": get(i).total_memory_gb,
+            "usable": gb(h.usable_bytes),
+            "bw": h.bandwidth_gbps,
+            "eff": F.bandwidth_efficiency(h.kind),
+        }
+        for i, h in hw.items()
+    ]
+    rows = []
+    for m in models.values():
+        by_q = {q: F.solve(m, q, any_hw, 2048, 1) for q in LEARN_QUANTS}
+        rows.append(
+            {
+                "id": m.id,
+                "name": m.name,
+                "params": m.params_b,
+                "active": m.active_b,
+                "layers": m.layers,
+                "scheme": m.kv_scheme,
+                "per_tok": m.kv_bytes_per_token(),
+                "weights": {q: gb(f.weight_bytes) for q, f in by_q.items()},
+                "overhead": {q: gb(f.overhead_bytes) for q, f in by_q.items()},
+                # per request, one figure per LEARN_CONTEXTS entry
+                "kv": [gb(m.kv_bytes(c)) for c in LEARN_CONTEXTS],
+            }
+        )
+    # The most requests that fit, and the roofline, per machine/model/precision/context.
+    grid = {
+        f"{hi}/{mi}/{q}": [
+            [
+                F.max_concurrency(m, q, h, c),
+                round(F.solve(m, q, h, c, 1).tokens_per_sec or 0, 1),
+            ]
+            for c in LEARN_CONTEXTS
+        ]
+        for hi, h in hw.items()
+        for mi, m in models.items()
+        for q in LEARN_QUANTS
+    }
+
+    qwen, ds, gemma, moe = (
+        models[k] for k in ("qwen3-32b", "deepseek-v3", "gemma-4-31b", "qwen3-30b-a3b")
+    )
+    heads = QWEN3_32B_ATTENTION_HEADS
+    wrong_heads = replace(qwen, kv_heads=heads)
+    wrong_mla = replace(ds, kv_scheme="gqa")
+    wrong_layers = replace(
+        gemma, kv_full_layers=None, kv_window=0, kv_full_heads=None, kv_full_head_dim=None
+    )
+
+    def pair(right: catalog.ModelSpec, wrong: catalog.ModelSpec, **extra: object) -> dict:
+        return {
+            "model": right.name,
+            "right_tok": right.kv_bytes_per_token(),
+            "wrong_tok": wrong.kv_bytes_per_token(),
+            "right": [gb(right.kv_bytes(c)) for c in LEARN_CONTEXTS],
+            "wrong": [gb(wrong.kv_bytes(c)) for c in LEARN_CONTEXTS],
+            **extra,
+        }
+
+    four_ways = {
+        "moe": {
+            "model": moe.name,
+            "total": moe.params_b,
+            "active": moe.active_b,
+            "right": gb(moe.weight_bytes("q8")),
+            "wrong": gb(replace(moe, params_b=moe.active_b).weight_bytes("q8")),
+        },
+        "gqa": pair(qwen, wrong_heads, heads=heads, kv_heads=qwen.kv_heads),
+        "mla": pair(ds, wrong_mla, wide=2 * ds.kv_heads * ds.head_dim, latent=ds.kv_lora_rank or 0),
+        "hybrid": pair(
+            gemma,
+            wrong_layers,
+            layers=gemma.layers,
+            full=gemma.kv_full_layers,
+            window=gemma.kv_window,
+        ),
+    }
+
+    # [low, high] in tenths of a percent: wilson[misses][items - 1]
+    intervals = [
+        [
+            [round(1000 * w.low), round(1000 * w.high)]
+            for n in range(1, WILSON_ITEMS + 1)
+            for w in [wilson(max(n - miss, 0), n)]
+        ]
+        for miss in range(WILSON_MISSES + 1)
+    ]
+    bar = gate.DEFAULT_EQUIVALENCE_BAR
+    clears = [
+        next((n for n in range(1, WILSON_ITEMS + 1) if wilson(max(n - k, 0), n).low > bar), None)
+        for k in range(WILSON_MISSES + 1)
+    ]
+    if clears[0] != samples_needed(1, 1, bar):
+        raise ValueError(f"two answers for a flawless run: {clears[0]}")
+
+    picks = {}
+    for i in ENGINE_MACHINES:
+        for work in ("interactive", "batch"):
+            for n in (1, 8, 64):
+                for shared in (0, 0.9):
+                    for schema in (False, True):
+                        req = plan.Requirements(
+                            plan.Workload(work), n, prefix_sharing=shared, structured_output=schema
+                        )
+                        p = plan.plan(get(i).to_hardware(), req)
+                        key = f"{i}/{work}/{n}/{int(shared > 0)}/{int(schema)}"
+                        picks[key] = str(p.engine)
+
+    crews = []
+    with tempfile.TemporaryDirectory() as tmp:
+        for goal, machine in LEARN_GOALS:
+            h = get(machine).to_hardware()
+            run = crew.conduct(goal, hw=h, home=pathlib.Path(tmp), persist=False)
+            crews.append(
+                {
+                    "goal": goal,
+                    "machine": get(machine).name,
+                    "events": [
+                        [e.role, e.type, e.name, _plain(e.value), e.kind, e.source, e.why]
+                        for e in run.events
+                        if e.role != "conductor"
+                    ],
+                }
+            )
+
+    l40s, nine = hw["l40s"], models["qwen3.5-9b"]
+    est = F.solve(nine, "fp16", l40s, 152, 1, "vllm").tokens_per_sec
+    return {
+        "meta": {
+            "version": _version(),
+            "generated": datetime.now(UTC).strftime("%Y-%m-%d"),
+            "tps_note": "roofline estimate, not measured",
+        },
+        "knobs": {
+            "overhead_fraction": F.OVERHEAD_FRACTION,
+            "overhead_floor_gb": F.OVERHEAD_FLOOR / GB,
+            "quant_bits": {q: catalog.QUANT_BITS[q] for q in LEARN_QUANTS},
+            "bar": bar,
+            "ladder": [[s.phase, s.percent] for s in gate.LADDER],
+            "error_margin": gate.ERROR_RATE_MARGIN,
+            "latency_ratio": gate.LATENCY_REGRESSION_RATIO,
+            "min_health": gate.MIN_HEALTH_SAMPLES,
+            "max_draft_users": plan.MAX_SPEC_DECODE_CONCURRENCY,
+            "prefix_floor": plan.PREFIX_CACHING_FLOOR,
+            "prefix_radix": plan.PREFIX_SHARING_FOR_RADIX,
+            "prefill_chunk": plan.PREFILL_CHUNK_TOKENS,
+        },
+        "contexts": LEARN_CONTEXTS,
+        "machines": machines,
+        "models": rows,
+        "grid": grid,
+        "four_ways": four_ways,
+        "wilson": intervals,
+        "clears": clears,
+        "load": _load_levels(),
+        "measured": {
+            "machine": "l40s",
+            "model": "qwen3.5-9b",
+            "tps": float(_find(f"{_L40S}/09-measure.txt", r"median\s+([\d.]+) tok/s")),
+            "estimate": round(est or 0, 1),
+        },
+        "engines": {
+            "machines": [
+                {"id": i, "name": get(i).name, "kind": get(i).kind} for i in ENGINE_MACHINES
+            ],
+            "runs_on": {str(e): list(k) for e, k in ENGINE_HARDWARE.items()},
+            "picks": picks,
+        },
+        "crew": crews,
+        "captures": {k: [_capture(c) for c in v] for k, v in CAPTURES.items()},
+    }
+
+
+def _find(name: str, pattern: str) -> str:
+    m = re.search(pattern, (RUNS / name).read_text())
+    if not m:
+        raise ValueError(f"{name}: nothing matches {pattern!r}")
+    return m.group(1)
+
+
+def _plain(value: object) -> str:
+    if isinstance(value, float):
+        return f"{value:.1f}"
+    if isinstance(value, list):
+        return f"{len(value)}: " + ", ".join(map(str, value)) if value else "none"
+    return "" if value is None else str(value)
+
+
+def write(payload: dict, out: pathlib.Path = OUT) -> None:
+    out.parent.mkdir(parents=True, exist_ok=True)
     text = json.dumps(payload, separators=(",", ":"))
-    OUT.write_text(text)
-    kb = len(text) / 1024
-    print(f"  fit-explorer.json  {kb:.0f} KB  →  site/assets/")
+    out.write_text(text)
+    print(f"  {out.name}  {len(text) / 1024:.0f} KB  →  {out.parent.relative_to(ROOT)}/")
 
 
 if __name__ == "__main__":
-    print("generating fit-explorer.json:")
+    print("generating the site's data files:")
     write(generate())
+    write(learn(), LEARN_OUT)
     print("done")

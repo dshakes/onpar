@@ -1,12 +1,12 @@
-"""The docs' interactive calculator must agree with the solver.
+"""The interactive course must agree with the solver.
 
-The learning module now lets you drag context and concurrency and watch memory
-move. That is only worth having if the numbers are the product's numbers — a
-teaching tool that contradicts the tool teaches the wrong lesson twice, and it
-would drift silently because nothing else reads the page.
+It lets you drag context and concurrency and watch memory move. That is only worth
+having if the numbers are the product's numbers: a teaching tool that contradicts
+the tool teaches the wrong lesson twice, and it would drift silently because
+nothing else reads the page.
 
-So this parses the model specs and the arithmetic out of the page and checks
-both against `onpar.catalog` and `onpar.fit`.
+So this checks the course's data file against `onpar.catalog` and `onpar.fit`, and
+the reference page (site/lab/) against the CLI.
 """
 
 from __future__ import annotations
@@ -31,110 +31,98 @@ def page() -> str:
     return PAGE.read_text()
 
 
-def lab_models() -> list[dict]:
-    """The MODELS array the widget is built from."""
-    block = re.search(r"const MODELS = \[(.*?)\n    \];", page(), re.S)
-    assert block, "the memory lab's MODELS array moved or vanished"
-    rows = []
-    for line in block.group(1).strip().splitlines():
-        line = line.strip().rstrip(",")
-        if not line.startswith("{"):
-            continue
-        # JS object literal -> JSON: quote the bare keys, swap quote style.
-        rows.append(json.loads(re.sub(r"(\w+):", r'"\1":', line).replace("'", '"')))
-    return rows
+# The lessons, and the calculator that used to sit on PAGE, moved to site/learn/.
+# Its numbers are no longer typed into the page: tools/site_data.py writes them to
+# LEARN_DATA from the solver. These tests therefore check that file, and the page's
+# own arithmetic, where the old ones parsed a model table out of the lab's script.
+ROOT = Path(__file__).resolve().parents[1]
+LEARN = ROOT / "site" / "learn"
+LEARN_DATA = ROOT / "site" / "assets" / "learn" / "learn.json"
+COURSE = json.loads(LEARN_DATA.read_text())
 
 
-def lab_hardware() -> list[dict]:
-    block = re.search(r"const HW = \[(.*?)\n    \];", page(), re.S)
-    assert block, "the memory lab's HW array moved or vanished"
-    return [
-        json.loads(re.sub(r"(\w+):", r'"\1":', ln.strip().rstrip(",")).replace("'", '"'))
-        for ln in block.group(1).strip().splitlines()
-        if ln.strip().startswith("{")
-    ]
+def test_the_course_data_is_what_the_solver_says_today():
+    """A stale file teaches last month's arithmetic. The build date is the only
+    thing allowed to differ."""
+    sys.path.insert(0, str(ROOT / "tools"))
+    try:
+        import site_data
+    finally:
+        sys.path.pop(0)
+    now = json.loads(json.dumps(site_data.learn()))
+    then = json.loads(LEARN_DATA.read_text())
+    now["meta"].pop("generated"), then["meta"].pop("generated")
+    assert now == then, "run: python tools/site_data.py"
 
 
-def test_the_lab_carries_at_least_one_of_each_shape():
-    """Dense, MoE and MLA behave differently, and the whole point of the widget
-    is that you can see the difference."""
-    kinds = {(m.get("moe", False), m["kv"]) for m in lab_models()}
-    assert (False, "gqa") in kinds, "no plain dense model to compare against"
-    assert (True, "gqa") in kinds, "no MoE model — the total-vs-active lesson needs one"
-    assert (True, "mla") in kinds, "no MLA model — the ~50x lesson needs one"
+def test_the_course_carries_at_least_one_of_each_shape():
+    """Dense, MoE, MLA and hybrid behave differently, and seeing the difference is
+    the point of the memory lesson."""
+    shapes = {(m["active"] < m["params"], catalog.get(m["id"]).kv_scheme) for m in COURSE["models"]}
+    assert {(False, "gqa"), (True, "gqa"), (True, "mla")} <= shapes
+    assert any(catalog.get(m["id"]).kv_full_layers for m in COURSE["models"]), "no hybrid model"
 
 
-@pytest.mark.parametrize("row", lab_models(), ids=lambda r: r["id"])
-def test_every_lab_model_matches_the_catalogue(row):
-    """The widget hard-codes specs so it can run offline in a browser. This is
-    the check that stops them going stale."""
-    m = catalog.get(row["id"])
-    assert row["p"] == pytest.approx(m.params_b), "parameter count"
-    assert row["layers"] == m.layers
-    assert row["kvh"] == m.kv_heads
-    assert row["hd"] == m.head_dim
-    assert row["kv"] == m.kv_scheme
-    if m.kv_scheme == "mla":
-        assert row.get("rank") == m.kv_lora_rank, "MLA without kv_lora_rank is off by ~50x"
-    if m.is_moe:
-        assert row.get("moe") is True, f"{m.id} is MoE and the widget does not say so"
-        assert row["a"] == pytest.approx(m.active_b)
+@pytest.mark.parametrize("row", COURSE["models"], ids=lambda r: r["id"])
+def test_every_course_model_matches_a_real_solve(row):
+    """The page adds weights + overhead + KV x people itself, as a slider moves. That
+    sum has to be the solver's, at every length and precision, or a drawing shows a
+    model fitting that `onpar fit` refuses."""
+    from onpar.fit import solve
+    from onpar.hardware_catalog import get
+
+    m, hw = catalog.get(row["id"]), get("h100").to_hardware()
+    assert row["params"] == pytest.approx(m.params_b, abs=0.05)
+    for q in row["weights"]:
+        for i, ctx in enumerate(COURSE["contexts"]):
+            f = solve(m, q, hw, ctx, 4)
+            page_sum = row["weights"][q] + row["overhead"][q] + row["kv"][i] * 4
+            assert page_sum == pytest.approx(f.total_bytes / GB, rel=0.002, abs=0.02), (q, ctx)
 
 
-@pytest.mark.parametrize("row", lab_models(), ids=lambda r: r["id"])
-def test_the_lab_kv_formula_matches_the_solver(row):
-    """Per-token KV, computed the way the page computes it."""
-    per_tok = (
-        (row["rank"] if row["kv"] == "mla" else 2 * row["kvh"] * row["hd"]) * row["layers"] * 2
-    )
-    assert per_tok == catalog.get(row["id"]).kv_bytes_per_token()
+@pytest.mark.parametrize("way", ["moe", "gqa", "mla", "hybrid"])
+def test_each_wrong_way_is_shown_overcounting_or_undercounting_as_it_really_does(way):
+    """CLAUDE.md's four sizing errors, each with its real direction."""
+    row = COURSE["four_ways"][way]
+    if way == "moe":
+        assert row["wrong"] < row["right"] / 5, "active-only counting hides most of the weights"
+    else:
+        assert row["wrong"][-1] >= 8 * row["right"][-1]
 
 
 @pytest.mark.parametrize("quant,bits", [("fp16", 16), ("q8", 8), ("q4", 4.5)])
-def test_the_lab_quant_bits_match_the_catalogue(quant, bits):
-    """q4 is 4.5 bits, not 4 — the widget must not round it into a nicer number."""
-    assert catalog.QUANT_BITS[quant] == bits
-    block = re.search(r"const GB = .*?BITS = \{(.*?)\}", page(), re.S)
-    assert block and f"{quant}: {bits}" in block.group(1)
+def test_the_course_quant_bits_match_the_catalogue(quant, bits):
+    """q4 is 4.5 bits, not 4: the course must not round it into a nicer number."""
+    assert catalog.QUANT_BITS[quant] == bits == COURSE["knobs"]["quant_bits"][quant]
 
 
-def test_the_lab_totals_match_a_real_solve():
-    """End to end, against the actual solver rather than a re-derivation."""
-    from onpar.fit import solve
-    from onpar.hardware import Hardware
+def test_every_recorded_excerpt_is_in_its_recording():
+    """A terminal on the page is evidence only if the file it links says the same."""
+    for lesson, caps in COURSE["captures"].items():
+        for cap in caps:
+            source = (ROOT / cap["file"]).read_text()
+            for line in filter(str.strip, cap["text"].splitlines()):
+                assert line.strip() in source, f"{lesson}: {line!r} is not in {cap['file']}"
 
-    hw_row = next(h for h in lab_hardware() if "M4 Max" in h["name"])
-    hw = Hardware(
-        kind="apple",
-        name="M4 Max",
-        total_bytes=128 * GB,
-        usable_bytes=hw_row["usable"] * GB,
-        bandwidth_gbps=546.0,
-        cores=16,
+
+def test_the_reference_page_points_at_lessons_that_exist():
+    """The lab keeps its old anchors, and each one leads into the course."""
+    lessons = set(re.findall(r"^    id: '(\w+)'", (LEARN / "lessons.js").read_text(), re.M))
+    assert len(lessons) == 12
+    linked = set(re.findall(r'href="\.\./learn/#(\w+)"', page()))
+    assert linked and linked <= lessons, linked - lessons
+
+
+@pytest.mark.skipif(shutil.which("node") is None, reason="node unavailable")
+def test_every_simulation_draws_and_every_check_can_be_solved():
+    """Walks each simulation's states without a browser (site/scripts/check-learn.mjs)."""
+    r = subprocess.run(
+        ["node", str(ROOT / "site" / "scripts" / "check-learn.mjs")],
+        capture_output=True,
+        text=True,
+        timeout=120,
     )
-    for row in lab_models():
-        m = catalog.get(row["id"])
-        if "q8" not in m.quants:
-            continue
-        f = solve(m, "q8", hw, 32_768, 1)
-        weights = row["p"] * 1e9 * 8 / 8
-        per_tok = (
-            (row["rank"] if row["kv"] == "mla" else 2 * row["kvh"] * row["hd"]) * row["layers"] * 2
-        )
-        kv = per_tok * 32_768
-        over = weights * 0.08 + 1.5 * GB
-        assert weights == pytest.approx(f.weight_bytes, rel=1e-6), row["id"]
-        assert kv == pytest.approx(f.kv_bytes, rel=1e-6), row["id"]
-        assert over == pytest.approx(f.overhead_bytes, rel=1e-6), row["id"]
-
-
-def test_the_lab_is_reachable_and_labelled():
-    """It is a teaching device; if it is not announced it will not be used."""
-    html = page()
-    assert 'id="memlab"' in html
-    assert "Try it" in html
-    # Accessible: the bar is an image with a label, not a decorative div.
-    assert 'role="img"' in html and 'aria-labelledby="m-verdict"' in html
+    assert r.returncode == 0, r.stderr[-1500:]
 
 
 # --- the silicon diagram's numbers must stay the solver's ----------------------
@@ -440,7 +428,14 @@ def test_every_diagram_is_embedded_somewhere():
         if p.exists()
     )
 
-    orphans = [f.name for f in assets if f.name not in pages_text]
+    # Replaced by the simulations in site/learn/, which draw the same thing from the
+    # solver. Three of these also state effects nothing here recorded ("no measurable
+    # loss", "the single biggest throughput win", a speed-up curve), so they are not
+    # embedded to satisfy this test. Their generators in tools/diagrams.py can go.
+    retired = {
+        f"edu-{n}.svg" for n in ("batching", "kernels", "memory", "quantization", "spec-decode")
+    }
+    orphans = [f.name for f in assets if f.name not in pages_text and f.name not in retired]
     assert not orphans, (
         f"built but never referenced from README.md, site/**/*.html or docs/**/*.md: {orphans}"
     )
@@ -1868,50 +1863,27 @@ def test_the_readme_fit_table_is_what_the_solver_prints():
     )
 
 
-def test_the_teaching_table_agrees_with_the_roofline_it_teaches():
-    """The bandwidth table taught arithmetic the tool does not do.
-
-    The paragraph under it says to divide bandwidth by model size, and calls
-    that division "what `onpar fit` reports". Three rows shipped that
-    followed neither rule: 60 GB/s over a 30 GB model was published as ~2 tok/s
-    (raw division), while 546 and 3,350 GB/s were published as ~15 and ~90,
-    which is neither the raw ceiling (18.2, 111.7) nor the derated figure the
-    solver returns (13.1, 80.4). A reader doing the arithmetic the sentence
-    instructs got a different answer than the table printed.
-
-    The fit rows on the same page were already checked against a real solve;
-    this table was prose, so nothing looked at it. Both numbers are pinned
-    here: the ceiling is division, the planned figure carries the hardware's
-    `bandwidth_efficiency`, and the page must state both.
+def test_the_speed_lesson_agrees_with_the_roofline_it_teaches():
+    """The bandwidth table taught arithmetic the tool does not do: it once published
+    ~15 and ~90 tok/s where the division gives 18.2 and 111.7 and the solver 13.1
+    and 80.4. The table is now the speed lesson (site/learn/#speed), which adds up
+    the active weights and the cache read for one token. Bandwidth x efficiency over
+    that sum has to be the solver's tok/s, with the solver's own efficiency.
     """
     from onpar.fit import bandwidth_efficiency
 
-    text = PAGE.read_text()
-    model_gb = 30.0
-    rows = re.findall(
-        r"<td>([^<]*)</td><td>~?([\d,]+) GB/s</td>\s*<td>[^<]*?~([\d.]+) tok/s ceiling, "
-        r"~([\d.]+) planned",
-        text,
-    )
-    assert len(rows) == 3, (
-        f"the teaching table no longer publishes three ceiling/real pairs "
-        f"(found {len(rows)}); this guard is watching nothing, which is worse "
-        f"than it failing"
-    )
-    wrong = []
-    for hw, bw_s, ceiling_s, real_s in rows:
-        kind = "nvidia" if "NVIDIA" in hw else "other"
-        bw = float(bw_s.replace(",", ""))
-        ceiling, real = float(ceiling_s), float(real_s)
-        want_ceiling = bw / model_gb
-        want_real = bw * bandwidth_efficiency(kind) / model_gb
-        if abs(ceiling - want_ceiling) > max(1.0, want_ceiling * 0.05):
-            wrong.append(f"{bw:g} GB/s ceiling: page {ceiling} vs {want_ceiling:.1f}")
-        if abs(real - want_real) > max(1.0, want_real * 0.05):
-            wrong.append(f"{bw:g} GB/s real: page {real} vs {want_real:.1f}")
-    assert not wrong, (
-        "the teaching table publishes throughput the roofline does not produce: " + "; ".join(wrong)
-    )
+    checked = 0
+    for hw in COURSE["machines"]:
+        assert hw["eff"] == bandwidth_efficiency(hw["kind"]), hw["id"]
+        for m in COURSE["models"]:
+            for i, (fits, tps) in enumerate(COURSE["grid"][f"{hw['id']}/{m['id']}/q8"]):
+                if not fits:
+                    continue
+                read_gb = m["weights"]["q8"] * m["active"] / m["params"] + m["kv"][i]
+                want = hw["bw"] * hw["eff"] * 1e9 / (read_gb * GB)
+                assert tps == pytest.approx(want, rel=0.01, abs=0.06), (hw["id"], m["id"], i)
+                checked += 1
+    assert checked > 50, "the grid is empty; this guard is watching nothing"
 
 
 # --- fit-explorer.json drift tests --------------------------------------------

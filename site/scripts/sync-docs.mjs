@@ -215,10 +215,10 @@ const guideIn = (sec) =>
 		.filter((p) => p.section === sec)
 		.sort((a, b) => a.order - b.order || a.file.localeCompare(b.file))
 		.map((p) => p.file);
-const labCard = `  <LinkCard title="The interactive lab" description="A memory lab that sizes weights, KV cache and overhead as you move the sliders, and the written curriculum with diagrams." href=${JSON.stringify(`${BASE}/lab/`)} />`;
+const courseCard = `  <LinkCard title="The interactive course" description="Twelve short lessons, each a simulation you operate: fill a GPU, share one, prove a model and roll it back." href=${JSON.stringify(`${BASE}/learn/`)} />`;
 const guideGrids = GUIDE_LABELS.flatMap(([sec, label]) => {
 	const files = guideIn(sec);
-	return files.length ? grid(label, files, sec === 'learn' ? [labCard] : []) : [];
+	return files.length ? grid(label, files, sec === 'learn' ? [courseCard] : []) : [];
 });
 // The specs that built the product: titles only, so history stays small and last.
 const projectCard = (f) => `  <LinkCard title=${attr(titleOf(f))} href=${attr(urlOf(f))} />`;
@@ -239,8 +239,8 @@ writeFileSync(
 		'    - text: Start with the field guide',
 		`      link: ${urlOf(byNum('05')[0])}`,
 		'      icon: right-arrow',
-		'    - text: Open the interactive lab',
-		`      link: ${BASE}/lab/`,
+		'    - text: Open the interactive course',
+		`      link: ${BASE}/learn/`,
 		'      icon: rocket',
 		'      variant: secondary',
 		'    - text: Landing page',
