@@ -21,9 +21,14 @@ every screen of the app.
 - axe-core checked every state it could reach: dark, light, Plain, Technical, and
   with each dialog open.
 
-**Real Safari was not used.** Safari on this Mac refuses remote control until a
-setting is changed, and the setting was left alone. WebKit is the engine inside it,
-not the same program.
+**Real Safari was not used for the scripted runs.** Safari on this Mac refuses remote
+control until a setting is changed, and the setting was left alone. WebKit is the engine
+inside it, not the same program.
+
+**Real Safari was opened by hand afterwards.** Safari 27.2 on macOS 26.6 loaded the
+[landing page](assets/app/safari-landing.jpg) and the [app's Home](assets/app/safari-home.jpg)
+on 2026-12-26. Both drew as they do in Chrome. That is two pages looked at, with nothing
+clicked. It is not a test of every page.
 
 ## Results
 
@@ -126,7 +131,7 @@ through as text, not heard, and named every control.
 ## What nobody has checked
 
 - A person using a screen reader, voice control or a switch.
-- Real Safari, a real iPhone, a real Android phone.
+- Real Safari beyond the two pages above. A real iPhone, a real Android phone.
 - Windows and Linux.
 - Whether the captions and transcripts are enough for someone who cannot see the
   videos.

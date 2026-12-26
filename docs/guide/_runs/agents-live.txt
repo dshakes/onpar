@@ -13,3 +13,30 @@ onpar: not loaded (needs approval)
 # Claude Code 2.1.356 and Gemini CLI 0.26.0, each headless in a scratch folder whose config names only the installed onpar-mcp.
 # Cursor found the server and waits for its owner to approve it; nobody approved it. Codex was not runnable on this machine.
 # recorded 2026-12-25 on M4 Max · 128 GB · onpar 1.9.0
+
+$ codex exec -s read-only -c 'mcp_servers.onpar.command="onpar-mcp"' "Call the onpar_fit tool from the onpar MCP server with no arguments and tell me in one sentence how many models fit this machine. Use only that tool."
+
+mcp: onpar/onpar_fit started
+mcp: onpar/onpar_fit (completed)
+21 models fit this machine.
+
+$ opencode run -m anthropic/claude-haiku-4-5 "Call the onpar_fit tool from the onpar MCP server with no arguments, then say in one sentence how many models fit this machine. Use only that tool."
+
+⚙ onpar_onpar_fit {"concurrency":1,"context":"32k"}
+21 models fit this M4 Max machine at 32k context and 1 concurrent request.
+
+$ copilot -p "Call the onpar_fit tool from the onpar MCP server with no arguments, then say in one sentence how many models fit this machine. Use only that tool." --additional-mcp-config '{"mcpServers":{"onpar":{"type":"local","command":"onpar-mcp","args":[],"tools":["*"]}}}' --allow-tool onpar
+
+● What runs on this machine  {"hardware":{"kind":"apple","name":"M4 Max", ...
+21 models fit this machine.
+
+$ cn -p --config ./config.yaml --allow "mcp__onpar__*" "Call the onpar_fit tool from the onpar MCP server with no arguments, then say in one sentence how many models fit this machine. Use only that tool."
+
+21 models fit this machine.
+
+# Codex CLI 0.180.0, OpenCode, GitHub Copilot CLI and Continue CLI, each run once through npx in a scratch folder.
+# The server was named on the command line or in a scratch config; no real settings file was changed.
+# Continue printed only its answer, not the tool call. 21 is the figure onpar reports for this machine, which a model cannot guess.
+# Six clients have now called the server: Claude Code, Gemini CLI, Codex, OpenCode, Copilot CLI, Continue.
+# Not run: Cursor (waits for its owner's approval), Claude Desktop, VS Code, Windsurf, Zed, Cline (desktop apps a person has to drive).
+# recorded 2026-12-26 on M4 Max · 128 GB · onpar 1.10.0

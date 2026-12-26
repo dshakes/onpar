@@ -54,8 +54,9 @@ started, which can be a whole project or your home directory.
 install` writes its full path instead. File locations were read from each project's
 documentation on 2026-12-25. The writer is tested in temporary folders. The
 server was driven by the MCP Inspector ([transcript](../_runs/mcp-inspector.txt)) and by a
-script that calls every tool ([transcript](../_runs/mcp-session.txt)), not from inside most
-of the agents below: only Claude Code and Gemini CLI have called it. Claude Code lists the entry onpar wrote, and stopped there at its own
+script that calls every tool ([transcript](../_runs/mcp-session.txt)). Six of the agents
+below have called it from the inside, once each: Claude Code, Gemini CLI, Codex, OpenCode,
+Copilot CLI and Continue ([recording](../_runs/agents-live.txt)). The desktop apps have not. Claude Code lists the entry onpar wrote, and stopped there at its own
 question about trusting the folder.
 
 ### Claude Code

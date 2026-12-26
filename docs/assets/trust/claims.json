@@ -353,7 +353,7 @@
       ],
       "date": "",
       "hardware": "none",
-      "limit": "The files were written in temporary folders, in the shape each project documents. Two agents have called a tool on the installed server from the inside: Claude Code and Gemini CLI. The other ten have not."
+      "limit": "The files were written in temporary folders, in the shape each project documents. Six agents have called a tool on the installed server from the inside, once each: Claude Code, Gemini CLI, Codex, OpenCode, Copilot CLI and Continue. The other six are desktop apps and have not: Cursor, Claude Desktop, VS Code, Windsurf, Zed and Cline."
     },
     {
       "claim": "A coding agent can take a new person to a proof plan",
