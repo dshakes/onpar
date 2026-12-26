@@ -235,7 +235,7 @@ The server speaks MCP over stdio, as newline-delimited JSON-RPC 2.0. It answers
 the 2026-07-28 revision, where each request names its version, and the four
 before it, which open with `initialize`. It has no HTTP transport.
 
-It serves nineteen tools that read or plan. None writes a file or moves traffic,
+It serves twenty tools that read or plan. None writes a file or moves traffic,
 and each carries the MCP read-only hint. `--allow-local-actions` adds two that
 start and stop a model on this machine: leave it off for tenants. The
 [MCP tools reference](../reference/40-mcp-tools.md) lists every input.

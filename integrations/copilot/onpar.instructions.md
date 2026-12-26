@@ -12,6 +12,25 @@ evidence. Never answer either from a parameter count or a benchmark table.
 If the `onpar_*` MCP tools are connected, use them. Otherwise run the command;
 `uvx onpar <command>` works with nothing installed. Add `--json` to parse.
 
+## Someone new, or "get a model running here"
+
+With the tools: call `onpar_next` with their goal. Tell them `say`. If `ask` is set,
+ask it and wait. Call `next_tool` with `arguments`, then `onpar_next` again. Stop when
+`next_tool` is null. It keeps the place, so do not plan ahead.
+
+Without them, in this order:
+
+1. Ask what they want to build and for how many people.
+2. `onpar crew "GOAL" --json`: the plan, and what it assumed.
+3. `onpar run MODEL --dry-run`: is it on disk, and how big is the download?
+4. Give them the `onpar run MODEL` command and the size. They start it.
+5. `onpar measure --endpoint URL`: the first speed that is not an estimate.
+6. `onpar cost MODEL --provider P --provider-model M --mtok-out N`: ask what they pay now.
+7. `onpar scan .`, then the four steps under "Is it good enough for them".
+
+Offer the tools once: `onpar mcp install --client NAME` changes their agent's settings,
+so they run it, not you.
+
 ## Which one to run
 
 | They want | Command | MCP tool |

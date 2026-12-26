@@ -1870,7 +1870,7 @@ def agent_surface() -> None:
         H,
         "The agent surface, and its wall",
         f"{len(TOOLS)} tools that read or plan, receipts and eval sets as resources confined to "
-        "one root, and six pre-built workflows. No verb moves production traffic.",
+        "one root, and seven pre-built workflows. No verb moves production traffic.",
     )
     cols = [
         (

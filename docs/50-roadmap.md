@@ -12,6 +12,7 @@ Sequenced so each phase ships something **independently useful** — no phase is
 
 ## What is new in 1.9.1
 
+- **Start from your coding agent.** `onpar` and the app offer to add onpar to the agents they find, after showing the change ([recording](guide/_runs/start-agent.txt), [ADR-0035](adr/0035-the-app-may-add-onpar-to-a-coding-agent-on-one-press.md)). `onpar_next` then takes the agent from a goal to a proof plan, one step at a time ([three runs](guide/_runs/agent-onboarding.txt)), and `onpar doctor` checks each agent's entry. Limit: no new user has tried it, and no run proved anything on real requests.
 - **Four providers have now answered for real.** OpenAI (Chat and Responses), Anthropic and Gemini each returned one short prompt, plain and streamed ([recording](guide/_runs/providers-live.txt)). Limit: the other twelve rows are still tested on stubs only.
 - **Two coding agents have driven the server from the inside:** Claude Code and Gemini CLI each called a tool on the installed `onpar-mcp` ([recording](guide/_runs/agents-live.txt)). Limit: the other ten clients have not.
 - **Stopping a model stops all of it.** The engine runs in its own process group and stop signals the group, so a worker forked mid-stop no longer survives. Limit: a harness that kills onpar outright now leaves the engine running.
@@ -202,7 +203,7 @@ What you can do now that 1.6.0 could not do, each with its evidence and its limi
 
 ## Parallel: surfaces
 
-`onpar-mcp` (nineteen tools that read or plan), the bare-`onpar` conversation and the docs-site curriculum with its interactive memory lab were built alongside, not after. The CLI is P0 from Phase 0. `onpar crew` and `onpar api` arrived in 1.6.0, and the app in 1.7.0.
+`onpar-mcp` (twenty tools that read or plan), the bare-`onpar` conversation and the docs-site curriculum with its interactive memory lab were built alongside, not after. The CLI is P0 from Phase 0. `onpar crew` and `onpar api` arrived in 1.6.0, and the app in 1.7.0.
 
 ---
 

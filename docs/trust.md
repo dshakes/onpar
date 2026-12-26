@@ -17,7 +17,7 @@ You should not have to believe any of this. Every claim below says how it was ch
 ## Every claim, and how it was checked
 
 <!-- gen:ledger -->
-### Measured: 10
+### Measured: 11
 
 It was run on a real computer. The evidence is the recording, unless the limit says otherwise.
 
@@ -33,6 +33,7 @@ It was run on a real computer. The evidence is the recording, unless the limit s
 | The gateway adds 0.07 ms at the 95th percentile | [latency.rs](../onpar-gateway/tests/latency.rs), [20-prd.md](20-prd.md) | one computer, over loopback | A lower bound: there was no real network. The figure is written in the requirements page. No saved recording holds it, but the test measures it again. |
 | Sizing and planning send nothing out, in the terminal or the app | [demo-egress.txt](guide/_runs/demo-egress.txt), [egress_check.py](../tools/egress_check.py) | 2026-12-25, Apple M4 Max, 128 GB | Eleven commands and the app, on macOS. Starting a model already on disk was checked for MLX, llama.cpp and Ollama, not for vLLM or SGLang. The Linux method has not been run. |
 | An agent can start and stop a model here, only if you allow it | [mcp-start.txt](guide/_runs/mcp-start.txt), [test_mcp_protocol.py](../tests/test_mcp_protocol.py) | 2026-12-25, Apple M4 Max, 128 GB | One model already on disk, on MLX, called by a script. The speed it read was refused, because the computer was busy. |
+| A coding agent can take a new person to a proof plan | [agent-onboarding.txt](guide/_runs/agent-onboarding.txt), [test_journey.py](../tests/test_journey.py) | 2026-12-25, Apple M4 Max, 128 GB | Three runs: Claude Code twice, Gemini CLI once. One started a model that was already on disk, and its speed was refused because the computer was busy. None proved anything on real requests, and no new user has tried it. |
 
 ### Computed estimate: 4
 
@@ -177,7 +178,7 @@ Most of this will matter to you more than anything above.
 ## How it is built and checked
 
 <!-- gen:tests -->
-- **Tests.** 3,830 automated tests: 3,482 in Python and 348 in Rust. They run on every pull request. Most use made-up input. They show that the code does what its author meant, not that it suits you.
+- **Tests.** 3,878 automated tests: 3,530 in Python and 348 in Rust. They run on every pull request. Most use made-up input. They show that the code does what its author meant, not that it suits you.
 <!-- /gen:tests -->
 
 - **Review.** AI agents review each pull request. A blocking finding fails a required check. A person merges. The agents are not independent auditors, and they have missed defects.

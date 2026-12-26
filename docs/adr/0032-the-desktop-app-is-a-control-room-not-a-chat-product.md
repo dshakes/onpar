@@ -1,6 +1,7 @@
 # ADR-0032 — The desktop app is a control room, not a chat product
 
-**Status:** accepted · 2026-12-25
+**Status:** accepted · 2026-12-25. [ADR-0035](0035-the-app-may-add-onpar-to-a-coding-agent-on-one-press.md) adds one
+thing the page may write: a coding agent's settings, on one press.
 
 ## Context
 

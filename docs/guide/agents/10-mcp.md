@@ -18,10 +18,28 @@ beyond the standard library. `onpar mcp install --client NAME` registers it
 with the common clients ([each one](05-any-agent.md)). It answers the 2026-07-28
 revision of the protocol and the four before it.
 
-## The nineteen tools
+## Start with onpar_next
+
+If the person is new to onpar, or wants a model running here, call `onpar_next` with
+their goal. It looks at this machine and returns one step:
+
+| Field | What to do with it |
+|---|---|
+| `say` | Tell the person, in your own plain words. |
+| `ask` | If it is set, ask it and wait. Never answer for them. |
+| `person_runs` | A command that is theirs to run. |
+| `next_tool`, `arguments` | Call this. Then call `onpar_next` again, with the same inputs and anything they told you. |
+
+Stop when `next_tool` is null. The steps are goal, plan, size, start, measure, cost and
+prove. It keeps the place, so you do not have to. The prompt `get-started` says the
+same. Two agents have followed it to the end
+([what they did](../_runs/agent-onboarding.txt)).
+
+## The twenty tools
 
 | Tool | What it answers |
 |---|---|
+| `onpar_next` | Where this machine is on the way to a proven model, and the one next call. |
 | `onpar_fit` | Which open models run on this machine at a context and concurrency. |
 | `onpar_explain` | The arithmetic behind one model's verdict: weights, KV cache, overhead, roofline. |
 | `onpar_where` | Which hardware would run a model the caller cannot run locally. |
@@ -81,7 +99,7 @@ refused. A listing returns at most 200 files per page. When there are more, the
 response carries a `nextCursor`. Pass it back as `cursor` until none comes back
 before you conclude a file does not exist.
 
-Six prompts are pre-built: `plan-from-a-goal`, `size-a-model`, `what-would-it-cost`,
+Seven prompts are pre-built: `get-started`, `plan-from-a-goal`, `size-a-model`, `what-would-it-cost`,
 `leave-a-closed-model`, `prove-a-migration` and `check-a-receipt-still-holds`.
 
 ![The agent surface, and its wall](../../assets/agent-surface.svg)

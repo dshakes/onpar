@@ -8,9 +8,18 @@ onpar                                           # asks what you need, then plans
 onpar crew "a support chat assistant for 40 people"
 ```
 
+**From your coding agent.** This shows the change for each agent it finds, and writes nothing until you name one:
+
+```bash
+onpar mcp install
+onpar mcp install --client cursor               # or claude-code, codex, gemini and eight more
+```
+
+Then tell it: *“Use onpar to plan a model for this machine.”* It plans, sizes, prices and prepares the proof. It cannot start a model unless you allow that, and it can never move your traffic ([each agent](docs/guide/agents/05-any-agent.md)).
+
 <img src="docs/assets/crew-live.svg" alt="Four agents work through one goal in turn: Profiler, Scout, Tuner, Critic. Each shows the result onpar printed for an Apple M4 Max." width="100%">
 
-[**Try it in your browser**](https://dshakes.github.io/onpar/) · [Learn how it works](https://dshakes.github.io/onpar/learn/) · [Docs](https://dshakes.github.io/onpar/docs/) · [![status](https://img.shields.io/badge/status-beta-0B6A55?style=flat-square)](#what-is-not-proven) [![tests](https://img.shields.io/badge/tests-3830-0B6A55?style=flat-square)](#details)
+[**Try it in your browser**](https://dshakes.github.io/onpar/) · [Learn how it works](https://dshakes.github.io/onpar/learn/) · [Docs](https://dshakes.github.io/onpar/docs/) · [![status](https://img.shields.io/badge/status-beta-0B6A55?style=flat-square)](#what-is-not-proven) [![tests](https://img.shields.io/badge/tests-3878-0B6A55?style=flat-square)](#details)
 
 <table><tr>
 <td width="33%"><a href="https://dshakes.github.io/onpar/demos/#start"><img src="site/assets/demos/start.gif" alt="Typing onpar and choosing a chat assistant. Four agents plan it and say what is not proven."></a><br>Ask, get a plan</td>
@@ -151,7 +160,7 @@ The open model then gets a copy of each request, and after that 5%, 25%, 50% and
 
 Any agent that speaks MCP can use onpar, whoever makes it. `onpar mcp install --client NAME` sets it up for twelve of them ([blocks for each](docs/guide/agents/05-any-agent.md)), and `skills/` holds two skills: when to use onpar, and how to move a codebase off a closed model.
 
-`onpar-mcp` serves nineteen tools that read or plan: `onpar_fit`, `onpar_explain`, `onpar_where`, `onpar_catalog`, `onpar_advise`, `onpar_build`, `onpar_distill`, `onpar_prove`, `onpar_receipt`, `onpar_guard`, `onpar_learn`, `onpar_crew`, `onpar_guide`, `onpar_weights`, `onpar_local_status`, `onpar_measure`, `onpar_cost`, `onpar_providers` and `onpar_scan`. Two more start and stop a local model, only if you pass `--allow-local-actions`. None of them can move traffic ([what an agent may call](docs/guide/agents/10-mcp.md)).
+`onpar-mcp` serves twenty tools that read or plan: `onpar_next`, `onpar_fit`, `onpar_explain`, `onpar_where`, `onpar_catalog`, `onpar_advise`, `onpar_build`, `onpar_distill`, `onpar_prove`, `onpar_receipt`, `onpar_guard`, `onpar_learn`, `onpar_crew`, `onpar_guide`, `onpar_weights`, `onpar_local_status`, `onpar_measure`, `onpar_cost`, `onpar_providers` and `onpar_scan`. Two more start and stop a local model, only if you pass `--allow-local-actions`. None of them can move traffic ([what an agent may call](docs/guide/agents/10-mcp.md)).
 
 The model you pay for can come from sixteen kinds of API, from OpenAI and Anthropic to Bedrock and any OpenAI-compatible address ([the matrix](docs/guide/reference/50-providers.md), tested on stubs only).
 
@@ -166,7 +175,7 @@ The model you pay for can come from sixteen kinds of API, from OpenAI and Anthro
 | Design | [Architecture](docs/30-architecture.md) · [Field guide](docs/05-field-guide.md) · [UX](docs/40-ux.md) · [CI gating](docs/90-ci-gating.md) |
 | Product | [Verdict](docs/00-verdict.md) · [Landscape](docs/10-landscape.md) · [PRD](docs/20-prd.md) · [Pitch](docs/60-pitch.md) · [Naming](docs/70-naming.md) |
 | Status | [Roadmap](docs/50-roadmap.md) · [Plan](docs/80-implementation-plan.md) · [GA readiness](docs/95-ga-readiness.md) |
-| [ADRs](docs/adr/) | 34 decisions, including the ones later reversed |
+| [ADRs](docs/adr/) | 35 decisions, including the ones later reversed |
 
 </details>
 
@@ -175,10 +184,10 @@ The model you pay for can come from sixteen kinds of API, from OpenAI and Anthro
 ```bash
 cargo test --all                                   # 348 Rust
 cargo clippy --all-targets -- -D warnings
-uv run --with pytest --with pyyaml --python 3.13 pytest -q   # 3482 Python
+uv run --with pytest --with pyyaml --python 3.13 pytest -q   # 3530 Python
 ```
 
-**3830 tests.** 3482 Python, 348 Rust. Read [`CLAUDE.md`](CLAUDE.md) before you contribute. Report a vulnerability privately, as [SECURITY.md](SECURITY.md) describes.
+**3878 tests.** 3530 Python, 348 Rust. Read [`CLAUDE.md`](CLAUDE.md) before you contribute. Report a vulnerability privately, as [SECURITY.md](SECURITY.md) describes.
 
 </details>
 

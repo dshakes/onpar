@@ -328,7 +328,7 @@ def _to_running(
     if mcp_tools.actions_allowed:
         return at(
             "start",
-            f"{name} is ready to start. {need}. It will use most of this machine's memory. Only "
+            f"{name} is ready to start. {need}. It holds its memory until it is stopped. Only "
             "after a yes, add `confirm` to the arguments: the exact `confirm` text "
             "onpar_weights returned.",
             ask=f"Start {name}? {need}.",
@@ -425,8 +425,8 @@ def _to_proof(at: Any, speed: str, model: str, path: str, endpoint: str | None) 
     uses = len(calls["findings"])
     return at(
         "prove",
-        f"{lead} The scan of {looked.get('path', '.')!r} found {uses} place"
-        f"{'' if uses == 1 else 's'} that call one. To prove it on their traffic: record real "
+        f"{lead} The scan of {looked.get('path', '.')!r} found {uses} sign"
+        f"{'' if uses == 1 else 's'} of one in the code. To prove it on their traffic: record real "
         "requests (redacted before they are saved; onpar sits in the request path while it "
         "runs), then `onpar distill --out evalset.json`, then `onpar prove evalset.json`. Logs "
         f"they already have work too: `onpar distill --import FILE`. {wall}",

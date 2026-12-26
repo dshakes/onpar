@@ -1,0 +1,27 @@
+$ onpar doctor
+
+  onpar 1.9.1 · what this machine can do
+
+  ✓ hardware              M4 Max · 128 GB, 96 GB usable
+  · capture gateway       onpar-gateway binary not found
+                            fix: pip install onpar-gateway
+  · compiled extension    the compiled extension is not installed (pip install onpar-core). Reading captured traffic needs it; `onpar fit` does not.
+                            fix: pip install onpar-core
+  ✓ serving engines       llama-server, ollama
+  · captured traffic      nothing at ~/.onpar/captures.log
+                            fix: onpar observe --upstream https://api.openai.com/v1
+  · eval set              no evalset.json here
+                            fix: onpar distill
+
+  coding agents
+
+  · Claude Code           onpar not added
+                            fix: onpar mcp install --client claude-code
+  ✗ Cursor                onpar added, but /opt/old/onpar-mcp is not on this machine
+                            fix: onpar mcp install --client cursor
+  ✓ Gemini CLI            onpar added; reads and plans only
+
+  next: onpar fit  — then `pip install onpar-gateway` to start capturing traffic
+
+# The same temporary home folder, after adding onpar to Gemini CLI and pointing Cursor at a program that is gone.
+# recorded 2026-12-25 on M4 Max · 128 GB · onpar 1.9.1

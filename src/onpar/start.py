@@ -724,7 +724,8 @@ def _connect() -> None:
             kept = f" The old file is {clients.tidy(backup, home)}." if backup else ""
             print(f"\n  {term.out.badge('✓')} Added to {c.title}.{kept}")
     except (clients.Refused, OSError) as e:
-        print(_para(f"\n{term.out.badge('✗')} Not changed: {clients.tidy(e, home)}."))
+        print()
+        print(_para(f"{term.out.badge('✗')} Not changed: {clients.tidy(e, home)}."))
         print("\n  To do it yourself, add this:\n")
         print(textwrap.indent(clients.block(c, command), "    "))
         return

@@ -356,6 +356,20 @@
       "limit": "The files were written in temporary folders, in the shape each project documents. Two agents have called a tool on the installed server from the inside: Claude Code and Gemini CLI. The other ten have not."
     },
     {
+      "claim": "A coding agent can take a new person to a proof plan",
+      "where": [
+        "README"
+      ],
+      "status": "measured",
+      "evidence": [
+        "docs/guide/_runs/agent-onboarding.txt",
+        "tests/test_journey.py"
+      ],
+      "date": "2026-12-25",
+      "hardware": "Apple M4 Max, 128 GB",
+      "limit": "Three runs: Claude Code twice, Gemini CLI once. One started a model that was already on disk, and its speed was refused because the computer was busy. None proved anything on real requests, and no new user has tried it."
+    },
+    {
       "claim": "It works on a real company's requests",
       "where": [],
       "status": "unverified",
