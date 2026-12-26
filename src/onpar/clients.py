@@ -492,6 +492,15 @@ def change(c: Client, home: Path, cwd: Path, command: list[str] | None) -> Chang
     """
     path = c.file(home, cwd)
     _check_link(c, path, home, cwd)
+    # A variable can put the file anywhere. Installing writes a command an agent will run,
+    # so only under home or the project (never a "project" that is the whole disk).
+    if command and c.moved_by:
+        roots = [a.resolve() for a in (home, cwd) if a.resolve() != a.resolve().parent]
+        if not any(path.resolve().is_relative_to(a) for a in roots):
+            raise Refused(
+                f"{c.moved_by} puts {path} outside your home directory and this project, "
+                "so nothing was changed"
+            )
     try:
         before = path.read_text(encoding="utf-8") if path.exists() else None
     except (OSError, UnicodeDecodeError) as e:

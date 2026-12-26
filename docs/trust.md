@@ -178,7 +178,7 @@ Most of this will matter to you more than anything above.
 ## How it is built and checked
 
 <!-- gen:tests -->
-- **Tests.** 3,887 automated tests: 3,539 in Python and 348 in Rust. They run on every pull request. Most use made-up input. They show that the code does what its author meant, not that it suits you.
+- **Tests.** 3,894 automated tests: 3,546 in Python and 348 in Rust. They run on every pull request. Most use made-up input. They show that the code does what its author meant, not that it suits you.
 <!-- /gen:tests -->
 
 - **Review.** AI agents review each pull request. A blocking finding fails a required check. A person merges. The agents are not independent auditors, and they have missed defects.

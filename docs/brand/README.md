@@ -13,18 +13,32 @@ python3 tools/illustrations.py               # the drawings below
 python3 tools/diagrams.py                    # the diagrams and the social card
 ```
 
-The other concepts, all rejected, are kept as a record in rounds [four](concepts4.md),
-[three](concepts3.md) and [two](concepts.md). They are not shown on the site and no package
-carries them. To change the logo, name one of them.
 To change the colours, name one of the [three palettes](palettes.md). One command applies it to
 every file, the site and the app:
 
 ```bash
-python3 tools/brand.py --concept gyrus --raster
 python3 tools/brand.py --palette ledger --raster
 ```
 
 `--raster` needs Google Chrome and ffmpeg. The rest needs only Python.
+
+## Why this mark
+
+Memory for these models is made of thin chips stacked on each other. This is that stack, cut to the
+shape of a mind. One half is the model you pay for and one is yours. They have the same outline, the
+same number of sheets and the same height, which is what "on par" means. The motion says it too: the
+paid half opens first, yours opens and reaches the same height, light climbs both, and the line
+between them lights when they close level. It is still a brain at 16 px, because the flat cut is
+taken from the same outline.
+
+Weak points: a brain is the most used picture in AI. What makes this one ours is the cut and the two
+halves, not the outline, and at 16 px the cut is only two lines. From some angles the stack can
+suggest a shell or a beehive. These are one designer's judgements. Nobody outside the project has
+been asked.
+
+It was compared from memory only with stock brain icons, with layer-stack marks (Databricks,
+Buffer, Stack Overflow), with brain scans in slices, and with the marks of chip and AI companies.
+No image search and no trademark search has been done. Do one before registering anything.
 
 ## Files
 
@@ -60,7 +74,7 @@ In the app the mark is also the status light:
 With reduced motion it is still in every state, and the words beside it say the same thing.
 
 In a terminal the mark is one character, `≡`: level sheets, three of them, as the favicon draws
-it. It is also the sign for "equivalent". The one before, `◐`, was drawn from a rejected logo.
+it. It is also the sign for "equivalent".
 
 ## How we depict the product
 

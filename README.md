@@ -19,7 +19,7 @@ Then tell it: *“Use onpar to plan a model for this machine.”* It plans, size
 
 <img src="docs/assets/crew-live.svg" alt="Four agents work through one goal in turn: Profiler, Scout, Tuner, Critic. Each shows the result onpar printed for an Apple M4 Max." width="100%">
 
-[**Try it in your browser**](https://dshakes.github.io/onpar/) · [Learn how it works](https://dshakes.github.io/onpar/learn/) · [Docs](https://dshakes.github.io/onpar/docs/) · [![status](https://img.shields.io/badge/status-beta-0B6A55?style=flat-square)](#what-is-not-proven) [![tests](https://img.shields.io/badge/tests-3887-0B6A55?style=flat-square)](#details)
+[**Try it in your browser**](https://dshakes.github.io/onpar/) · [Learn how it works](https://dshakes.github.io/onpar/learn/) · [Docs](https://dshakes.github.io/onpar/docs/) · [![status](https://img.shields.io/badge/status-beta-0B6A55?style=flat-square)](#what-is-not-proven) [![tests](https://img.shields.io/badge/tests-3894-0B6A55?style=flat-square)](#details)
 
 <table><tr>
 <td width="33%"><a href="https://dshakes.github.io/onpar/demos/#start"><img src="site/assets/demos/start.gif" alt="Typing onpar and choosing a chat assistant. Four agents plan it and say what is not proven."></a><br>Ask, get a plan</td>
@@ -184,10 +184,10 @@ The model you pay for can come from sixteen kinds of API, from OpenAI and Anthro
 ```bash
 cargo test --all                                   # 348 Rust
 cargo clippy --all-targets -- -D warnings
-uv run --with pytest --with pyyaml --python 3.13 pytest -q   # 3539 Python
+uv run --with pytest --with pyyaml --python 3.13 pytest -q   # 3546 Python
 ```
 
-**3887 tests.** 3539 Python, 348 Rust. Read [`CLAUDE.md`](CLAUDE.md) before you contribute. Report a vulnerability privately, as [SECURITY.md](SECURITY.md) describes.
+**3894 tests.** 3546 Python, 348 Rust. Read [`CLAUDE.md`](CLAUDE.md) before you contribute. Report a vulnerability privately, as [SECURITY.md](SECURITY.md) describes.
 
 </details>
 

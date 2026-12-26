@@ -166,3 +166,20 @@ def test_an_entry_of_any_shape_has_a_state(box, entry):
     path.write_text(json.dumps({"mcpServers": {"onpar": entry, "other": {"env": {"T": "s3cret"}}}}))
     got = clients.state(clients.client("cursor"), home, cwd)
     assert got["state"] in ("added", "broken") and "s3cret" not in json.dumps(got)
+
+
+@pytest.mark.parametrize("name", ["codex", "copilot"])
+def test_a_variable_cannot_move_an_install_outside_home_and_the_project(
+    box, tmp_path, monkeypatch, capsys, name
+):
+    home, cwd = box
+    c = clients.client(name)
+    for inside in (home / "moved", cwd / "moved"):
+        monkeypatch.setenv(c.moved_by, str(inside))
+        assert cli.main(["mcp", "install", "--client", name]) == 0
+    monkeypatch.setenv(c.moved_by, str(tmp_path / "elsewhere"))
+    capsys.readouterr()
+    assert cli.main(["mcp", "install", "--client", name]) == 1
+    out = capsys.readouterr()
+    assert str(tmp_path / "elsewhere" / c.path[-1]) in out.out and "Traceback" not in out.err
+    assert not (tmp_path / "elsewhere").exists()

@@ -45,10 +45,6 @@ build-backend = "hatchling.build"
 packages = ["src/onpar"]
 artifacts = ["src/onpar/*.html", "src/onpar/*.swift", "src/onpar/*.js", "src/onpar/*.css", "src/onpar/*.json"]
 
-[tool.hatch.build.targets.sdist]
-# The rejected logos are a design record in the repository. No package carries them.
-exclude = ["/docs/brand/concepts*", "/docs/brand/palettes.*"]
-
 [tool.ruff]
 line-length = 100
 src = ["src", "tests"]

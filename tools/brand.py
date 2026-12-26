@@ -7,14 +7,12 @@ the palette (here) and run it again. Why it looks like this: docs/brand/README.m
 
     python3 tools/brand.py                          # every SVG, the tokens, the checks
     python3 tools/brand.py --raster                 # also the GIFs and og.png (Chrome, ffmpeg)
-    python3 tools/brand.py --concept cortex --raster  # switch the logo, everywhere
     python3 tools/brand.py --palette kiln --raster    # switch every colour, everywhere
-    python3 tools/brand.py --sheet                  # the contact sheet of every round
 
 Writes the same files to site/assets/brand/ (what the site serves) and
 docs/assets/brand/ (what the README links), plus site/public/favicon.svg for
-the Starlight docs. `--concept` records the choice in docs/brand/concept.txt and also
-redraws what carries the mark: the app, the terminal captures and the social card.
+the Starlight docs. docs/brand/concept.txt names the mark. `--palette` also redraws what
+carries it: the app, the terminal captures, the diagrams and the social card.
 Then it re-reads every file it wrote and checks it, and checks every text colour
 pair against WCAG AA.
 
@@ -35,19 +33,14 @@ import sys
 import tempfile
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
-import marks
-import marks3
-import marks4
-from marks import LOOP, Concept
+from marks import CONCEPTS, LOOP, Concept
 from palettes import PALETTES
 
 ROOT = pathlib.Path(__file__).resolve().parents[1]
-CONCEPTS = marks.CONCEPTS | marks3.CONCEPTS | marks4.CONCEPTS
 OUTS = (ROOT / "site" / "assets" / "brand", ROOT / "docs" / "assets" / "brand")
 FAVICON = ROOT / "site" / "public" / "favicon.svg"
 CHOICE = ROOT / "docs" / "brand" / "concept.txt"
 PALETTE_CHOICE = ROOT / "docs" / "brand" / "palette.txt"
-SHEET = ROOT / "docs" / "brand"
 APP = ROOT / "src" / "onpar"
 CHROME = "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome"
 
@@ -553,106 +546,6 @@ def raster() -> None:
               card.with_name("og.png"), 1200, 630)  # fmt: skip
 
 
-def sheet() -> None:
-    """Every round of concepts, at every size, dark, light, in one colour and with the word.
-    Later rounds also get six moments of the animation, and the last its best three in place."""
-    for name, concepts in (
-        ("concepts", marks.CONCEPTS),
-        ("concepts3", marks3.CONCEPTS),
-        ("concepts4", marks4.CONCEPTS),
-    ):
-        contact_sheet(name, concepts)
-
-
-def own_ids(text: str, tag: str) -> str:
-    """The same drawing with ids of its own, for a page that holds it in more than one colour."""
-    return re.sub(r'( id="|url\(#)', rf"\g<1>{tag}", text)
-
-
-def in_place(c: Concept, tmp: pathlib.Path) -> str:
-    """The concept on the real landing page and in the real app's rail, as two pictures."""
-    art = SHEET / "concepts4"
-    nav = tmp / f"{c.name}-nav.svg"
-    nav.write_text(lockup_h_svg("dark", c=c))
-    page = (ROOT / "site" / "index.html").read_text()
-    page = re.sub(r"<!DOCTYPE html>|<script.*?</script>", "", page, flags=re.S)
-    page = re.sub(r"<picture>[^\n]*mark-animated-on-light[^\n]*</picture>", "", page)
-    page = page.replace('<source media="(prefers-reduced-motion:reduce)"', "<source media=not-all")
-    page = page.replace("assets/brand/mark-animated.svg", (art / f"{c.name}.svg").as_uri())
-    page = page.replace("assets/brand/lockup-horizontal-on-dark.svg", nav.as_uri())
-    page = page.replace('<html lang="en"', '<html lang="en" data-theme="dark"')
-    page = page.replace("<head>", f'<head><base href="{(ROOT / "site").as_uri()}/">')
-    shoot(page, tmp / f"{c.name}-site.png", 1440, 900)
-    app = (APP / "workbench.html").read_text()
-    app = re.sub(r"<!doctype html>|<link[^>]*>|<script.*?</script>", "", app, flags=re.S)
-    app = re.sub(r"(<!-- gen:mark-nav -->).*?(<!-- /gen:mark-nav -->)",
-                 lambda m: m[1] + '<svg class="logo" viewBox="0 0 32 32">'
-                 + mark_body("dark", c=c, plain=True) + "</svg>" + m[2],
-                 app, flags=re.S)  # fmt: skip
-    app = app.replace('<div id="frame" hidden>', '<div id="frame">')
-    app = app.replace('aria-labelledby="t-home" hidden', 'aria-labelledby="t-home"')
-    css = (APP / "workbench.css").read_text() + ":root{color-scheme:dark}"
-    shoot(f"<style>{css}</style>{app}", tmp / f"{c.name}-app.png", 1440, 900)
-    return "".join(
-        f'<img src="{(tmp / f"{c.name}-{where}.png").as_uri()}" width="980">'
-        for where in ("site", "app")
-    )
-
-
-def contact_sheet(name: str, concepts: dict[str, Concept]) -> None:
-    art = SHEET / name
-    art.mkdir(exist_ok=True)
-    film, last = name != "concepts", name == "concepts4"
-    rows = "".join(f"<style>{c.css}</style>" for c in concepts.values() if film)
-
-    def pic(size: int, body: str, way: str) -> str:
-        return svg(size, size, own_ids(body, way), vb="0 0 32 32")
-
-    for c in concepts.values():
-        for file, text in (
-            (f"{c.name}.svg", mark_svg("dark", 256, c=c)),
-            (f"{c.name}-on-light.svg", mark_svg("light", 256, c=c)),
-            (f"{c.name}-animated.svg", mark_svg("dark", 256, animated=True, c=c)),
-        ):
-            check(file, text)
-            (art / file).write_text(text)
-        rows += f"<section><h2>{c.title}<i>{c.name}</i></h2>"
-        for ways, bg in ((("dark", "white"), DARK["bg"]), (("light", "black"), LIGHT["bg"])):
-            big = pic(512, mark_body(ways[0], c=c), ways[0])
-            rows += f'<div style="background:{bg}">{big}<p>'
-            for way in ways:
-                rows += "<span>" + pic(128, mark_body(way, c=c), way)
-                rows += pic(64, mark_body(way, c=c, plain=True), way)
-                rows += pic(32, c.small(*WAYS[way]), way)
-                rows += pic(16, (c.tiny or c.small)(*WAYS[way]), way)
-                rows += "</span>" + lockup_h_svg(way, c=c)
-            rows += "</p></div>"
-        if film:
-            still = pic(150, mark_body("dark", True, c), "dark")
-            rows += f'<div class="film" style="background:{DARK["bg"]}">'
-            rows += f"<b>{still}</b>" * 6 + "</div>"
-        rows += "</section>"
-    with tempfile.TemporaryDirectory() as tmp:
-        best = list(concepts.values())[:3] if last else []
-        for c in best:
-            rows += f"<section><h2>{c.title}, in place<i>{c.name}</i></h2>"
-            rows += f"{in_place(c, pathlib.Path(tmp))}</section>"
-        page = (
-            f"<style>body{{margin:0;background:{DARK['line']};color:{DARK['ink']};"
-            "font:500 30px Geist,-apple-system,sans-serif}img{display:block}"
-            "section{display:grid;grid-template-columns:1fr 1fr;padding:22px 30px 10px;gap:0}"
-            "h2{grid-column:1/-1;font-size:34px;margin:0 0 14px}"
-            "i{font:400 24px ui-monospace,monospace;opacity:.6;margin-left:18px}"
-            "div{display:flex;gap:44px;padding:34px;align-items:center}"
-            "p{margin:0;display:grid;gap:22px}span{display:flex;align-items:end;gap:20px}"
-            ".film{grid-column:1/-1;justify-content:space-between;padding:24px 60px;margin-top:4px}"
-            "</style>" + rows + stills(".film b", 6)
-        )
-        tall = (880 if film else 690) * len(concepts) + 710 * len(best)
-        shoot(page, SHEET / f"{name}.png", 2060, tall)
-    print(f"brand: {len(concepts)} concepts -> docs/brand/{name}.png, docs/brand/{name}/")
-
-
 def inject(path: pathlib.Path, a: str, b: str, body: str) -> None:
     text = path.read_text()
     assert text.count(a) == text.count(b) == 1, f"{path.name}: expected one {a} and one {b}"
@@ -761,18 +654,14 @@ def apply_palette() -> None:
 
 def main() -> None:
     ap = argparse.ArgumentParser(description="Generate onpar's brand files.")
-    ap.add_argument("--concept", choices=CONCEPTS, help="switch the logo to this concept")
     ap.add_argument("--palette", choices=PALETTES, help="switch every colour to this palette")
     ap.add_argument("--raster", action="store_true", help="also the GIFs and og.png")
-    ap.add_argument("--sheet", action="store_true", help="the contact sheets of every concept")
     ap.add_argument("--contrast", action="store_true", help="print the contrast table")
     args = ap.parse_args()
     if args.palette and args.palette != PALETTE.name:
         # The colours are read at import, here and in the scripts below, so start again.
         PALETTE_CHOICE.write_text(args.palette + "\n")
         os.execv(sys.executable, [sys.executable, __file__, *sys.argv[1:]])
-    if args.concept:
-        CHOICE.write_text(args.concept + "\n")
     out = files()
     for d in OUTS:
         d.mkdir(parents=True, exist_ok=True)
@@ -796,21 +685,15 @@ def main() -> None:
             print(f"  {PALETTE.name}: at least {need} to 1")
             for theme, ink, ground, ratio in rows:
                 print(f"  {theme:<6} {ink:<12} on {ground:<12} {ratio:5.2f}:1")
-    if args.concept or args.palette:  # everything else that carries the mark or a colour
-        import diagrams
+    if args.palette:  # everything else that carries the mark or a colour
         import illustrations
         import shots
 
         illustrations.main()
         shots.main()
-        if args.palette:
-            subprocess.run([sys.executable, str(ROOT / "tools" / "diagrams.py")], check=True)
-        else:
-            diagrams.og_card()
+        subprocess.run([sys.executable, str(ROOT / "tools" / "diagrams.py")], check=True)
     if args.raster:
         raster()
-    if args.sheet:
-        sheet()
 
 
 if __name__ == "__main__":
