@@ -2,7 +2,7 @@ name: ci
 
 on:
   push:
-    branches: [main, fix/platforms]
+    branches: [main]
   pull_request:
 
 # Tests need to read the repository and nothing else.
