@@ -160,7 +160,8 @@ def main() -> int:
         run([onpar, "--version"], env, work)
         run([onpar], env, work)  # stdin is empty and closed: the overview, exit 0
         run([onpar, "fit"], env, work)
-        run([onpar, "fit", "--explain", MODEL], env, work)
+        # 1 means it does not fit this machine, which a small runner may well say.
+        run([onpar, "fit", "--explain", MODEL], env, work, codes=(0, 1))
         run([onpar, "doctor"], env, work, codes=(0, 1))
         run([onpar, "mcp", "list"], env, work)
         mcp(onpar_mcp, env, work)
