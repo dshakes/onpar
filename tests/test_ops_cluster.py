@@ -173,7 +173,7 @@ def test_a_linux_install_writes_nothing_outside_the_directories_it_was_given(tmp
     """
     launcher = desktop._linux(tmp_path / "apps", "python3", 8009, bin_dir=tmp_path / "bin")
 
-    written = sorted(str(p.relative_to(tmp_path)) for p in tmp_path.rglob("*") if p.is_file())
+    written = sorted(p.relative_to(tmp_path).as_posix() for p in tmp_path.rglob("*") if p.is_file())
     assert written == ["apps/onpar.desktop", "bin/onpar-ui"], written
     assert str(tmp_path) in launcher.uninstall
     assert "onpar-ui" in launcher.uninstall, "uninstall must remove both halves"

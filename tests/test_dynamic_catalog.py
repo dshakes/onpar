@@ -16,6 +16,7 @@ from pathlib import Path
 
 import pytest
 
+from conftest import bare_env
 from onpar import catalog
 
 SRC = str(Path(__file__).resolve().parents[1] / "src")
@@ -144,7 +145,7 @@ def test_a_dropped_in_mla_model_still_needs_kv_lora_rank(tmp_path, monkeypatch):
 
 
 def run(args: list[str], env_extra: dict[str, str]) -> subprocess.CompletedProcess:
-    env = {"PYTHONPATH": SRC, "PATH": "/usr/bin:/bin", **env_extra}
+    env = bare_env(PYTHONPATH=SRC, **env_extra)
     return subprocess.run(
         [sys.executable, "-m", "onpar.cli", *args], capture_output=True, text=True, env=env
     )

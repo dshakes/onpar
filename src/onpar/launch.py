@@ -1144,6 +1144,9 @@ NO_WINDOWS_START = (
 )
 
 
+CAN_START = sys.platform != "win32"
+
+
 def serve(
     launch_plan: LaunchPlan,
     *,
@@ -1181,7 +1184,7 @@ def serve(
         TimeoutError: it never answered within `timeout`.
         RuntimeError: on Windows, before anything is started.
     """
-    if sys.platform == "win32":
+    if not CAN_START:
         raise RuntimeError(NO_WINDOWS_START)
     echo(f"  $ {launch_plan.command}")
     try:

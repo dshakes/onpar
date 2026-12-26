@@ -32,6 +32,7 @@ def quiet(monkeypatch, tmp_path):
     """The reference machine, an empty model cache, and no way to act by accident."""
     monkeypatch.setenv("ONPAR_HOME", str(tmp_path / "home"))
     monkeypatch.setenv("HOME", str(tmp_path / "person"))  # its coding agents are not a test's
+    monkeypatch.setenv("USERPROFILE", str(tmp_path / "person"))  # home, on Windows
     monkeypatch.setenv("XDG_STATE_HOME", str(tmp_path / "state"))
     monkeypatch.setenv("HF_HUB_CACHE", str(tmp_path / "hub"))
     monkeypatch.setattr(hardware, "detect", lambda: MACHINE)

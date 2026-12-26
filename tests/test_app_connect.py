@@ -20,6 +20,7 @@ def person(tmp_path, monkeypatch):
     for sign in (".cursor", ".codex", ".continue"):
         (home / sign).mkdir(parents=True)
     monkeypatch.setenv("HOME", str(home))
+    monkeypatch.setenv("USERPROFILE", str(home))  # home, on Windows
     for v in ("CODEX_HOME", "COPILOT_HOME"):
         monkeypatch.delenv(v, raising=False)
     monkeypatch.chdir(home)

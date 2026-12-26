@@ -58,6 +58,12 @@ class Client:
         return self("POST", path, json.dumps(doc).encode(), **kw)
 
 
+@pytest.fixture(autouse=True)
+def _as_if_it_could_start(monkeypatch):
+    """These are the refusals that come before a start, which must hold on any system."""
+    monkeypatch.setattr(launch, "CAN_START", True)
+
+
 @pytest.fixture
 def client(monkeypatch, tmp_path):
     monkeypatch.setenv("ONPAR_HOME", str(tmp_path / "home"))

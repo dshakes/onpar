@@ -30,7 +30,6 @@ import re
 import shlex
 import shutil
 import socket
-import sys
 import threading
 import time
 from collections import deque
@@ -394,7 +393,7 @@ class Session:
     def deploy(self, body: dict[str, Any]) -> dict[str, Any]:
         """Start an engine. Refuses a download the person has not been shown."""
         choice = Choice.of(body)
-        if sys.platform == "win32":  # before planning, which asks the Hub
+        if not launch.CAN_START:  # before planning, which asks the Hub
             raise Conflict(launch.NO_WINDOWS_START)
         with self._lock:
             if self._closed or self.state not in ("stopped", "failed"):

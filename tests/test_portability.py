@@ -48,7 +48,8 @@ def test_every_text_file_is_opened_with_an_encoding() -> None:
 
 
 def test_windows_refuses_to_start_a_model_before_spawning(monkeypatch) -> None:
-    monkeypatch.setattr(sys, "platform", "win32")
+    assert launch.CAN_START is (sys.platform != "win32")
+    monkeypatch.setattr(launch, "CAN_START", False)
     monkeypatch.setattr(launch.subprocess, "Popen", lambda *a, **k: pytest.fail("spawned"))
     with pytest.raises(RuntimeError, match="WSL"):
         launch.serve(None)  # type: ignore[arg-type]  # refused before the plan is read

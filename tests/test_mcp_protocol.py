@@ -11,6 +11,7 @@ from pathlib import Path
 
 import pytest
 
+from conftest import needs_engine_start
 from onpar import launch, mcp, mcp_tools
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "tools"))
@@ -157,6 +158,7 @@ def test_the_acting_tools_do_not_exist_without_the_flag(root):
     c.close()
 
 
+@needs_engine_start
 def test_start_measure_stop(root, env):  # noqa: F811
     c = Client(root, "--allow-local-actions", env=env)
     here = c.call("onpar_weights", model=MODEL, engine="llama.cpp", **SIZE)["structuredContent"]
@@ -190,6 +192,7 @@ def test_start_measure_stop(root, env):  # noqa: F811
     c.close()
 
 
+@needs_engine_start
 @pytest.mark.parametrize("how", ["hang up", "SIGTERM"])
 def test_the_engine_does_not_outlive_the_server(root, env, how):  # noqa: F811
     c = Client(root, "--allow-local-actions", env=env)

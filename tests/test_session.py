@@ -13,6 +13,7 @@ from pathlib import Path
 
 import pytest
 
+from conftest import bare_env
 from onpar import mcp
 from onpar.hardware import Hardware
 from onpar.session import Session, Stage
@@ -286,7 +287,7 @@ def test_a_bare_resume_does_not_re_detect_hardware_over_a_saved_profile(tmp_path
         ],
         capture_output=True,
         text=True,
-        env={"PYTHONPATH": src, "PATH": "/usr/bin:/bin"},
+        env=bare_env(PYTHONPATH=src),
         check=True,
     )
     assert "H100" in saved.read_text()
@@ -305,7 +306,7 @@ def test_a_bare_resume_does_not_re_detect_hardware_over_a_saved_profile(tmp_path
         ],
         capture_output=True,
         text=True,
-        env={"PYTHONPATH": src, "PATH": "/usr/bin:/bin"},
+        env=bare_env(PYTHONPATH=src),
         check=True,
     )
     assert "H100" in resumed.read_text(), r.stdout + r.stderr
@@ -400,7 +401,7 @@ def test_cmd_build_asks_the_same_question_the_session_would():
         ],
         capture_output=True,
         text=True,
-        env={"PYTHONPATH": src, "PATH": "/usr/bin:/bin"},
+        env=bare_env(PYTHONPATH=src),
         check=True,
     )
     payload = json.loads(r.stdout)
