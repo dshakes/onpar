@@ -4,12 +4,12 @@
       "name": "start",
       "title": "Ask for something, get a plan",
       "about": "Type onpar and pick a goal. Four agents plan it for this computer and say what is not proven. Nothing is downloaded or started.",
-      "date": "2026-12-25",
+      "date": "2026-12-26",
       "hardware": "Apple M4 Max, 128 GB",
       "onpar": "1.9.1",
-      "commit": "f5b2ee1",
+      "commit": "1d63742",
       "model": "none was run",
-      "seconds": 25.1,
+      "seconds": 24.2,
       "commands": [
         "onpar"
       ],
@@ -17,22 +17,22 @@
       "sped_up": [],
       "facts": {},
       "bytes": {
-        "mp4": 762840,
-        "webm": 959087,
-        "gif": 395900,
-        "jpg": 188412
+        "mp4": 778099,
+        "webm": 1044166,
+        "gif": 401133,
+        "jpg": 193737
       }
     },
     {
       "name": "app-agents",
       "title": "The same thing with buttons",
       "about": "Type a goal in the app. Each agent shows its result, and Why opens the values behind it.",
-      "date": "2026-12-25",
+      "date": "2026-12-26",
       "hardware": "Apple M4 Max, 128 GB",
       "onpar": "1.9.1",
-      "commit": "f5b2ee1",
+      "commit": "1d63742",
       "model": "none was run",
-      "seconds": 34.0,
+      "seconds": 34.1,
       "commands": [
         "onpar ui"
       ],
@@ -40,22 +40,22 @@
       "sped_up": [],
       "facts": {},
       "bytes": {
-        "mp4": 1749021,
-        "webm": 1520229,
-        "gif": 1389272,
-        "jpg": 171571
+        "mp4": 1816761,
+        "webm": 1343853,
+        "gif": 1403808,
+        "jpg": 171427
       }
     },
     {
       "name": "app-run-measure",
       "title": "Start a model, then time it",
       "about": "The app starts a model that is already on this computer, times five replies and sets the result beside its own estimate. When the replies disagree too much, or the Mac is busy, onpar refuses to call its own number a measurement. That happens here.",
-      "date": "2026-12-25",
+      "date": "2026-12-26",
       "hardware": "Apple M4 Max, 128 GB",
-      "onpar": "1.8.0",
-      "commit": "8ac50c8 with local changes",
+      "onpar": "1.9.1",
+      "commit": "1d63742",
       "model": "Llama 3.1 8B, 4-bit, on MLX",
-      "seconds": 38.0,
+      "seconds": 48.1,
       "commands": [
         "onpar ui"
       ],
@@ -64,54 +64,54 @@
       ],
       "sped_up": [
         {
-          "from_s": 13.2,
-          "to_s": 16.7,
+          "from_s": 19.0,
+          "to_s": 23.5,
           "times": 6,
-          "real_seconds": 21.0
+          "real_seconds": 27.1
         },
         {
-          "from_s": 24.3,
-          "to_s": 27.8,
+          "from_s": 31.7,
+          "to_s": 36.1,
           "times": 6,
-          "real_seconds": 21.1
+          "real_seconds": 26.2
         }
       ],
       "facts": {
-        "load_per_core_before": 0.65,
+        "load_per_core_before": 3.7,
         "timings": [
           {
             "predicted_tok_s": 86.5938827519004,
-            "seen_tok_s": 50.4523446785743,
+            "seen_tok_s": 25.014392508389314,
             "usable": false,
             "samples": 5,
-            "first_token_ms": 86
+            "first_token_ms": 124
           },
           {
             "predicted_tok_s": 86.5938827519004,
-            "seen_tok_s": 49.82078166345451,
+            "seen_tok_s": 26.832282177372814,
             "usable": false,
             "samples": 5,
-            "first_token_ms": 87
+            "first_token_ms": 198
           }
         ]
       },
       "bytes": {
-        "mp4": 1663402,
-        "webm": 1294293,
-        "gif": 1171114,
-        "jpg": 124732
+        "mp4": 1918966,
+        "webm": 1659255,
+        "gif": 1719473,
+        "jpg": 140474
       }
     },
     {
       "name": "app-use",
       "title": "Send it a prompt",
       "about": "The model answers on the test bench as you watch. Each reply shows how long the first word took and how fast the rest came.",
-      "date": "2026-12-25",
+      "date": "2026-12-26",
       "hardware": "Apple M4 Max, 128 GB",
-      "onpar": "1.8.0",
-      "commit": "8ac50c8 with local changes",
+      "onpar": "1.9.1",
+      "commit": "1d63742",
       "model": "Llama 3.1 8B, 4-bit, on MLX",
-      "seconds": 26.2,
+      "seconds": 28.1,
       "commands": [
         "onpar ui"
       ],
@@ -121,22 +121,22 @@
       "sped_up": [],
       "facts": {},
       "bytes": {
-        "mp4": 892855,
-        "webm": 983339,
-        "gif": 718756,
-        "jpg": 156247
+        "mp4": 1020523,
+        "webm": 956710,
+        "gif": 764342,
+        "jpg": 154657
       }
     },
     {
       "name": "fit-explain",
       "title": "See the arithmetic",
       "about": "onpar lists what fits this computer, then opens one model and shows every sum behind its memory and speed estimate.",
-      "date": "2026-12-25",
+      "date": "2026-12-26",
       "hardware": "Apple M4 Max, 128 GB",
       "onpar": "1.9.1",
-      "commit": "f5b2ee1",
+      "commit": "1d63742",
       "model": "none was run",
-      "seconds": 26.0,
+      "seconds": 25.4,
       "commands": [
         "onpar fit --context 32k --concurrency 8 --quiet",
         "onpar fit --explain qwen3-30b-a3b --context 32k --concurrency 8"
@@ -145,36 +145,36 @@
       "sped_up": [],
       "facts": {},
       "bytes": {
-        "mp4": 827475,
-        "webm": 1256807,
-        "gif": 260673,
-        "jpg": 186196
+        "mp4": 820699,
+        "webm": 1020957,
+        "gif": 260912,
+        "jpg": 186102
       }
     },
     {
       "name": "prove",
       "title": "Test it against the paid model",
       "about": "197 test requests, answered earlier by gpt-4o-mini, are asked again of an open model running here. A script wrote 196 of them. The receipt says which kinds of work are proven and which are not.",
-      "date": "2026-12-25",
+      "date": "2026-12-26",
       "hardware": "Apple M4 Max, 128 GB",
       "onpar": "1.9.1",
-      "commit": "f5b2ee1",
+      "commit": "1d63742",
       "model": "Qwen3 30B-A3B, 8-bit, on llama.cpp, against recorded gpt-4o-mini replies",
-      "seconds": 45.4,
+      "seconds": 45.2,
       "commands": [
         "onpar distill --capture ~/.onpar/captures.log --out evalset.json",
-        "onpar prove evalset.json --candidate-endpoint http://127.0.0.1:54542/v1 --candidate qwen3-30b-a3b --candidate-model Qwen/Qwen3-30B-A3B-GGUF:Q8_0 --incumbent gpt-4o-mini --collect-workers 4 --out receipt.json",
+        "onpar prove evalset.json --candidate-endpoint http://127.0.0.1:64229/v1 --candidate qwen3-30b-a3b --candidate-model Qwen/Qwen3-30B-A3B-GGUF:Q8_0 --incumbent gpt-4o-mini --collect-workers 4 --out receipt.json",
         "onpar receipt receipt.json"
       ],
       "before_recording": [
-        "served first, in another terminal: onpar run qwen3-30b-a3b --structured-output --port 54542"
+        "served first, in another terminal: onpar run qwen3-30b-a3b --structured-output --port 64229"
       ],
       "sped_up": [
         {
-          "from_s": 15.4,
-          "to_s": 27.8,
+          "from_s": 15.2,
+          "to_s": 27.6,
           "times": 12,
-          "real_seconds": 149.2
+          "real_seconds": 149.1
         }
       ],
       "facts": {
@@ -184,10 +184,10 @@
         "unproven_tasks": 6
       },
       "bytes": {
-        "mp4": 1234831,
-        "webm": 1867142,
-        "gif": 556823,
-        "jpg": 255780
+        "mp4": 1238546,
+        "webm": 1854180,
+        "gif": 558179,
+        "jpg": 255742
       }
     }
   ]

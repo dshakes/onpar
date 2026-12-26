@@ -1,33 +1,33 @@
 # Send it a prompt
-# recorded 2026-12-25 on Apple M4 Max, 128 GB · onpar 1.8.0 · commit 8ac50c8 with local changes · 26.2 s
+# recorded 2026-12-26 on Apple M4 Max, 128 GB · onpar 1.9.1 · commit 1d63742 · 28.1 s
 # before recording: Llama 3.1 8B was started in the app before the recording began
 
 [  1.9 s] click: Use
-[  3.9 s] click: the prompt box
-[  4.0 s] type: Explain in three sentences why a small business might run AI on its own computer.
-[  8.8 s] click: Send
-[ 16.1 s] on screen:
+[  4.1 s] click: the prompt box
+[  4.2 s] type: Explain in three sentences why a small business might run AI on its own computer.
+[  9.6 s] click: Send
+[ 17.2 s] on screen:
           You
           Explain in three sentences why a small business might run AI on its own computer.
           Llama 3.1 8B
           A small business might run AI on its own computer to maintain control over sensitive data, such as customer information or proprietary business processes, which may not be suitable for cloud-based AI services. Additionally, running AI locally can provide faster processing times and more reliable performance, especially for tasks that require real-time decision-making or high-speed data processing. This approach also allows the business to customize and fine-tune AI models to meet specific needs, without relying on external cloud services.
           First token after
-          144 ms
+          198 ms
           Speed
-          53.3 tokens/s
+          43.8 tokens/s
           One reply
           Length
           94 tokens
-[ 17.1 s] click: the prompt box
-[ 17.2 s] type: Now say it in one sentence, for a shop owner.
-[ 19.9 s] click: Send
-[ 26.2 s] on screen:
+[ 18.4 s] click: the prompt box
+[ 18.6 s] type: Now say it in one sentence, for a shop owner.
+[ 21.5 s] click: Send
+[ 28.1 s] on screen:
           Llama 3.1 8B
           Running AI on your own computer allows you to keep sensitive customer data private, control how AI decisions are made, and potentially improve performance and decision-making speed for your business.
           First token after
           146 ms
           Speed
-          83.6 tokens/s
+          74.3 tokens/s
           One reply
           Length
           35 tokens

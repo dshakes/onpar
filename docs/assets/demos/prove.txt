@@ -1,10 +1,10 @@
 # Test it against the paid model
-# recorded 2026-12-25 on Apple M4 Max, 128 GB · onpar 1.9.1 · commit f5b2ee1 · 45.4 s
-# before recording: served first, in another terminal: onpar run qwen3-30b-a3b --structured-output --port 54542
-# waiting sped up x12: 149.2 s of real time
+# recorded 2026-12-26 on Apple M4 Max, 128 GB · onpar 1.9.1 · commit 1d63742 · 45.2 s
+# before recording: served first, in another terminal: onpar run qwen3-30b-a3b --structured-output --port 64229
+# waiting sped up x12: 149.1 s of real time
 
 $ onpar distill --capture ~/.onpar/captures.log --out evalset.json
-  ◐ onpar distill · turn a capture log into an eval set
+  ≡ onpar distill · turn a capture log into an eval set
 
   197 captures  →  7 task shapes  →  197 eval items
 
@@ -38,14 +38,14 @@ l-call parser for the model, so calls come back as calls rather than text; --str
 $ clear
 
 
-$ onpar prove evalset.json --candidate-endpoint http://127.0.0.1:54542/v1 --candidate qwen3-30b-a3b --candidat
+$ onpar prove evalset.json --candidate-endpoint http://127.0.0.1:64229/v1 --candidate qwen3-30b-a3b --candidat
 e-model Qwen/Qwen3-30B-A3B-GGUF:Q8_0 --incumbent gpt-4o-mini --collect-workers 4 --out receipt.json
-  ◐ onpar prove · run the eval suite and print the verdict
+  ≡ onpar prove · run the eval suite and print the verdict
   ████████████████████ candidate: 197/197 replies
 
   COLLECTED
-  candidate 197/197 replies · http://127.0.0.1:54542/v1 · served: Qwen/Qwen3-30B-A3B-GGUF:Q8_0 · 148.97s · 5,1
-26 completion tokens
+  candidate 197/197 replies · http://127.0.0.1:64229/v1 · served: Qwen/Qwen3-30B-A3B-GGUF:Q8_0 · 149.37s · 5,1
+19 completion tokens
 
                                                         share         qwen3-30b-a3b  gpt-4o-mini (incumbent)
 ────────────────────────────────────────────────────────────────────────────────────────────────────────────
@@ -114,7 +114,7 @@ $ clear
 
 
 $ onpar receipt receipt.json
-  ◐ onpar receipt · render or verify a migration receipt
+  ≡ onpar receipt · render or verify a migration receipt
 
 Migration receipt · gpt-4o-mini → qwen3-30b-a3b
 issued 2026-12-25 · eval set da030c9c5fb9 · digest 0f29ef011afd

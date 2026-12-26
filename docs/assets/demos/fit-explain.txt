@@ -1,8 +1,8 @@
 # See the arithmetic
-# recorded 2026-12-25 on Apple M4 Max, 128 GB · onpar 1.9.1 · commit f5b2ee1 · 26.0 s
+# recorded 2026-12-26 on Apple M4 Max, 128 GB · onpar 1.9.1 · commit 1d63742 · 25.4 s
 
 $ onpar fit --context 32k --concurrency 8 --quiet
-  ◐ onpar fit · what runs on this machine
+  ≡ onpar fit · what runs on this machine
 
   M4 Max · 16 cores · 128 GB · 546 GB/s
   usable for inference: 96 GB
@@ -43,7 +43,7 @@ $ clear
 
 
 $ onpar fit --explain qwen3-30b-a3b --context 32k --concurrency 8
-  ◐ onpar fit · what runs on this machine
+  ≡ onpar fit · what runs on this machine
 
 Qwen3 30B-A3B (MoE) @ q8, 32,768 ctx, concurrency 8
 

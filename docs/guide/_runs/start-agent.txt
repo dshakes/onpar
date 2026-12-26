@@ -1,6 +1,7 @@
 $ onpar
 
-  ◐ onpar
+
+  ≡ onpar
 
   This computer: M4 Max, 128 GB of memory. AI models can use about 96 GB of it.
   21 of the 28 models onpar knows fit here. Nothing you type leaves it.
@@ -44,7 +45,6 @@ $ onpar
     · conversations of about 24,000 words.
   To change it, pick “Change how many at once” below, or put it in the goal, like “20 at
   once” or “8k context”.
-  To start it you first need MLX: pip install mlx-lm
 
   What next?
 
@@ -81,7 +81,7 @@ $ onpar
 
   Make this change? [y/N] y
 
-  ✓ Added to Gemini CLI. The old file is ~/.gemini/settings.json.onpar-backup-20261225-183155.
+  ✓ Added to Gemini CLI. The old file is ~/.gemini/settings.json.onpar-backup-20261225-194137.
 
   Ask it: "Use onpar to plan a model for this machine."
 
@@ -100,4 +100,4 @@ $ onpar
   Nothing was started. Run `onpar` again any time.
 
 # A temporary home folder with .claude, .cursor and .gemini in it. No real settings file was touched.
-# recorded 2026-12-25 on M4 Max · 128 GB · onpar 1.9.1
+# recorded 2026-12-25 on M4 Max · 128 GB · onpar 1.10.0
