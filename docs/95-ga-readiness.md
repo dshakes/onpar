@@ -53,7 +53,7 @@ same checks after its tag:
 
 Also shipping: the app (`onpar ui`, `onpar desktop`), `onpar crew`, `onpar api` and
 `onpar measure --load`. The full list is in the
-[CLI reference](guide/reference/cli.md). `onpar-mcp` serves nineteen tools that read or plan.
+[CLI reference](guide/reference/cli.md). `onpar-mcp` serves twenty tools that read or plan.
 
 ---
 

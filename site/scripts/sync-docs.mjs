@@ -290,6 +290,8 @@ const llmsHead = [
 	'> Works out which open-weight LLM runs on your hardware, proves on your own traffic whether it can replace a closed model API, and migrates with a gate and a rollback. A command line, an MCP server, a desktop app and a Python library. Nothing is sent anywhere unless a command says so.',
 	'',
 	'Exit code 1 means the answer is no or something outside failed; 2 means the command was wrong. Speeds are estimates unless `onpar measure` printed them, and `?` means unknown. No tool moves production traffic: a person does.',
+	'',
+	'Agents, start here: if the `onpar_*` tools are connected, call `onpar_next` with what the person wants to build and do the one step it returns, or use the `get-started` prompt. If they are not, the person can add them with `onpar mcp install --client NAME`. Without tools, run `uvx onpar --json`.',
 ];
 const llmsPages = GUIDE_LABELS.flatMap(([sec, label]) => {
 	const files = guideIn(sec);

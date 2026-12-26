@@ -1450,6 +1450,97 @@ def agents(session: Session, body: dict[str, Any], send: Callable[[dict[str, Any
     start.play(text, session.hw, tell)
 
 
+#: One writer at a time: two windows could otherwise both read the file before either wrote.
+_ADDING = threading.Lock()
+
+
+def _agent_change(name: Any) -> tuple[Any, Any]:
+    """The client and what adding onpar would change. Local actions are never part of it.
+
+    Raises:
+        ValueError: not one of the clients onpar knows, or one with a file per project.
+        clients.Refused: its file cannot be edited safely.
+    """
+    from . import clients
+
+    if not isinstance(name, str):
+        raise ValueError(f"client must be a name, got {name!r:.40}")
+    c = clients.client(name)
+    if c.project:
+        # The app has no project. Its working folder is wherever it was opened from.
+        raise ValueError(
+            f"{c.title} keeps this in each project. In the project's folder, run: "
+            f"onpar mcp install --client {c.id}"
+        )
+    return c, clients.change(c, Path.home(), Path.cwd(), clients.server_command())
+
+
+def coding_agents() -> dict[str, Any]:
+    """The coding agents found here, and for each the exact change. Writes nothing."""
+    from . import clients
+
+    home, cwd = Path.home(), Path.cwd()
+    rows = []
+    for c in clients.detect(home, cwd):
+        if c.project:
+            continue
+        row = clients.state(c, home, cwd) | {
+            "diff": "",
+            "new_file": False,
+            "refused": "",
+            "paste": "",
+            "note": c.note,
+            "terminal": f"onpar mcp install --client {c.id}",
+        }
+        try:
+            _, ch = _agent_change(c.id)
+            row |= {"diff": ch.diff, "new_file": ch.before is None}
+        except clients.Refused as e:
+            row |= {
+                "refused": clients.tidy(e, home),
+                "paste": clients.block(c, clients.server_command()),
+            }
+        rows.append(row)
+    return {
+        "agents": rows,
+        "say": clients.SAY,
+        "others": [c.title for c in clients.CLIENTS if not c.project],
+        "list_command": "onpar mcp",
+    }
+
+
+def add_to_agent(body: dict[str, Any]) -> dict[str, Any]:
+    """Write one coding agent's file, if the change is still the one the person was shown.
+
+    Does what `onpar mcp install --client NAME` does (ADR-0035). The file is one of the
+    fixed set in `clients`; nothing in `body` can name another.
+    """
+    from . import clients
+
+    home = Path.home()
+    with _ADDING:
+        try:
+            c, ch = _agent_change(body.get("client"))
+            shown = {"file": clients.tidy(ch.path, home), "diff": ch.diff}
+            if not ch.needed:
+                return {"added": False, "file": shown["file"], "backup": None}
+            if (body.get("file"), body.get("diff")) != (shown["file"], shown["diff"]):
+                raise Conflict(
+                    "nothing was changed, because this is not the change you were shown",
+                    next_step="Look at the change again, then add it.",
+                    **shown,
+                )
+            backup = clients.write(ch)
+        except (clients.Refused, OSError) as e:
+            raise Conflict(
+                clients.tidy(e, home),
+                next_step=f"`onpar mcp install --client {body.get('client')} --print` shows what "
+                "to add by hand.",
+            ) from e
+    kept = clients.tidy(backup, home) if backup else None
+    return {"added": True, "file": shown["file"], "backup": kept}
+
+
 def _settings_path() -> Path:
     from .observe import state_dir
 

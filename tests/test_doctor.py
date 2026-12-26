@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import sys
 from pathlib import Path
 
 from onpar import cli, doctor
@@ -67,3 +68,27 @@ def test_catalog_with_an_id_shows_the_entry_instead_of_a_usage_error(capsys):
     assert cli.main(["catalog", "qwen3-30b-a3b", "--json"]) == 0
     assert json.loads(capsys.readouterr().out)["id"] == "qwen3-30b-a3b"
     assert cli.main(["catalog", "nope"]) == 1
+
+
+def test_doctor_reports_each_coding_agent_and_its_fix(tmp_path, monkeypatch, capsys):
+    monkeypatch.setenv("HOME", str(tmp_path))
+    monkeypatch.setenv("ONPAR_HOME", str(tmp_path / "state"))
+    monkeypatch.chdir(tmp_path)
+    here = {"command": sys.executable, "args": ["-m", "onpar.mcp", "--allow-local-actions"]}
+    for sign, entry in (
+        (".cursor/mcp.json", {"command": "/gone/onpar-mcp"}),
+        (".gemini/settings.json", here),
+        (".cline/data/settings/cline_mcp_settings.json", None),
+    ):
+        path = tmp_path / sign
+        path.parent.mkdir(parents=True)
+        path.write_text(json.dumps({"mcpServers": {"onpar": entry} if entry else {}}))
+    assert cli.main(["doctor", "--json"]) == 0, "another program's settings are not our failure"
+    doc = json.loads(capsys.readouterr().out)
+    rows = {c["name"]: c for c in doc["checks"] if c["stage"] == "agents"}
+    assert rows["Cursor"]["ok"] is False and "/gone/onpar-mcp" in rows["Cursor"]["detail"]
+    assert rows["Cursor"]["fix"] == "onpar mcp install --client cursor"
+    assert rows["Gemini CLI"]["ok"] and "may start and stop" in rows["Gemini CLI"]["detail"]
+    assert rows["Cline"]["ok"] is None and doc["blocking"] == []
+    assert cli.main(["doctor"]) == 0
+    assert "coding agents" in capsys.readouterr().out

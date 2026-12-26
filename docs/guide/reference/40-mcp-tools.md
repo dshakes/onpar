@@ -7,7 +7,7 @@ around them, is on [for agents](../agents/10-mcp.md). Inputs are optional unless
 marked required. Every tool also declares the shape of its result, which a client
 reads from `tools/list`.
 
-19 tools read or plan. 2 more change this machine, and a client sees
+20 tools read or plan. 2 more change this machine, and a client sees
 those only when the server was started with `--allow-local-actions`
 ([ADR-0034](../../adr/0034-an-agent-may-start-a-local-model-if-the-operator-says-so.md)).
 
@@ -148,6 +148,24 @@ Reads only. Stays on this machine.
 | `track` | `basics` or `intermediate` or `hardware` or `serving` or `hosting` or empty |  | Track to return. Omit (or '') for all lessons. 'basics' for anyone; 'intermediate' for engineers; 'hardware' for choosing a machine; 'serving' for choosing an engine and its settings; 'hosting' for deciding where it runs and how traffic cuts over. |
 | `lesson` | integer, at least 1 |  | 1-indexed lesson number within the track. |
 | `model` | string |  | catalogue model id to use as the example; defaults to the largest that fits this machine at 32k/1. |
+
+## onpar_next
+
+**Start here: the next step.** START HERE for someone new to onpar. Looks at this machine and returns the one next step towards a working, measured local model and a proof plan: what to tell the person, what to ask them, and the next tool with its arguments. Do that, then call this again. It starts, downloads and contacts nothing itself.
+
+Reads only. Stays on this machine.
+
+| Input | Type | Default | Meaning |
+|---|---|---|---|
+| `goal` | string |  | What the person wants to build, in their words. Empty the first time. |
+| `model` | string |  | Catalogue id, if the person chose another model. Empty: the planned one. |
+| `endpoint` | string |  | Where a model the person started answers, e.g. http://127.0.0.1:8000/v1. |
+| `provider` | string |  | Who they pay now, by id from onpar_providers. 'none' if nobody. |
+| `provider_model` | string |  | The model they pay for. |
+| `mtok_in` | number | `0.0` | Million input tokens a month. |
+| `mtok_out` | number |  | Million output tokens a month. |
+| `path` | string |  | Folder of the app to scan, inside the eval root. |
+| `start` | boolean | `True` | False to go on without starting a model. |
 
 ## onpar_crew
 

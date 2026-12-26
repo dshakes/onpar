@@ -21,7 +21,7 @@ def box(tmp_path, monkeypatch):
     for v in ("CODEX_HOME", "COPILOT_HOME", "XDG_CONFIG_HOME", "APPDATA"):
         monkeypatch.delenv(v, raising=False)
     monkeypatch.chdir(cwd)
-    monkeypatch.setattr(clients.shutil, "which", lambda name: "/opt/bin/onpar-mcp")
+    monkeypatch.setattr(clients.shutil, "which", lambda name, path=None: "/opt/bin/onpar-mcp")
     return home, cwd
 
 
@@ -146,3 +146,23 @@ def test_a_link_is_followed_inside_home_and_refused_outside_it(box, tmp_path, na
     path.symlink_to(dotfiles)
     assert cli.main(["mcp", "install", "--client", name]) == 0
     assert path.is_symlink() and "onpar" in dotfiles.read_text()
+
+
+def test_the_copy_uvx_runs_is_not_written_down(monkeypatch):
+    """uv empties its cache; a path into it would work today and be gone next month."""
+    for found, first in (
+        ("/x/.cache/uv/archive-v0/abc/bin/onpar-mcp", "uvx"),
+        ("/opt/bin/onpar-mcp", "/opt/bin/onpar-mcp"),
+    ):
+        monkeypatch.setattr(clients.shutil, "which", lambda name, found=found: found)
+        assert clients.server_command()[0] == first
+
+
+@pytest.mark.parametrize("entry", ["x", {}, {"command": 7}, {"command": "a", "args": 3}, []])
+def test_an_entry_of_any_shape_has_a_state(box, entry):
+    home, cwd = box
+    path = clients.client("cursor").file(home, cwd)
+    path.parent.mkdir(parents=True)
+    path.write_text(json.dumps({"mcpServers": {"onpar": entry, "other": {"env": {"T": "s3cret"}}}}))
+    got = clients.state(clients.client("cursor"), home, cwd)
+    assert got["state"] in ("added", "broken") and "s3cret" not in json.dumps(got)

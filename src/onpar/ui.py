@@ -232,6 +232,7 @@ SESSION_ROUTES: dict[str, Callable[[Workbench, dict[str, str]], Any]] = {
     "/api/cost": lambda w, q: app.cost(q, w.session.hw),
     "/api/proof": lambda w, q: app.proof(),
     "/api/posture": lambda w, q: w.posture(),
+    "/api/coding-agents": lambda w, q: app.coding_agents(),
 }
 
 #: Everything that changes something. POST and JSON only. Each does what the
@@ -246,6 +247,7 @@ ACTIONS: dict[str, Callable[[Workbench, dict[str, Any]], Any]] = {
     "/api/revert": lambda w, b: w.session.revert(),
     "/api/gateway": lambda w, b: app.gateway(w.session, b),
     "/api/wording": lambda w, b: app.set_technical(b),
+    "/api/coding-agents/add": lambda w, b: app.add_to_agent(b),
 }
 
 #: The actions that answer with a stream, one JSON object a line. The agents' is a

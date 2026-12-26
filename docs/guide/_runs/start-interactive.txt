@@ -47,15 +47,16 @@ $ onpar
 
   What next?
 
-    1  Start Qwen3.5 122B-A10B       shows the download size first
-    2  Start Qwen3 30B-A3B instead   already on this computer, nothing to download
-    3  Open the app                  the same thing with buttons, in your browser
-    4  Learn how this works          short lessons, using this computer's numbers
-    5  Change how many at once       planned for 4
-    6  Show me the working           the arithmetic and the exact command
-    7  Quit                          nothing has been started
+    1  Start Qwen3.5 122B-A10B                                 shows the download size first
+    2  Start Qwen3 30B-A3B instead                             already on this computer, nothing to download
+    3  Open the app                                            the same thing with buttons, in your browser
+    4  Learn how this works                                    short lessons, using this computer's numbers
+    5  Use onpar from Claude Code, Claude Desktop or another   found here; shows the change first
+    6  Change how many at once                                 planned for 4
+    7  Show me the working                                     the arithmetic and the exact command
+    8  Quit                                                    nothing has been started
 
-  › 6
+  › 7
 
   Qwen3.5 122B-A10B (MoE) @ q4, 32,768 ctx, concurrency 4
 
@@ -82,14 +83,15 @@ $ onpar
 
   What next?
 
-    1  Start Qwen3.5 122B-A10B       shows the download size first
-    2  Start Qwen3 30B-A3B instead   already on this computer, nothing to download
-    3  Open the app                  the same thing with buttons, in your browser
-    4  Learn how this works          short lessons, using this computer's numbers
-    5  Change how many at once       planned for 4
-    6  Show me the working           the arithmetic and the exact command
-    7  Quit                          nothing has been started
+    1  Start Qwen3.5 122B-A10B                                 shows the download size first
+    2  Start Qwen3 30B-A3B instead                             already on this computer, nothing to download
+    3  Open the app                                            the same thing with buttons, in your browser
+    4  Learn how this works                                    short lessons, using this computer's numbers
+    5  Use onpar from Claude Code, Claude Desktop or another   found here; shows the change first
+    6  Change how many at once                                 planned for 4
+    7  Show me the working                                     the arithmetic and the exact command
+    8  Quit                                                    nothing has been started
 
-  › 7
+  › 8
 
-# recorded 2026-12-25 on M4 Max · 128 GB · onpar 1.9.1
+# recorded 2026-12-25 on M4 Max · 128 GB · onpar 1.10.0

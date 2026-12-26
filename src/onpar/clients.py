@@ -36,11 +36,57 @@ from typing import Any
 
 from .atomicio import atomic_write
 
-__all__ = ["CLIENTS", "Client", "Refused", "change", "detect", "server_command", "write"]
+__all__ = [
+    "CLIENTS",
+    "SAY",
+    "Client",
+    "Refused",
+    "change",
+    "detect",
+    "driven_by",
+    "server_command",
+    "state",
+    "write",
+]
 
 NAME = "onpar"
 #: The day the documentation behind every row below was read.
 CHECKED = "2026-12-25"
+
+
+#: What to say to the agent once onpar is in it. The terminal, the app, the site and the
+#: skill all give this one sentence.
+SAY = "Use onpar to plan a model for this machine."
+#: What the server is started with when it may start and stop a model.
+ACTIONS_FLAG = "--allow-local-actions"
+
+#: (variable, agent). An agent sets it for the commands it runs, and not for a person
+#: typing in a terminal. CLAUDE_CODE_CHILD_SESSION: https://code.claude.com/docs/en/env-vars.
+#: GEMINI_CLI: https://github.com/google-gemini/gemini-cli/blob/main/docs/tools/shell.md.
+#: The rest: https://github.com/vercel/vercel/tree/main/packages/detect-agent. All read on
+#: `CHECKED`. CURSOR_TRACE_ID is left out: Cursor's own terminal sets it for its person.
+AGENT_VARIABLES = (
+    ("CLAUDE_CODE_CHILD_SESSION", "Claude Code"),
+    ("GEMINI_CLI", "Gemini CLI"),
+    ("CURSOR_AGENT", "Cursor"),
+    ("CODEX_THREAD_ID", "Codex"),
+    ("CODEX_SANDBOX", "Codex"),
+    ("CODEX_CI", "Codex"),
+    ("OPENCODE", "OpenCode"),
+    ("COPILOT_CLI", "GitHub Copilot"),
+)
+
+
+def driven_by(*, terminal: bool) -> str:
+    """The agent running this command, or an empty string.
+
+    `terminal` says whether a person could be typing. Claude Code also sets CLAUDECODE in
+    an editor's terminal, where one is, so alone it counts only without a terminal.
+    """
+    for variable, name in AGENT_VARIABLES:
+        if os.environ.get(variable):
+            return name
+    return "Claude Code" if os.environ.get("CLAUDECODE") and not terminal else ""
 
 
 class Refused(RuntimeError):  # noqa: N818 - a refusal, not a failure
@@ -244,11 +290,14 @@ def server_command(*, local_actions: bool = False) -> list[str]:
     """What the client should start.
 
     An absolute path when there is one: an app opened from the desktop does not have the
-    terminal's PATH. Otherwise `uvx`, which needs nothing installed first.
+    terminal's PATH. Otherwise `uvx`, which needs nothing installed first. That includes
+    onpar itself being run by `uvx`: its copy is in uv's cache, which uv empties.
     """
     found = shutil.which("onpar-mcp")
+    if found and any(part.startswith("archive-v") for part in Path(found).resolve().parts):
+        found = None
     command = [found] if found else ["uvx", "--from", "onpar", "onpar-mcp"]
-    return command + (["--allow-local-actions"] if local_actions else [])
+    return command + ([ACTIONS_FLAG] if local_actions else [])
 
 
 def detect(home: Path, cwd: Path) -> list[Client]:
@@ -403,6 +452,11 @@ def _nested(c: Client, entry: Any) -> str:
     return json.dumps(doc, indent=2, ensure_ascii=False)
 
 
+def block(c: Client, command: list[str]) -> str:
+    """The entry to paste, for a file onpar will not edit."""
+    return _nested(c, c.entry(command))
+
+
 def _diff(c: Client, old: Any, new: Any) -> str:
     """Our entry before and after. Nothing else in the file is shown."""
     a, b = (_nested(c, _masked(x)).splitlines() if x is not None else [] for x in (old, new))
@@ -495,9 +549,53 @@ def write(ch: Change) -> Path | None:
     return backup
 
 
+def state(c: Client, home: Path, cwd: Path) -> dict[str, Any]:
+    """Whether onpar is in `c`'s file, and whether what it starts is still there.
+
+    `state` is `absent`, `added`, `broken` (the program it names is gone) or `unreadable`.
+    Changes nothing, and returns nothing else from the file.
+    """
+    path = c.file(home, cwd)
+    out: dict[str, Any] = {
+        "client": c.id,
+        "name": c.title,
+        "file": tidy(path, home),
+        "state": "absent",
+        "command": "",
+        "local_actions": False,
+        "why": "",
+    }
+    try:
+        text = path.read_text(encoding="utf-8") if path.exists() else ""
+        entry = _servers(_parse(text, c, path), c, path, make=False).get(NAME)
+    except (Refused, OSError, UnicodeDecodeError) as e:
+        return out | {"state": "unreadable", "why": tidy(e, home)}
+    if entry is None:
+        return out
+    entry = entry if isinstance(entry, dict) else {}
+    command, args = entry.get("command"), entry.get("args")
+    argv = (
+        command if isinstance(command, list) else [command, *(args if type(args) is list else [])]
+    )
+    if not argv or not all(isinstance(a, str) and a for a in argv):
+        return out | {"state": "broken", "why": "its onpar entry names no command"}
+    out |= {"command": argv[0], "local_actions": ACTIONS_FLAG in argv}
+    # An app opened from the desktop has a short PATH, so look where installers put things.
+    usual = [home / ".local/bin", home / ".cargo/bin", "/opt/homebrew/bin", "/usr/local/bin"]
+    near = os.pathsep.join([os.environ.get("PATH", os.defpath), *map(str, usual)])
+    if shutil.which(argv[0], path=near) is None:
+        return out | {"state": "broken", "why": f"{tidy(argv[0], home)} is not on this machine"}
+    return out | {"state": "added"}
+
+
 # --------------------------------------------------------------------------- #
 # The command
 # --------------------------------------------------------------------------- #
+
+
+def tidy(value: object, home: Path) -> str:
+    """`value` with the home directory shortened to `~`."""
+    return str(value).replace(str(home), "~")
 
 
 def own_command(c: Client, command: list[str]) -> str:
@@ -526,9 +624,6 @@ def run(
     chosen = [client(name)] if name else detect(home, cwd)
     writing = bool(name) and not print_only
 
-    def tidy(value: object) -> str:
-        return str(value).replace(str(home), "~")
-
     say("")
     if not chosen:
         say("  No coding agent onpar knows was found here. Name one with --client:")
@@ -541,19 +636,19 @@ def run(
             ch = change(c, home, cwd, command)
             if not ch.needed:
                 state = "already installed" if command else "not installed"
-                say(f"    {tidy(ch.path)}\n    {state}; nothing to do\n")
+                say(f"    {tidy(ch.path, home)}\n    {state}; nothing to do\n")
                 continue
-            say(f"    {tidy(ch.path)}{'' if ch.before is not None else '  (new file)'}")
+            say(f"    {tidy(ch.path, home)}{'' if ch.before is not None else '  (new file)'}")
             for line in ch.diff.splitlines():
                 say(f"      {line}")  # exact: a "~" in one of these files is not expanded
             if writing:
                 backup = write(ch)
-                say(f"    written{f'; the old file is {tidy(backup)}' if backup else ''}")
+                say(f"    written{f'; the old file is {tidy(backup, home)}' if backup else ''}")
         except Refused as e:
-            say(f"    not changed: {tidy(e)}.")
+            say(f"    not changed: {tidy(e, home)}.")
             if command:
                 say("    To do it yourself, add this:\n")
-                for line in _nested(c, c.entry(command)).splitlines():
+                for line in block(c, command).splitlines():
                     say(f"      {line}")
             say("")
             code = 1
@@ -562,6 +657,8 @@ def run(
             say(f"    its own command: {own_command(c, command)}")
         if c.note:
             say(f"    note: {c.note}")
+        if command and writing:
+            say(f'    now ask it: "{SAY}"')
         say("")
     if not writing:
         verb = "add" if command else "remove"
@@ -588,7 +685,9 @@ def demo() -> None:
             )
             path.write_text(theirs, encoding="utf-8")
             first = change(c, home, home, command)
+            assert state(c, home, home)["state"] == "absent"
             assert first.needed and write(first), c.id
+            assert state(c, home, home)["state"] == "broken", "that program is not here"
             assert not change(c, home, home, command).needed, f"{c.id}: not idempotent"
             write(change(c, home, home, None))
             assert path.read_text(encoding="utf-8") == theirs, c.id

@@ -487,15 +487,15 @@ def terminal_page(title: str) -> str:
     ).decode()
     return f"""<!doctype html><meta charset=utf-8><style>
 @font-face{{font-family:GM;src:url(data:font/woff2;base64,{font});font-weight:100 900}}
-*{{box-sizing:border-box;margin:0}}body{{background:{DARK['bg']};height:100vh;overflow:hidden}}
-#w{{height:100vh;color:{DARK['ink']};font:500 20px/25px GM,Menlo,monospace;
+*{{box-sizing:border-box;margin:0}}body{{background:{DARK["bg"]};height:100vh;overflow:hidden}}
+#w{{height:100vh;color:{DARK["ink"]};font:500 20px/25px GM,Menlo,monospace;
 display:flex;flex-direction:column}}
-#b{{height:44px;flex:none;border-bottom:1px solid {DARK['line']};background:{DARK['surface']};
-color:{DARK['ink2']};font-size:15px;line-height:44px;padding:0 60px;
+#b{{height:44px;flex:none;border-bottom:1px solid {DARK["line"]};background:{DARK["surface"]};
+color:{DARK["ink2"]};font-size:15px;line-height:44px;padding:0 60px;
 display:flex;justify-content:space-between}}
 #t{{padding:9px 60px;white-space:pre}}#t div{{height:25px}}
 .c{{display:inline-block;width:1ch;height:25px;vertical-align:top;overflow:visible}}
-#x{{color:{DARK['bg']};background:{DARK['amber']};border-radius:6px;padding:0 12px;
+#x{{color:{DARK["bg"]};background:{DARK["amber"]};border-radius:6px;padding:0 12px;
 line-height:28px;margin:8px 0;font-weight:700;visibility:hidden}}</style>
 <div id=w><div id=b><span>{escape(title)}</span><span id=x></span></div><div id=t></div></div>"""
 
@@ -1152,7 +1152,9 @@ def prepare() -> dict[str, str]:
         packages = ["-e", ".", "./onpar-py", "./onpar-gateway"]
         subprocess.run(["uv", "pip", "install", "-q", python, *packages],
                        check=True, cwd=ROOT, env=env)  # fmt: skip
-    clean = {k: v for k, v in os.environ.items() if not k.startswith(("ONPAR_", "HF_"))}
+    # A film shows what a person sees, so the recorder must not look like a coding agent.
+    agent = ("CLAUDE", "GEMINI_CLI", "CURSOR_AGENT", "CODEX_", "OPENCODE", "COPILOT_CLI")
+    clean = {k: v for k, v in os.environ.items() if not k.startswith(("ONPAR_", "HF_", *agent))}
     clean.pop("NO_COLOR", None)
     return clean | {
         "PATH": f"{VENV / 'bin'}:{os.environ['PATH']}",

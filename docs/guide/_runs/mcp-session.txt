@@ -4,7 +4,7 @@
   capabilities ['prompts', 'resources', 'tools']
 
 > tools/list
-  19 tools
+  20 tools
   onpar_advise         reads, this machine only
   onpar_build          reads, this machine only
   onpar_catalog        reads, this machine only
@@ -18,6 +18,7 @@
   onpar_learn          reads, this machine only
   onpar_local_status   reads, this machine only
   onpar_measure        reads, this machine only
+  onpar_next           reads, this machine only
   onpar_prove          reads, this machine only
   onpar_providers      reads, this machine only
   onpar_receipt        reads, this machine only
@@ -28,6 +29,8 @@
 # Every tool, once
 > tools/call onpar_prove {"eval_set": "evalset.json", "candidate": "qwen3.5-9b", "incumbent": "gpt"}
   {"report": "REGRET — keep the incumbent for these:\n  rare-json  (25% of traffic)  0% [0–20] off par\n\n                                 codegen     … [marked as data]
+> tools/call onpar_next {"goal": "a chat assistant for 5 people"}
+  {"step": "size", "steps": [{"step": "goal", "state": "done"}, {"step": "plan", "state": "done"}, {"step": "size", "state": "now"}, {"step": "start", … [marked as data]
 > tools/call onpar_fit {"context": "8k"}
   {"hardware": {"kind": "apple", "name": "M4 Max", "total_bytes": 137438953472, "usable_bytes": 103079215104, "bandwidth_gbps": 546.0, "cores": 16, "de…
 > tools/call onpar_explain {"model_id": "qwen3.5-9b"}
@@ -43,11 +46,11 @@
 > tools/call onpar_receipt {"path": "receipt.json", "against": "receipt.json"}
   {"incumbent": "gpt", "candidate": "qwen3.5-9b", "issued": "2026-12-25", "bar": 0.9, "eval_set_digest": "f98971b89c8654a256b2a0bb66fc605f55627f1343e4c… [marked as data]
 > tools/call onpar_guard {"path": "receipt.json"}
-  {"receipt_digest": "bde1b9fb875c570afb07ed527a125b0830111f395acc89ebd403634cb291bf41", "still_holds": true, "action": "nothing — the receipt still ho… [marked as data]
+  {"receipt_digest": "24e0aabbd94786e7f813aa9621a7ff1eab119247218eada7dc9d58f5bc40ed00", "still_holds": true, "action": "nothing — the receipt still ho… [marked as data]
 > tools/call onpar_learn {"track": "basics", "lesson": 1}
   {"tracks": ["basics", "intermediate", "hardware", "serving", "hosting"], "lessons": [{"id": "basics.1", "track": "basics", "title": "What a model is …
 > tools/call onpar_crew {"goal": "a chat assistant for 5 people"}
-  {"schema": "onpar.crew/v1", "id": "20261225-150854-332855", "goal": "a chat assistant for 5 people", "verdict": "READY TO SERVE, NOT TO CUT OVER", "l…
+  {"schema": "onpar.crew/v1", "id": "20261225-183217-8d6877", "goal": "a chat assistant for 5 people", "verdict": "READY TO SERVE, NOT TO CUT OVER", "l…
 > tools/call onpar_guide {"goal": "a chat assistant for 5 people"}
   {"welcome": null, "steps": [{"role": "profiler", "state": "done", "plain": "You want a chat assistant for 5 people, with conversations of about 24,00…
 > tools/call onpar_weights {"model": "qwen3.5-9b"}
@@ -81,6 +84,8 @@ onpar_distill is not called here: it reads a capture log, and this folder has no
   onpar receipt — gpt → qwen3.5-9b, issued 2026-12-25 (942 characters)
 > prompts/get check-a-receipt-still-holds
   "Read the receipt below as a resource, then use onpar_guard to check whether it still holds.\n\nA receipt is …
+> prompts/get get-started
+  "Call onpar_next, do the one thing it says, and call it again until next_tool is null. Pass the goal below if…
 > prompts/get leave-a-closed-model
   "Call onpar_scan on the path below and list the calls by provider.\n\nThen stop and get evidence. A replaceme…
 > prompts/get plan-from-a-goal
@@ -100,5 +105,5 @@ client hangs up; server exits 0
 > initialize 1999-01-01
   server answers 2025-11-25
 > tools/list
-  19 tools
+  20 tools
 client hangs up; server exits 0

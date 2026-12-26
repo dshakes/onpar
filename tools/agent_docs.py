@@ -316,6 +316,16 @@ Without `--client` nothing is written. The file is backed up beside itself first
 other servers are left alone, and a file onpar cannot parse is not touched. Running it
 twice changes nothing.
 
+The app shows the same change with a button, on its Home page. `onpar` offers it after a
+plan ([recording](../_runs/start-agent.txt)). `onpar doctor` says which agents have onpar
+and whether it still works ([recording](../_runs/doctor-agents.txt)).
+
+Then tell your agent: *“{clients.SAY}”* It calls
+`onpar_next`, which gives it one step at a time: a plan, the size, a start if you allow
+it, a measured speed, the cost, and how to prove it on your own requests. Here are
+[three real runs](../_runs/agent-onboarding.txt). In a client that lists MCP prompts, pick
+`get-started`.
+
 ## What the agent can and cannot do
 
 By default every tool reads or plans. Add `--allow-local-actions` to the install
@@ -339,8 +349,8 @@ started, which can be a whole project or your home directory.
 install` writes its full path instead. File locations were read from each project's
 documentation on {clients.CHECKED}. The writer is tested in temporary folders. The
 server was driven by the MCP Inspector ([transcript](../_runs/mcp-inspector.txt)) and by a
-script that calls every tool ([transcript](../_runs/mcp-session.txt)), not from inside the
-agents below. Claude Code lists the entry onpar wrote, and stopped there at its own
+script that calls every tool ([transcript](../_runs/mcp-session.txt)), not from inside most
+of the agents below: only Claude Code and Gemini CLI have called it. Claude Code lists the entry onpar wrote, and stopped there at its own
 question about trusting the folder.
 
 {blocks}

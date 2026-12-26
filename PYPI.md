@@ -72,7 +72,7 @@ asking about a shape once it is shown to be failing.
   and skips nodes that cannot take a pod.
 
 Also here: a load benchmark (`onpar measure --load 1,4,16`), a job API with tokens
-and an audit log (`onpar api`), and `onpar-mcp`, which gives a coding agent nineteen
+and an audit log (`onpar api`), and `onpar-mcp`, which gives a coding agent twenty
 tools that read or plan. No tool can move traffic. `onpar mcp install --client NAME`
 adds it to twelve coding agents.
 
