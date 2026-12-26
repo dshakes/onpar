@@ -301,6 +301,8 @@ class ApiServer(ThreadingHTTPServer):
     """One process, many tenants. State is on disk; this holds only what is in flight."""
 
     daemon_threads = True
+    #: On Windows SO_REUSEADDR lets a second program bind a port already in use.
+    allow_reuse_address = os.name != "nt"
 
     def __init__(
         self,
@@ -981,7 +983,9 @@ def demo() -> None:
             for i in range(150):
                 d = Path(tmp) / "beta" / "crew" / f"20260101-000000-{i:06x}"
                 d.mkdir(parents=True)
-                (d / "events.jsonl").write_text(crew.Event(0, "conductor", "goal", "g").to_json())
+                (d / "events.jsonl").write_text(
+                    crew.Event(0, "conductor", "goal", "g").to_json(), encoding="utf-8"
+                )
             listed = json.loads(call("GET", "/v1/runs", view)[1])
             assert len(listed["runs"]) == MAX_LISTED_RUNS and listed["truncated"]
 
@@ -998,7 +1002,7 @@ def demo() -> None:
             for _ in range(taken):
                 srv._slots.release()
 
-            log = srv.audit_path.read_text()
+            log = srv.audit_path.read_text(encoding="utf-8")
             assert op not in log and view not in log and "chat for my team" not in log
         finally:
             srv.shutdown()

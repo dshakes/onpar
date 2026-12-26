@@ -451,7 +451,7 @@ def _all_states(path: Path | None = None) -> dict:
     default cache root, which is the only cache it could have meant.
     """
     try:
-        raw = json.loads(state_path(path).read_text())
+        raw = json.loads(state_path(path).read_text(encoding="utf-8"))
     except (OSError, json.JSONDecodeError):
         return {}
     if not isinstance(raw, dict):

@@ -19,7 +19,7 @@ def _detect_version() -> str:
 
     pyproject = Path(__file__).resolve().parents[2] / "pyproject.toml"
     try:
-        m = re.search(r'^version\s*=\s*"([^"]+)"', pyproject.read_text(), re.M)
+        m = re.search(r'^version\s*=\s*"([^"]+)"', pyproject.read_text(encoding="utf-8"), re.M)
     except OSError:
         return "unknown"
     return m.group(1) if m else "unknown"

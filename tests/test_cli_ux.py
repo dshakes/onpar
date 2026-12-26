@@ -22,6 +22,7 @@ from onpar.prove.stats import wilson
 def _home(tmp_path, monkeypatch):
     """Never touch the real ~/.onpar."""
     monkeypatch.setenv("HOME", str(tmp_path))
+    monkeypatch.setenv("USERPROFILE", str(tmp_path))  # home, on Windows
     monkeypatch.setenv("NO_COLOR", "1")
 
 

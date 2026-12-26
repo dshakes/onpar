@@ -72,6 +72,7 @@ def test_catalog_with_an_id_shows_the_entry_instead_of_a_usage_error(capsys):
 
 def test_doctor_reports_each_coding_agent_and_its_fix(tmp_path, monkeypatch, capsys):
     monkeypatch.setenv("HOME", str(tmp_path))
+    monkeypatch.setenv("USERPROFILE", str(tmp_path))  # home, on Windows
     monkeypatch.setenv("ONPAR_HOME", str(tmp_path / "state"))
     monkeypatch.chdir(tmp_path)
     here = {"command": sys.executable, "args": ["-m", "onpar.mcp", "--allow-local-actions"]}

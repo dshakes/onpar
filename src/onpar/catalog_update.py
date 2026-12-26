@@ -563,7 +563,7 @@ def apply_proposals(proposals: list[Proposal], path: Path | None = None) -> int:
     from .catalog import CATALOG_PATH
 
     target = path or CATALOG_PATH
-    raw = json.loads(target.read_text())
+    raw = json.loads(target.read_text(encoding="utf-8"))
     by_id = {m["id"]: m for m in raw["models"]}
 
     updated = 0
@@ -755,10 +755,10 @@ def demo() -> None:
         tmp = Path(d) / "models.json"
         from .catalog import CATALOG_PATH
 
-        tmp.write_text(CATALOG_PATH.read_text())
+        tmp.write_text(CATALOG_PATH.read_text(encoding="utf-8"), encoding="utf-8")
         n = apply_proposals([p], path=tmp)
         assert n == 1
-        after = {m["id"]: m for m in json.loads(tmp.read_text())["models"]}
+        after = {m["id"]: m for m in json.loads(tmp.read_text(encoding="utf-8"))["models"]}
         assert after["qwen3-32b"]["kv_heads"] == 4, "the change must land"
         assert apply_proposals([failed], path=tmp) == 0, "failed proposals write nothing"
 

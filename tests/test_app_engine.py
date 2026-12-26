@@ -23,6 +23,7 @@ from pathlib import Path
 
 import pytest
 
+from conftest import needs_engine_start
 from onpar import app, engines, launch
 from onpar.hardware import Hardware
 
@@ -152,6 +153,7 @@ def _settled(s: app.Session, seconds: float = 40) -> dict:
 # --- start and stop ----------------------------------------------------------------
 
 
+@needs_engine_start
 def test_start_ready_stop(session, env, monkeypatch):
     monkeypatch.setenv("FAKE_LOADS_FOR", "0.5")
     now = session.deploy(WANTS)
@@ -169,6 +171,7 @@ def test_start_ready_stop(session, env, monkeypatch):
     assert session.stop()["state"] == "stopped", "stopping twice is not an error"
 
 
+@needs_engine_start
 def test_only_one_model_at_a_time(session):
     session.deploy(WANTS)
     with pytest.raises(app.Conflict, match="stop it first"):
@@ -178,6 +181,7 @@ def test_only_one_model_at_a_time(session):
         session.deploy(WANTS)
 
 
+@needs_engine_start
 def test_an_engine_that_dies_is_failed_with_its_own_last_words(session, monkeypatch):
     monkeypatch.setenv("FAKE_DIES", "1")
     session.deploy(WANTS)
@@ -189,6 +193,7 @@ def test_an_engine_that_dies_is_failed_with_its_own_last_words(session, monkeypa
     assert _until(session, "ready")["error"] == "", "a failure must not block the next start"
 
 
+@needs_engine_start
 def test_an_engine_that_dies_later_is_noticed(session, env):
     session.deploy(WANTS)
     _until(session, "ready")
@@ -203,6 +208,7 @@ def test_an_engine_that_dies_later_is_noticed(session, env):
             os.kill(int(pid), signal.SIGKILL)  # the orphan this test made
 
 
+@needs_engine_start
 def test_stopping_while_it_loads(session, env, monkeypatch):
     monkeypatch.setenv("FAKE_LOADS_FOR", "60")
     session.deploy(WANTS)
@@ -220,7 +226,8 @@ def test_nothing_starts_after_close(session):
         session.deploy(WANTS)
 
 
-def test_what_the_cli_refuses_the_app_refuses_in_the_same_words(env):
+def test_what_the_cli_refuses_the_app_refuses_in_the_same_words(env, monkeypatch):
+    monkeypatch.setattr(launch, "CAN_START", True)  # refused before anything starts
     small = app.Session(Hardware("apple", "Air", 16 * GB, 12 * GB, 100.0, 8))
     refused = launch.plan("llama-3.3-70b", hw=small.hw)
     with pytest.raises(app.Conflict) as e:
@@ -238,6 +245,7 @@ def _ask(s: app.Session, text: str) -> list[dict]:
     return out
 
 
+@needs_engine_start
 def test_a_reply_streams_as_it_was_written_and_is_timed(session):
     with pytest.raises(app.Conflict, match="no model is running"):
         _ask(session, "hi")
@@ -260,6 +268,7 @@ def test_a_malformed_conversation_is_refused(session, messages):
         session.chat({"messages": messages}, lambda e: None)
 
 
+@needs_engine_start
 def test_the_bench_and_a_measurement_do_not_overlap(session):
     session.deploy(WANTS)
     _until(session, "ready")
@@ -285,6 +294,7 @@ def _measured(s: app.Session, **wants) -> dict:
     return _until(s, "ready")
 
 
+@needs_engine_start
 def test_a_measurement_sits_beside_the_estimate_it_tests(session):
     m = _measured(session)["measurement"]
     assert len(m["samples"]) == 5 and m["median_tokens_per_sec"] > 0
@@ -294,6 +304,7 @@ def test_a_measurement_sits_beside_the_estimate_it_tests(session):
     assert m["measured"] is not bool(m["refused"])
 
 
+@needs_engine_start
 def test_try_then_keep_and_try_then_undo(session):
     _measured(session)
     rows = {r["id"]: r for r in session.suggestions()["suggestions"]}
@@ -318,6 +329,7 @@ def test_try_then_keep_and_try_then_undo(session):
     assert now["trial"] is None and now["quant"] == "q8" and now["state"] == "ready"
 
 
+@needs_engine_start
 def test_only_a_suggested_change_can_be_tried_and_only_after_measuring(session):
     session.deploy(WANTS)
     _until(session, "ready")
@@ -330,6 +342,7 @@ def test_only_a_suggested_change_can_be_tried_and_only_after_measuring(session):
             session.try_change({"change": change})
 
 
+@needs_engine_start
 def test_a_change_that_will_not_start_puts_the_old_one_back(session, monkeypatch):
     wide = 128 * 1024
     _measured(session, context=wide)
@@ -364,6 +377,7 @@ def test_mlx_is_not_offered_a_context_change_it_has_no_flag_for(env):
 # --- home and the agent bar ---------------------------------------------------------
 
 
+@needs_engine_start
 def test_home_recommends_the_next_real_step(session):
     step = session.home()["next"]
     assert step["screen"] == "explore" and "None is downloaded" in step["why"], step
@@ -495,6 +509,7 @@ def _http(url: str, method: str, path: str, body: dict | None = None) -> tuple[i
         conn.close()
 
 
+@needs_engine_start
 @pytest.mark.parametrize("ending", ["eof", "sigterm", "eof while loading"])
 def test_the_shell_contract(env, ending):
     """One JSON line, then serve, then on the shell's exit leave no process behind."""

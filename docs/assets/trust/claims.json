@@ -153,6 +153,20 @@
       "limit": "Eleven commands and the app, on macOS. Starting a model already on disk was checked for MLX, llama.cpp and Ollama, not for vLLM or SGLang. The Linux method has not been run."
     },
     {
+      "claim": "onpar installs, sizes a model and answers an agent on Linux, macOS and Windows",
+      "where": [
+        "README"
+      ],
+      "status": "stubs",
+      "evidence": [
+        "tools/smoke.py",
+        ".github/workflows/ci.yml"
+      ],
+      "date": "",
+      "hardware": "none",
+      "limit": "GitHub-hosted runners with no GPU. No model is started. Windows cannot start one yet, and the compiled capture and proof packages are not built for it."
+    },
+    {
       "claim": "An agent can start and stop a model here, only if you allow it",
       "where": [
         "README"
@@ -412,7 +426,7 @@
       ],
       "date": "",
       "hardware": "none",
-      "limit": "It has run on one Mac. Scripts have checked it in three browser engines. No person using a screen reader has."
+      "limit": "A person has used it on one Mac. CI starts its server on Linux and Windows and asks it one question; nobody has opened the page there. Scripts have checked it in three browser engines. No person using a screen reader has."
     },
     {
       "claim": "The Intel Mac package works",

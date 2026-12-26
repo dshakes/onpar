@@ -174,7 +174,9 @@ def on_disk(repo: str, root: Path | None = None, *, commit: str = "*") -> int | 
             files = sorted(snap.glob("*.safetensors"))
             if index.is_file():
                 with contextlib.suppress(OSError, ValueError, KeyError, AttributeError):
-                    named = set(json.loads(index.read_text())["weight_map"].values())
+                    named = set(
+                        json.loads(index.read_text(encoding="utf-8"))["weight_map"].values()
+                    )
                     files = [snap / n for n in sorted(named) if _safe_name(n)]
             complete = bool(files) and (snap / "config.json").is_file()
         if complete and all(p.is_file() for p in files):
@@ -391,6 +393,8 @@ class Session:
     def deploy(self, body: dict[str, Any]) -> dict[str, Any]:
         """Start an engine. Refuses a download the person has not been shown."""
         choice = Choice.of(body)
+        if not launch.CAN_START:  # before planning, which asks the Hub
+            raise Conflict(launch.NO_WINDOWS_START)
         with self._lock:
             if self._closed or self.state not in ("stopped", "failed"):
                 raise Conflict(
@@ -1643,10 +1647,12 @@ def demo() -> None:
         # An index naming a file that is not there is an interrupted download.
         snap = good / "snapshots" / "r1"
         snap.mkdir(parents=True)
-        (snap / "config.json").write_text("{}")
+        (snap / "config.json").write_text("{}", encoding="utf-8")
         (snap / "a.safetensors").write_bytes(b"1234")
         index = snap / "model.safetensors.index.json"
-        index.write_text('{"weight_map": {"x": "a.safetensors", "y": "b.safetensors"}}')
+        index.write_text(
+            '{"weight_map": {"x": "a.safetensors", "y": "b.safetensors"}}', encoding="utf-8"
+        )
         assert on_disk("org/Model-4bit", root) is None
         (snap / "b.safetensors").write_bytes(b"12")
         assert on_disk("org/Model-4bit", root) == 6

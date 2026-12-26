@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import os
 import sys
 
 import pytest
@@ -257,7 +258,7 @@ def test_cli_learn_basics_no_quiz_pipe(capsys):
     # Redirect stdin so it's not a TTY (simulate pipe)
     old_stdin = sys.stdin
     try:
-        with open("/dev/null") as devnull:
+        with open(os.devnull) as devnull:
             sys.stdin = devnull
             rc = cmd_learn(args)
     finally:
@@ -284,7 +285,7 @@ def test_cli_learn_one_lesson(capsys):
     )
     old_stdin = sys.stdin
     try:
-        with open("/dev/null") as devnull:
+        with open(os.devnull) as devnull:
             sys.stdin = devnull
             rc = cmd_learn(args)
     finally:
@@ -311,7 +312,7 @@ def test_cli_learn_json(capsys):
     )
     old_stdin = sys.stdin
     try:
-        with open("/dev/null") as devnull:
+        with open(os.devnull) as devnull:
             sys.stdin = devnull
             rc = cmd_learn(args)
     finally:

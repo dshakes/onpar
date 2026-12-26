@@ -212,7 +212,7 @@ def test_an_unreachable_endpoint_fails_every_item_without_raising():
     """A closed port is still data — one failure per item, and a run that returns."""
     with stub(lambda p, n: ok("never")) as (base, _):
         pass  # the server is shut down inside the context manager
-    got = gather(items(3), base, retries=0, timeout=2.0)
+    got = gather(items(3), base, retries=0, timeout=10.0)  # Windows takes 2s to refuse
     assert not got.items and len(got.failures) == 3
     assert "could not reach" in got.failures[0].reason, got.failures[0].reason
 
@@ -665,7 +665,9 @@ def test_a_judge_endpoint_that_is_down_costs_graded_items_not_the_run():
     with stub(lambda p, n: ok("TIE")) as (base, _):
         pass  # shut down inside the context manager
 
-    dead = endpoint_judge(base=base, model="j", retries=0, timeout=2.0)
+    dead = endpoint_judge(
+        base=base, model="j", retries=0, timeout=10.0
+    )  # Windows takes 2s to refuse
     result = judge_item(summarise(), dead, model="j")
     assert result.verdict is Verdict.UNCERTAIN
     assert "could not reach" in result.reasoning, result.reasoning

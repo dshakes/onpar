@@ -179,8 +179,11 @@ kind, and recorded measurements for the claims you rely on.
 On an M4 Max the app started, measured, tried and stopped a model
 ([recording](guide/_runs/app-2026-12-25.txt)), and the native window opened and
 closed with its server. `tests/test_app_security.py` checks its token, `Host` and
-`Origin` rules. It has not run on Windows, Linux or an Intel Mac, or with a screen
-reader. A model has not been started from inside the native window. There is no
+`Origin` rules. CI installs the package on Linux, macOS and Windows, starts the
+app's server with no window and asks it one question (`tools/smoke.py`). Nobody has
+used the page on Windows, Linux or an Intel Mac, or with a screen reader. CI starts
+no model. Windows cannot start one yet: that needs a way to stop an engine and
+everything it spawned, which onpar does with POSIX process groups. A model has not been started from inside the native window. There is no
 notarised build: `onpar desktop` compiles the window on your Mac and needs
 `swiftc`. The model server the app starts has no key
 ([ADR-0032](adr/0032-the-desktop-app-is-a-control-room-not-a-chat-product.md)).

@@ -112,7 +112,7 @@ def _normalize_host_paths(text: str, config_home: Path) -> str:
     """
     text = text.replace(str(catalog.CATALOG_PATH), "<repo>/src/onpar/models.json")
     text = text.replace(str(config_home), "<config-home>")
-    return text
+    return text.replace(os.sep, "/")
 
 
 @pytest.mark.parametrize("name,argv", CASES, ids=[n for n, _ in CASES])

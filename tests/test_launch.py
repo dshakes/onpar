@@ -25,6 +25,7 @@ from pathlib import Path
 
 import pytest
 
+from conftest import needs_engine_start
 from onpar import catalog, launch
 from onpar.hardware import Hardware
 
@@ -411,6 +412,7 @@ def _stub_plan(tmp_path, argv: tuple[str, ...], port: int) -> launch.LaunchPlan:
     return replace(p, argv=argv)
 
 
+@needs_engine_start
 def test_serve_waits_until_a_real_token_completes(tmp_path, capsys):
     """Readiness is a completed token, not a 200 on the model list.
 
@@ -489,6 +491,7 @@ def test_a_200_on_the_model_list_is_not_treated_as_ready_threaded():
         srv.server_close()
 
 
+@needs_engine_start
 def test_an_engine_that_never_answers_is_stopped_not_left_running(tmp_path):
     port = _free_port()
     # Alive, listening to nothing. The failure mode this guards is a launcher
@@ -498,7 +501,8 @@ def test_an_engine_that_never_answers_is_stopped_not_left_running(tmp_path):
         launch.serve(plan, poll=0.05, timeout=1.0)
 
 
-def test_a_missing_engine_says_how_to_install_it(tmp_path):
+def test_a_missing_engine_says_how_to_install_it(tmp_path, monkeypatch):
+    monkeypatch.setattr(launch, "CAN_START", True)  # nothing gets spawned
     port = _free_port()
     plan = _stub_plan(tmp_path, ("onpar-no-such-engine",), port)
     with pytest.raises(FileNotFoundError, match="pip install mlx-lm"):
@@ -553,6 +557,7 @@ def test_the_readiness_probe_cannot_outlast_the_deadline_it_serves(monkeypatch, 
     timeout the probe is actually HANDED, not on the source text: a source check
     passes for code that computes the right number and then ignores it.
     """
+    monkeypatch.setattr(launch, "CAN_START", True)  # the probe's timeout is what is tested
     handed: list[float] = []
 
     def record(base, model="onpar-probe", timeout=10.0):
@@ -644,6 +649,7 @@ def test_a_confirmed_repo_does_not_claim_candidates_it_never_looked_at(tmp_path)
 # --- teardown: the engine AND what it spawned ----------------------------------
 
 
+@needs_engine_start
 def test_stopping_an_engine_kills_the_workers_it_spawned():
     """From the deep review of launch.py (#44), the finding left open.
 

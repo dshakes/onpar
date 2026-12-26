@@ -10,6 +10,7 @@ from __future__ import annotations
 import json
 import os
 import stat
+import sys
 
 import pytest
 
@@ -22,9 +23,14 @@ CARDS = {
 
 
 def fake_smi(tmp_path, monkeypatch, payload: str, name: str = "rocm-smi"):
-    exe = tmp_path / name
-    exe.write_text(f"#!/bin/sh\ncat <<'EOF'\n{payload}\nEOF\n")
-    exe.chmod(exe.stat().st_mode | stat.S_IEXEC)
+    if sys.platform == "win32":
+        (tmp_path / f"{name}.json").write_text(payload)
+        exe = tmp_path / f"{name}.bat"
+        exe.write_text(f'@type "%~dp0{name}.json"\n')
+    else:
+        exe = tmp_path / name
+        exe.write_text(f"#!/bin/sh\ncat <<'EOF'\n{payload}\nEOF\n")
+        exe.chmod(exe.stat().st_mode | stat.S_IEXEC)
     monkeypatch.setenv("PATH", str(tmp_path), prepend=os.pathsep)
     return exe
 

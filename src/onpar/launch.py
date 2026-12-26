@@ -554,7 +554,7 @@ def _cache_path(cache: Path | None) -> Path:
 def _cache_read(path: Path) -> dict[str, str]:
     """The remembered resolutions. A corrupt cache is empty, never an error."""
     try:
-        raw = json.loads(path.read_text())
+        raw = json.loads(path.read_text(encoding="utf-8"))
     except (OSError, json.JSONDecodeError):
         return {}
     if not isinstance(raw, dict):
@@ -1214,11 +1214,22 @@ def _stay_offline(launch_plan: LaunchPlan) -> dict[str, str]:
 
     try:
         folder = app.repo_dir(launch_plan.repo.partition(":")[0])
-        named = (folder / "refs" / "main").read_text().strip()
+        named = (folder / "refs" / "main").read_text(encoding="utf-8").strip()
         cached = app.on_disk(launch_plan.repo, commit=named) if named else None
     except (ValueError, OSError):
         return {}
     return {var: "1"} if cached else {}
+
+
+#: Stopping an engine means signalling its process group, which Windows does not have.
+#: ponytail: a Job Object would do it; add one, and drop this, when someone needs it.
+NO_WINDOWS_START = (
+    "onpar cannot start a model on Windows yet: run onpar inside WSL, or start the "
+    "engine yourself and give onpar its URL"
+)
+
+
+CAN_START = sys.platform != "win32"
 
 
 def serve(
@@ -1256,7 +1267,10 @@ def serve(
         FileNotFoundError: the engine binary is not installed.
         ChildProcessError: the engine exited before becoming healthy.
         TimeoutError: it never answered within `timeout`.
+        RuntimeError: on Windows, before anything is started.
     """
+    if not CAN_START:
+        raise RuntimeError(NO_WINDOWS_START)
     echo(f"  $ {launch_plan.command}")
     try:
         # Its own session, so `stop` can signal everything it forks. A terminal's

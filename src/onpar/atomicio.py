@@ -24,6 +24,7 @@ from __future__ import annotations
 import contextlib
 import json
 import os
+import sys
 import warnings
 from collections.abc import Callable
 from pathlib import Path
@@ -47,14 +48,10 @@ def _locked(path: Path):
     """Hold an exclusive lock for the whole read-modify-write, where possible."""
     handle = None
     try:
-        import fcntl
-    except ImportError:  # pragma: no cover — Windows
-        yield
-        return
-    try:
         path.parent.mkdir(parents=True, exist_ok=True)
-        handle = (path.parent / f"{path.name}.lock").open("w")
-        fcntl.flock(handle.fileno(), fcntl.LOCK_EX)
+        # "a", not "w": Windows will not truncate a file another process has locked.
+        handle = (path.parent / f"{path.name}.lock").open("a", encoding="utf-8")
+        _lock(handle.fileno())
     except OSError as e:
         # Degrading to an unlocked write is deliberate — a lock is not worth
         # refusing to save state over — but doing it *silently* is not. The
@@ -91,7 +88,31 @@ def _locked(path: Path):
     finally:
         if handle is not None:
             with contextlib.suppress(OSError):
+                _unlock(handle.fileno())
+            with contextlib.suppress(OSError):
                 handle.close()
+
+
+if sys.platform == "win32":
+    import msvcrt
+
+    def _lock(fd: int) -> None:
+        # The first byte stands for the file. Gives up with OSError after about 10s.
+        os.lseek(fd, 0, os.SEEK_SET)
+        msvcrt.locking(fd, msvcrt.LK_LOCK, 1)
+
+    def _unlock(fd: int) -> None:
+        os.lseek(fd, 0, os.SEEK_SET)
+        msvcrt.locking(fd, msvcrt.LK_UNLCK, 1)
+
+else:
+    import fcntl
+
+    def _lock(fd: int) -> None:
+        fcntl.flock(fd, fcntl.LOCK_EX)
+
+    def _unlock(fd: int) -> None:
+        """Closing the file releases it."""
 
 
 def _fsync_dir(directory: Path) -> None:
@@ -136,7 +157,7 @@ def atomic_write(path: Path, text: str) -> None:
     path.parent.mkdir(parents=True, exist_ok=True)
     tmp = _unique_tmp(path)
     try:
-        with tmp.open("w") as fh:
+        with tmp.open("w", encoding="utf-8", newline="\n") as fh:
             fh.write(text)
             fh.flush()
             os.fsync(fh.fileno())
@@ -173,7 +194,7 @@ def update_json(
     """
     with _locked(path):
         try:
-            current = json.loads(path.read_text())
+            current = json.loads(path.read_text(encoding="utf-8"))
         except (OSError, json.JSONDecodeError):
             current = default
         try:
@@ -191,7 +212,7 @@ def demo() -> None:
         p = Path(d) / "state.json"
 
         atomic_write_json(p, {"a": 1})
-        assert json.loads(p.read_text()) == {"a": 1}
+        assert json.loads(p.read_text(encoding="utf-8")) == {"a": 1}
 
         # No scratch file survives a successful write.
         assert list(Path(d).glob("*.tmp")) == []
@@ -204,14 +225,14 @@ def demo() -> None:
 
         with ThreadPoolExecutor(max_workers=8) as pool:
             list(pool.map(add, keys))
-        got = json.loads(p.read_text())
+        got = json.loads(p.read_text(encoding="utf-8"))
         missing = sorted(set(keys) - set(got))
         assert not missing, f"{len(missing)} updates lost: {missing[:5]}"
 
         # A corrupt file reads as the default rather than raising.
-        p.write_text("{not json")
+        p.write_text("{not json", encoding="utf-8")
         assert update_json(p, lambda cur: {"recovered": True}, default={})
-        assert json.loads(p.read_text()) == {"recovered": True}
+        assert json.loads(p.read_text(encoding="utf-8")) == {"recovered": True}
 
     print("ok")
 

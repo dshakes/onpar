@@ -15,6 +15,7 @@ from pathlib import Path
 
 import pytest
 
+from conftest import bare_env
 from onpar import mcp
 from onpar.prove import (
     Agreement,
@@ -421,7 +422,7 @@ def test_the_agent_gets_the_same_verdict_as_the_cli(tmp_path: Path, eval_root: P
         ],
         capture_output=True,
         text=True,
-        env={"PYTHONPATH": SRC, "PATH": "/usr/bin:/bin"},
+        env=bare_env(PYTHONPATH=SRC),
         check=True,
     )
     via_cli = json.loads(cli.stdout)
@@ -489,7 +490,7 @@ def test_the_cli_exits_nonzero_when_nothing_can_move(tmp_path: Path):
         [sys.executable, "-m", "onpar.cli", "prove", str(path)],
         capture_output=True,
         text=True,
-        env={"PYTHONPATH": SRC, "PATH": "/usr/bin:/bin"},
+        env=bare_env(PYTHONPATH=SRC),
     )
     assert r.returncode == 1, r.stdout
 
@@ -502,7 +503,7 @@ def test_the_cli_reports_an_error_rather_than_a_traceback(tmp_path: Path):
         [sys.executable, "-m", "onpar.cli", "prove", str(path)],
         capture_output=True,
         text=True,
-        env={"PYTHONPATH": SRC, "PATH": "/usr/bin:/bin"},
+        env=bare_env(PYTHONPATH=SRC),
     )
     assert r.returncode != 0
     assert "Traceback" not in r.stderr, r.stderr

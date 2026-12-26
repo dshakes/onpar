@@ -683,7 +683,7 @@ def demo() -> None:
             raise AssertionError("a sourceless fact was accepted")
 
         # The log on disk is the run, line for line.
-        lines = run.path.read_text().splitlines()
+        lines = run.path.read_text(encoding="utf-8").splitlines()
         assert len(lines) == len(run.events)
         assert all(json.loads(line)["schema"] == SCHEMA for line in lines)
         assert all(json.loads(line)["run"] == run.id for line in lines)
@@ -736,7 +736,7 @@ def demo() -> None:
         assert "model-written, unverified" in told.render()
 
         # The log's first line is the goal, and a log is the whole run.
-        logged = [json.loads(line) for line in run.path.read_text().splitlines()]
+        logged = [json.loads(line) for line in run.path.read_text(encoding="utf-8").splitlines()]
         assert logged[0]["type"] == "goal" and logged[0]["name"] == run.goal
         assert len(logged) == len(run.events)
         assert "gguf" not in " ".join(run.get("apply") + run.get("measure first")).lower()
