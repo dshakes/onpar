@@ -547,6 +547,12 @@ def test_published_test_count_is_not_stale(request):
     if filtered or partial:
         pytest.skip("partial run — the collected count is a selection, not the suite")
 
+    if sys.platform == "win32":
+        pytest.skip(
+            "the published count is the POSIX suite; cfg(unix) Rust tests and the recorder's "
+            "tests do not exist on Windows"
+        )
+
     published = next(iter(_published_test_counts().values()))
     python_collected = request.session.testscollected
     assert python_collected > 0, "collected nothing; the check would be vacuous"
