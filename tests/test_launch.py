@@ -16,6 +16,7 @@ import contextlib
 import json
 import os
 import signal
+import subprocess
 import sys
 import tempfile
 import time
@@ -1086,3 +1087,104 @@ def test_a_worker_forked_while_the_engine_is_stopping_does_not_survive(tmp_path)
     finally:
         with contextlib.suppress(OSError):
             os.killpg(ep.pid, signal.SIGKILL)
+
+
+#: An engine that forks a worker. Both ignore SIGTERM when asked to, and write their pids.
+ENGINE_WITH_WORKER = """
+import os, signal, subprocess, sys, time
+if sys.argv[2] == "deaf":
+    signal.signal(signal.SIGTERM, signal.SIG_IGN)
+worker = subprocess.Popen([sys.executable, "-c", "import time; time.sleep(120)"])
+open(sys.argv[1] + ".tmp", "w").write(f"{os.getpid()} {worker.pid}")
+os.replace(sys.argv[1] + ".tmp", sys.argv[1])
+time.sleep(120)
+"""
+
+#: onpar itself: starts the engine through the real `serve` and waits to be killed.
+ONPAR_HELPER = """
+import sys, time
+from dataclasses import replace
+from onpar import launch
+from onpar.hardware import Hardware
+
+launch.WATCH_GRACE = 1.0
+m4 = Hardware(kind="apple", name="M4", total_bytes=128 << 30, usable_bytes=96 << 30,
+              bandwidth_gbps=546.0, cores=16)
+plan = launch.plan("qwen3-30b-a3b", hw=m4, context=8192, concurrency=8,
+                   exists=lambda r: r == "mlx-community/Qwen3-30B-A3B-8bit",
+                   cache=launch.Path(sys.argv[1]))
+argv = (sys.executable, "-c", sys.argv[2], sys.argv[3], sys.argv[4])
+launch.serve(replace(plan, argv=argv), wait=False, echo=lambda _: None)
+time.sleep(120)
+"""
+
+
+@pytest.mark.skipif(os.name != "posix", reason="process groups are POSIX")
+@pytest.mark.parametrize("manners", ["polite", "deaf"])
+def test_the_engine_does_not_outlive_a_force_killed_onpar(tmp_path, manners):
+    """SIGKILL runs no handler. "deaf" proves the watcher goes on to SIGKILL."""
+    pids = tmp_path / "pids"
+    src = str(Path(launch.__file__).resolve().parents[1])
+    onpar = subprocess.Popen(
+        [sys.executable, "-c", ONPAR_HELPER, str(tmp_path / "w.json")]
+        + [ENGINE_WITH_WORKER, str(pids), manners],
+        env={**os.environ, "PYTHONPATH": src},
+    )
+    engine: list[int] = []
+    try:
+        deadline = time.monotonic() + 60
+        while not pids.exists() and time.monotonic() < deadline:
+            time.sleep(0.05)
+        engine = [int(p) for p in pids.read_text().split()]
+        onpar.kill()
+        onpar.wait(30)
+        deadline = time.monotonic() + 60
+        while launch._members(engine[0]) and time.monotonic() < deadline:
+            time.sleep(0.1)
+        assert launch._members(engine[0]) == (), "the engine outlived onpar"
+    finally:
+        onpar.kill()
+        onpar.wait()
+        if engine:
+            with contextlib.suppress(OSError):
+                os.killpg(engine[0], signal.SIGKILL)
+
+
+@pytest.mark.skipif(os.name != "posix", reason="process groups are POSIX")
+def test_a_normal_stop_leaves_no_watcher(tmp_path):
+    argv = (sys.executable, "-c", "import time; time.sleep(120)")
+    ep = launch.serve(_stub_plan(tmp_path, argv, _free_port()), wait=False, echo=lambda _: None)
+    watcher = ep.watcher
+    try:
+        assert watcher is not None and watcher.process.poll() is None
+        assert ep.stop(grace=3.0) == ()
+        # Killed, not left to read EOF and signal a group number that is free again.
+        assert watcher.process.returncode == -signal.SIGKILL and watcher.pipe == -1
+        assert ep.stop() == ()
+    finally:
+        ep.stop()
+
+
+@pytest.mark.skipif(os.name != "posix", reason="process groups are POSIX")
+def test_the_watcher_leaves_when_the_engine_group_is_gone(tmp_path):
+    argv = (sys.executable, "-c", "pass")
+    ep = launch.serve(_stub_plan(tmp_path, argv, _free_port()), wait=False, echo=lambda _: None)
+    try:
+        ep.process.wait(30)
+        assert ep.watcher is not None and ep.watcher.process.wait(30) == 0
+    finally:
+        ep.stop()
+
+
+@pytest.mark.skipif(os.name != "posix", reason="process groups are POSIX")
+def test_an_engine_still_starts_when_the_watcher_cannot(tmp_path, monkeypatch):
+    argv = (sys.executable, "-c", "import time; time.sleep(120)")
+    plan = _stub_plan(tmp_path, argv, _free_port())
+    said: list[str] = []
+    monkeypatch.setattr(launch.sys, "executable", str(tmp_path / "no-such-python"))
+    ep = launch.serve(plan, wait=False, echo=said.append)
+    try:
+        assert ep.watcher is None and ep.process.poll() is None
+        assert any("no watcher" in line for line in said)
+    finally:
+        assert ep.stop(grace=3.0) == ()

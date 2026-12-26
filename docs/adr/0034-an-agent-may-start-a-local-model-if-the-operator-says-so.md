@@ -63,5 +63,6 @@ except the one engine.
 - What a tool returns goes to the agent, and so to the company running its model.
   The docs page says so. onpar cannot prevent it, and `onpar_scan` returns no line of
   code for that reason.
-- If the server is killed outright (`SIGKILL`), the engine can outlive it. `onpar_stop_model`
-  cannot reach it then; the person has to stop it.
+- If the server is killed outright (`SIGKILL`), a watcher process in its own session stops the
+  engine (POSIX). If the watcher is killed too, as when a whole process tree or cgroup is, the
+  engine can outlive the server and the person has to stop it.
