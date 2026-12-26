@@ -433,11 +433,12 @@ def demo() -> None:
         key = "sk-NOT-a-real-key"
         Path(d, "a.py").write_text(
             f'from openai import OpenAI\nc = OpenAI(api_key="{key}")\n'
-            'c.chat.completions.create(model="gpt-6.2-sol", stream=True)\n'
+            'c.chat.completions.create(model="gpt-6.2-sol", stream=True)\n',
+            encoding="utf-8",
         )
-        Path(d, "sms.py").write_text("twilio.messages.create(to=n)\n")
-        Path(d, ".env").write_text(f"OPENAI_API_KEY={key}\n")
-        Path(d, "bundle.js").write_text("x" * 1_500_000)
+        Path(d, "sms.py").write_text("twilio.messages.create(to=n)\n", encoding="utf-8")
+        Path(d, ".env").write_text(f"OPENAI_API_KEY={key}\n", encoding="utf-8")
+        Path(d, "bundle.js").write_text("x" * 1_500_000, encoding="utf-8")
         got = scan(d)
     assert got["not_opened"]["over 1 MB"] == 1
     assert got["providers"] == {"openai": {"call": 1, "client": 1, "model": 1}}, got

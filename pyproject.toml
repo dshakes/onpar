@@ -1,6 +1,6 @@
 [project]
 name = "onpar"
-version = "1.10.0"
+version = "1.10.1"
 description = "Prove which open model can replace your closed one — on your traffic, your hardware, your budget."
 # The PyPI page was empty: no `readme` field meant a one-line summary and
 # nothing else on the most-linked page this project has. A separate file rather
@@ -44,10 +44,6 @@ build-backend = "hatchling.build"
 [tool.hatch.build.targets.wheel]
 packages = ["src/onpar"]
 artifacts = ["src/onpar/*.html", "src/onpar/*.swift", "src/onpar/*.js", "src/onpar/*.css", "src/onpar/*.json"]
-
-[tool.hatch.build.targets.sdist]
-# The rejected logos are a design record in the repository. No package carries them.
-exclude = ["/docs/brand/concepts*", "/docs/brand/palettes.*"]
 
 [tool.ruff]
 line-length = 100

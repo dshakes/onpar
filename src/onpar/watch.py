@@ -108,7 +108,7 @@ def pending(dest: Path | None = None) -> list[dict]:
     out = []
     for p in sorted(d.glob("*.json"), key=lambda x: x.stat().st_mtime, reverse=True):
         try:
-            out.extend(json.loads(p.read_text()).get("models", []))
+            out.extend(json.loads(p.read_text(encoding="utf-8")).get("models", []))
         except (OSError, json.JSONDecodeError) as e:
             # Not `continue`. A corrupt staging file must not *break* the
             # listing, which is why this is caught — but skipping it silently
@@ -287,7 +287,7 @@ def run(
             # permanently while `pending()` skipped it silently. Nothing then
             # mentioned the model again, in either direction.
             try:
-                json.loads(path.read_text())
+                json.loads(path.read_text(encoding="utf-8"))
             except (OSError, json.JSONDecodeError) as e:
                 rewrite_reason = f"staged file was unreadable, rewrote it ({e})"
             else:
@@ -296,7 +296,7 @@ def run(
         # `models` wrapper, matching the hand-written format exactly — a
         # discovery must be indistinguishable from something you wrote, so you
         # can edit it in place and keep it.
-        path.write_text(json.dumps({"models": [spec]}, indent=2) + "\n")
+        path.write_text(json.dumps({"models": [spec]}, indent=2) + "\n", encoding="utf-8")
         # One outcome per repo, always — a rewrite is still a single event, not
         # a skip followed by an add. Two outcomes for one repo made `checked`
         # and `len(outcomes)` disagree and printed both "skipped" and "added"
@@ -410,7 +410,7 @@ def demo() -> None:
         # two orgs publishing the same short name stay two files.
         staged = dest / staged_name("acme/new-9b")
         assert staged.name.startswith("discovered-acme-new-9b-"), staged.name
-        spec = json.loads(staged.read_text())["models"][0]
+        spec = json.loads(staged.read_text(encoding="utf-8"))["models"][0]
         assert spec["verified"] is False, "a robot must never mark an entry verified"
         assert spec["license_ok"] is False, "licence is a reading task, not a parsing task"
         assert "params_b" not in spec, "an invented parameter count looks right and is not"

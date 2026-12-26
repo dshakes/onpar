@@ -19,7 +19,7 @@ Then tell it: *“Use onpar to plan a model for this machine.”* It plans, size
 
 <img src="docs/assets/crew-live.svg" alt="Four agents work through one goal in turn: Profiler, Scout, Tuner, Critic. Each shows the result onpar printed for an Apple M4 Max." width="100%">
 
-[**Try it in your browser**](https://dshakes.github.io/onpar/) · [Learn how it works](https://dshakes.github.io/onpar/learn/) · [Docs](https://dshakes.github.io/onpar/docs/) · [![status](https://img.shields.io/badge/status-beta-0B6A55?style=flat-square)](#what-is-not-proven) [![tests](https://img.shields.io/badge/tests-3887-0B6A55?style=flat-square)](#details)
+[**Try it in your browser**](https://dshakes.github.io/onpar/) · [Learn how it works](https://dshakes.github.io/onpar/learn/) · [Docs](https://dshakes.github.io/onpar/docs/) · [![status](https://img.shields.io/badge/status-beta-0B6A55?style=flat-square)](#what-is-not-proven) [![tests](https://img.shields.io/badge/tests-3898-0B6A55?style=flat-square)](#details)
 
 <table><tr>
 <td width="33%"><a href="https://dshakes.github.io/onpar/demos/#start"><img src="site/assets/demos/start.gif" alt="Typing onpar and choosing a chat assistant. Four agents plan it and say what is not proven."></a><br>Ask, get a plan</td>
@@ -55,7 +55,7 @@ A test of 197 requests (196 from a script, one typed by hand), not a customer's 
 - **No real users yet.** The gateway and its automatic rollback have met test servers only.
 - **No AMD, Intel or TPU run.** Those plans are sized, not tested.
 - **Speeds are estimates** until you run `onpar measure`.
-- **The app** has run on one Mac. Windows and Linux are untested.
+- **Windows and Linux are checked by CI only.** It installs the package there and runs sizing, `doctor` and the MCP server. Nobody has used the app's page on either. Windows cannot start a model yet ([what runs where](docs/guide/start/10-install.md#which-systems)).
 
 [Everything left before general availability](docs/95-ga-readiness.md).
 
@@ -68,11 +68,11 @@ You need Python 3.11 or newer. Sizing is one package with no dependencies. Captu
 ```bash
 pip install onpar onpar-gateway onpar-core     # adds observe, distill and prove
 brew install dshakes/tap/onpar                 # macOS
-npx onpar-cli@1.10.0 fit                        # through npm
-uvx --from onpar==1.10.0 onpar fit              # one exact build
+npx onpar-cli@1.10.1 fit                        # through npm
+uvx --from onpar==1.10.1 onpar fit              # one exact build
 ```
 
-Unpinned commands fetch the newest release — currently **1.10.0**. `npx onpar-cli@1.10.0` runs `onpar` 1.10.0 and nothing else. Receipts written through 0.1.4 carry the wrong version. Fixed in 0.1.5, so a receipt now names the build that produced it.
+Unpinned commands fetch the newest release — currently **1.10.1**. `npx onpar-cli@1.10.1` runs `onpar` 1.10.1 and nothing else. Receipts written through 0.1.4 carry the wrong version. Fixed in 0.1.5, so a receipt now names the build that produced it.
 
 | Then run | You get |
 |---|---|
@@ -184,10 +184,10 @@ The model you pay for can come from sixteen kinds of API, from OpenAI and Anthro
 ```bash
 cargo test --all                                   # 348 Rust
 cargo clippy --all-targets -- -D warnings
-uv run --with pytest --with pyyaml --python 3.13 pytest -q   # 3539 Python
+uv run --with pytest --with pyyaml --python 3.13 pytest -q   # 3550 Python
 ```
 
-**3887 tests.** 3539 Python, 348 Rust. Read [`CLAUDE.md`](CLAUDE.md) before you contribute. Report a vulnerability privately, as [SECURITY.md](SECURITY.md) describes.
+**3898 tests.** 3550 Python, 348 Rust. Read [`CLAUDE.md`](CLAUDE.md) before you contribute. Report a vulnerability privately, as [SECURITY.md](SECURITY.md) describes.
 
 </details>
 

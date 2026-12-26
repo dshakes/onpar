@@ -1,31 +1,25 @@
-"""The mark, twenty-four ways. tools/brand.py draws whichever one is chosen, everywhere.
+"""The mark. tools/brand.py draws it everywhere. Why it looks like this: docs/brand/README.md.
 
-The eight here are round two, which is abstract. Round three, in tools/marks3.py, draws
-the hardware and the mind on it. Round four, in tools/marks4.py, has depth and light, and
-one of those is applied.
-
-A concept is two drawings on a 32-unit grid and the CSS that moves the first:
+`strata` is a brain cut into level sheets of silicon. It is worked out in three dimensions and
+drawn as flat faces, darker or lighter by the way they face the light, so the picture needs no
+filter and no script. There are four drawings, each cut from the one before: the hero, a middle
+size for the app's rail, a flat cut for 32 px and a flatter one for 16.
 
     art(a, b, k)    the mark. `a` colours the closed model, `b` the open one, `k` hardware.
     small(a, b, k)  the same idea redrawn for 32 px and below.
-    css             keyframes on the art's classes. Only `transform` and `opacity`, so
-                    it runs in an <img>, costs no layout, and reduced motion is one rule.
+    css             keyframes on the art's classes. Only `transform`, `opacity` and strokes,
+                    so it runs in an <img>, costs no layout, and reduced motion is one rule.
 
-No concept uses SMIL or a style attribute: the same markup goes into a file, a page and the
-app, whose content policy refuses inline style. The app's drawing has no ids either. What
-each one is for, and why the rest were not chosen: docs/brand/concepts.md, concepts3.md and
-concepts4.md.
+No SMIL and no style attribute: the same markup goes into a file, a page and the app, whose
+content policy refuses inline style.
 """
 
 from __future__ import annotations
 
-import json
 import math
-import pathlib
 from collections.abc import Callable
 from dataclasses import dataclass
 
-ROOT = pathlib.Path(__file__).resolve().parents[1]
 #: Every loop is this long, in seconds, so one frame-grabber serves them all.
 LOOP = 6
 
@@ -49,355 +43,423 @@ class Concept:
     cleft: bool = False
 
 
-def p(d: str, fill: str, cls: str = "") -> str:
-    return f'<path{f" class={chr(34)}{cls}{chr(34)}" if cls else ""} d="{d}" fill="{fill}"/>'
+# --- motion -------------------------------------------------------------------------------------
+# Every loop begins and ends on the finished mark, so a still renderer shows the logo.
 
 
-def r(x: float, y: float, w: float, h: float, fill: str, rx: float = 0, cls: str = "") -> str:
-    c = f' class="{cls}"' if cls else ""
-    return f'<rect{c} x="{x:g}" y="{y:g}" width="{w:g}" height="{h:g}" rx="{rx:g}" fill="{fill}"/>'
+def keys(name: str, *stops: tuple[str, str]) -> str:
+    return f"@keyframes {name}{{" + "".join(f"{at}{{{rule}}}" for at, rule in stops) + "}"
 
 
-def o(cx: float, cy: float, rad: float, stroke: str, w: float, cls: str = "") -> str:
-    c = f' class="{cls}"' if cls else ""
-    ink = f'fill="none" stroke="{stroke}" stroke-width="{w:g}"'
-    return f'<circle{c} cx="{cx:g}" cy="{cy:g}" r="{rad:g}" {ink}/>'
+TAU = 2 * math.pi
 
 
-# --- 1. halves: one disc, half closed, half open -----------------------------------
-
-#: The open half, line by line: where each token starts. Four lines, one per agent;
-#: seven tokens, one per step of the loop. A token runs to the next one, less a gap,
-#: and the last on a line ends on the circle.
-TOKENS = ((16.0,), (16.0, 22.8), (16.0, 20.5, 26.3), (16.0,))
-GAP = 1.3
+V3 = tuple[float, float, float]
 
 
-def _half(a: str, b: str, live: bool, R: float = 14, bar: float = 4, whole: int = 0) -> str:
-    """A solid half and a written half with one outline.
+# --- the kit: a very small renderer -------------------------------------------------
 
-    The written half sits in a nested <svg>, which clips at the seam without needing an
-    id, so a token can come out from behind the closed half."""
-    top = 16 - R
-    lines = ((16.0,),) * whole if whole else TOKENS
-    step = (2 * R - bar) / (len(lines) - 1)
-    out, n = "", 0
-    for i, starts in enumerate(lines):
-        y0 = top + i * step
-        y1 = y0 + bar
-        x0, x1 = (16 + math.sqrt(max(0.0, R * R - (y - 16) ** 2)) for y in (y0, y1))
-        for j, x in enumerate(starts):
-            cls = f"om-tk om-k{n}" if live else ""
-            n += 1
-            if j < len(starts) - 1:
-                out += r(x, y0, starts[j + 1] - GAP - x, bar, b, 0, cls)
-            else:
-                d = f"M{x:g} {y0:g}H{x0:.2f}A{R:g} {R:g} 0 0 1 {x1:.2f} {y1:g}H{x:g}Z"
-                out += p(d, b, cls)
-    shut = p(f"M16 {top:g}A{R:g} {R:g} 0 0 0 16 {16 + R:g}Z", a)
-    if not live:
-        return shut + out
-    return (
-        shut + f'<svg class="om-page" x="16" y="{top:g}" width="16" height="{2 * R:g}" '
-        f'viewBox="16 {top:g} 16 {2 * R:g}">{out}</svg>'
+
+def rgb(c: str) -> tuple[int, ...]:
+    return tuple(int(c[i : i + 2], 16) for i in (1, 3, 5))
+
+
+def mix(a: str, b: str, t: float) -> str:
+    """`t` of the way from a to b. Works on hex, and on a CSS variable by asking the browser."""
+    t = min(1.0, max(0.0, t))
+    if a[0] != "#" or b[0] != "#":
+        return a if t < 0.005 else f"color-mix(in srgb,{b} {t * 100:.0f}%,{a})"
+    return "#" + "".join(
+        f"{round(x + (y - x) * t):02x}" for x, y in zip(rgb(a), rgb(b), strict=False)
     )
 
 
-def _halves_css() -> str:
-    """Tokens leave to the right in reading order, new ones are written from the seam, and
-    the outline closes on the seventh. The loop opens and ends on the finished mark, so a
-    renderer that ignores CSS, or a still frame, shows the logo."""
-    out = ".om-page{overflow:hidden}"
+def tone(c: str, v: float, deep: str = "#050b0b") -> str:
+    """A material's colour under light `v`: 0 in shadow, .55 its own colour, 1 a highlight."""
+    if v < 0.55:
+        return mix(deep, c, 0.10 + 0.90 * max(0, v) / 0.55)
+    return mix(c, "#ffffff", min(1, (v - 0.55) / 0.45) * 0.88)
+
+
+def norm(a: V3) -> V3:
+    d = math.sqrt(sum(x * x for x in a)) or 1
+    return (a[0] / d, a[1] / d, a[2] / d)
+
+
+def dot(a: V3, b: V3) -> float:
+    return a[0] * b[0] + a[1] * b[1] + a[2] * b[2]
+
+
+class Cam:
+    """Orthographic. x right, y away, z up; turn about z, then look down by `pitch`."""
+
+    def __init__(self, yaw: float, pitch: float, s: float, cx: float = 256, cy: float = 256):
+        y, p = math.radians(yaw), math.radians(pitch)
+        self.cy_, self.sy_, self.cp, self.sp = math.cos(y), math.sin(y), math.cos(p), math.sin(p)
+        self.s, self.cx, self.cy = s, cx, cy
+        #: Towards the viewer, in the world.
+        self.eye = (self.sy_ * self.cp, -self.cy_ * self.cp, self.sp)
+
+    def __call__(self, p: V3) -> tuple[float, float]:
+        x = p[0] * self.cy_ + p[1] * self.sy_
+        y = -p[0] * self.sy_ + p[1] * self.cy_
+        return self.cx + self.s * x, self.cy - self.s * (y * self.sp + p[2] * self.cp)
+
+    def near(self, p: V3) -> float:
+        return dot(p, self.eye)
+
+
+KEY, RIM = norm((-0.55, -0.55, 0.9)), norm((0.9, 0.1, 0.35))
+
+
+def lit(n: V3, eye: V3, gloss: float = 26, amb: float = 0.16) -> float:
+    half = norm((KEY[0] + eye[0], KEY[1] + eye[1], KEY[2] + eye[2]))
+    rim = norm((RIM[0] + eye[0], RIM[1] + eye[1], RIM[2] + eye[2]))
+    return (
+        amb
+        + 0.40 * max(0, dot(n, KEY))
+        + 0.14 * max(0, dot(n, RIM))
+        + 0.42 * max(0, dot(n, half)) ** gloss
+        + 0.22 * max(0, dot(n, rim)) ** (gloss * 0.7)
+    )
+
+
+def poly(p: list, fill: str, cls: str = "", more: str = "", close: bool = True) -> str:
+    c = f' class="{cls}"' if cls else ""
+    d = "M" + "L".join(f"{x:.1f} {y:.1f}" for x, y in p) + ("Z" if close else "")
+    return f'<path{c} d="{d}" fill="{fill}"{more}/>'
+
+
+def face(p: list, fill: str, cls: str = "") -> str:
+    """A facet, with a hair of its own colour round it so no seam shows between two."""
+    return poly(p, fill, cls, f' stroke="{fill}" stroke-width=".7" stroke-linejoin="round"')
+
+
+def wire(p: list, ink: str, w: float, cls: str = "", more: str = "") -> str:
+    return poly(
+        p,
+        "none",
+        cls,
+        f' stroke="{ink}" stroke-width="{w:g}" stroke-linecap="round" '
+        f'stroke-linejoin="round"{more}',
+        close=False,
+    )
+
+
+def stops(*s: tuple) -> str:
+    return "".join(
+        f'<stop offset="{o:g}" stop-color="{c}"' + (f' stop-opacity="{a[0]:g}"' if a else "") + "/>"
+        for o, c, *a in s
+    )
+
+
+def dark(k: str) -> bool:
+    """Whether this colourway is for a dark ground: its hardware ink is then light."""
+    return k[0] != "#" or sum(rgb(k)) > 380
+
+
+def g(body: str, cls: str = "", more: str = "") -> str:
+    return f"<g{f' class={chr(34)}{cls}{chr(34)}' if cls else ''}{more}>{body}</g>"
+
+
+# --- 1. strata: a mind made of memory ------------------------------------------------
+
+ST = Cam(0, 28, 234, 256, 348)
+
+
+def level(side: int, z: float, n: int, amp: float) -> list[V3]:
+    """One half of a brain cut level at height z, 0 to 1. Its lobes wander as z changes, so
+    a stack of cuts shows folds. Both halves are the same curve, mirrored: they are equal."""
+    fat = math.sqrt(max(0.02, 1 - (max(0, z - 0.14) / 0.94) ** 2)) * (0.93 + 0.5 * min(z, 0.14))
+    out = []
+    for i in range(n):
+        t = TAU * i / n
+        lobes = 4.5 * t + 1.5 * math.sin(2.6 * z + 0.4) + 0.5 * math.sin(3 * t)
+        r = 1 - amp * (1 - abs(math.sin(lobes)) ** 0.62)
+        x = max(0.03, 0.20 + 0.80 * r * math.cos(t) * fat)
+        out.append((side * x, 1.08 * r * math.sin(t) * fat, z))
+    return out if side > 0 else out[::-1]
+
+
+def wall(ring: list[V3], eye: V3) -> list[tuple[V3, V3, V3]]:
+    """The edges of a cut that face the viewer, each with its normal."""
+    out = []
+    for i, p in enumerate(ring):
+        q = ring[(i + 1) % len(ring)]
+        nrm = norm((q[1] - p[1], p[0] - q[0], 0))
+        if dot(nrm, eye) > 1e-6:
+            out.append((p, q, nrm))
+    return out
+
+
+def up(p: V3, h: float) -> V3:
+    return (p[0], p[1], p[2] + h)
+
+
+def etched(side: int, z: float, ring: list[V3]) -> list[list[V3]]:
+    """Traces on the crown: out from the seam, with one bend, stopping short of the rim."""
+    reach = max(abs(p[0]) for p in ring)
+    depth = max(p[1] for p in ring)
+    out = []
     for i in range(7):
-        go, come = 8 + i * 1.6, 27 + i * 5.2
-        out += (
-            f"@keyframes om-k{i}{{0%,{go:g}%{{transform:none;opacity:1;"
-            "animation-timing-function:cubic-bezier(.6,0,.9,.4)}"
-            f"{go + 9:g}%{{transform:translateX(17px);opacity:0}}"
-            f"{go + 9.1:g}%,{come:g}%{{transform:translateX(-17px);opacity:0;"
-            "animation-timing-function:cubic-bezier(.1,.8,.2,1)}"
-            f"{come + 0.1:g}%{{opacity:1}}{come + 8:g}%,100%{{transform:none;opacity:1}}}}"
-            f".om-k{i}{{animation:om-k{i} var(--om,{LOOP}s) infinite}}"
+        y = depth * (-0.72 + 0.24 * i)
+        far = reach * math.sqrt(max(0.05, 1 - (y / depth) ** 2)) * (0.80 if i % 2 else 0.62)
+        bend, dy = 0.10 + 0.07 * ((i * 3) % 4), 0.10 * depth * (1 if i > 3 else -1 if i < 3 else 0)
+        out.append(
+            [
+                (side * x, yy, z)
+                for x, yy in (
+                    (0.05, y),
+                    (bend, y),
+                    (bend + abs(dy), y + dy),
+                    (max(far, bend + abs(dy) + 0.05), y + dy),
+                )
+            ]
         )
     return out
 
 
-# --- 2. parity: what is left when equal areas are taken from each other -------------
+def strata_art(a: str, b: str, k: str, L: int, n: int, amp: float, thick: float, hero: bool) -> str:
+    cam = ST
+    # In the app one drawing serves both themes, so the shadow is a token there.
+    deep = "var(--mark-shade)" if k[0] != "#" else "#040b0b" if dark(k) else "#0b1715"
+    shade = 1.0 if dark(k) else 0.72  # on a light page the floors need less shadow to read
+    out = defs = ""
+    grain = 40 if hero else 12
+    for i in range(L):
+        z, lay = i / L, {}
+        for side, c in ((-1, a), (1, b)):
+            ring, h = level(side, z, n, amp), thick / L
+            top = [cam(up(p, h)) for p in ring]
+            edge = sorted(wall(ring, cam.eye), key=lambda e: e[0][0] + e[1][0])
+            runs: list[tuple[str, list[V3]]] = []
+            for p, q, nrm in edge:
+                # Light also comes out of the seam in the middle, where the halves face.
+                # Lit as its twin is, so neither half is favoured.
+                same = (-abs(nrm[0]), nrm[1], nrm[2])
+                v = 0.05 + 0.95 * lit(same, cam.eye, 5, 0.13) + 0.30 * math.exp(-abs(p[0]) * 3)
+                ink = tone(c, round(v * grain) / grain, deep)
+                p, q = sorted((p, q))
+                if not runs or runs[-1][0] != ink:
+                    runs.append((ink, [p]))
+                runs[-1][1].append(q)
+            body = "".join(
+                face([cam(p) for p in run] + [cam(up(p, h)) for p in run[::-1]], ink)
+                for ink, run in runs
+            )
+            if hero:
+                gid = f"st{'l' if side < 0 else 'r'}{c[1:4]}"
+                if not i:
+                    defs += (
+                        f'<radialGradient id="{gid}" cx="{0.5 - 0.5 * side:g}" cy=".55" r="1">'
+                        + stops(
+                            (0, mix(c, "#ffffff", 0.5)),
+                            (0.12, mix(c, deep, 0.12)),
+                            (0.46, mix(c, deep, 0.60 * shade)),
+                            (0.9, mix(c, deep, 0.84 * shade)),
+                        )
+                        + "</radialGradient>"
+                    )
+                body += poly(top, f"url(#{gid})")
+                rim = f' stroke="{mix(c, "#ffffff", 0.66)}" stroke-width="1.5"'
+                body += poly(top, "none", "", rim)
+                if i == L - 1:
+                    for j, tr in enumerate(etched(side, z + h, ring)):
+                        line, ink = [cam(p) for p in tr], mix(c, "#ffffff", 0.45)
+                        x, y = line[-1]
+                        body += wire(line, ink, 1.6, "", ' stroke-opacity=".55"')
+                        body += wire(
+                            line,
+                            "#ffffff",
+                            2.4,
+                            f"st-t st-t{j}",
+                            ' stroke-dasharray="26 300" stroke-dashoffset="27"',
+                        )
+                        body += (
+                            f'<ellipse cx="{x:.1f}" cy="{y:.1f}" rx="4.6" ry="2.6" fill="{ink}"/>'
+                        )
+            else:
+                rim = f' stroke="{mix(c, "#ffffff", 0.35)}" stroke-width="3"'
+                body += poly(top, mix(c, deep, 0.62 * shade), "", rim)
+                for far, v in ((0.52, 0.46), (0.36, 0.30), (0.2, 0.12)) if i == L - 1 else ():
+                    half = [
+                        (
+                            side * max(0.03, far * math.sin(math.pi * j / 12)),
+                            far * 0.95 * math.cos(math.pi * j / 12),
+                            z + h,
+                        )
+                        for j in range(13)
+                    ]
+                    body += poly([cam(p) for p in half], mix(c, deep, v * shade))
+            glint = [cam(up(e[0], h)) for e in edge] + [cam(e[0]) for e in edge][::-1]
+            body += poly(glint, mix(c, "#ffffff", 0.75), f"st-g st-g{i}", ' opacity="0"')
+            lay[side] = body
+        out += g(lay[-1], f"st-a st-a{i}") + g(lay[1], f"st-b st-b{i}")
+    # The seam between the halves. It lights when they are level.
+    foot, crown = min(p[1] for p in level(1, 0.0, n, amp)), level(1, 1 - 1 / L, n, amp)
+    lip = 1 - 1 / L + thick / L
+    seam = [
+        cam((0, foot, 0)),
+        cam((0, min(p[1] for p in crown), lip)),
+        cam((0, max(p[1] for p in crown), lip)),
+    ]
+    out += wire(seam, mix(b, "#ffffff", 0.8), 5, "st-c", ' opacity="0"')
+    return (f"<defs>{defs}</defs>" if defs else "") + out
 
 
-def _parity(R: float, a: str, b: str, live: bool, core: float = 0.0) -> str:
-    """A circle and a square of the same area, overlaid. The overlap is taken out (that is
-    XOR, the parity function). Same area means the caps left over weigh exactly what the
-    corners do."""
-    h = R * math.sqrt(math.pi) / 2
-    k = math.sqrt(R * R - h * h)
-    caps = corners = ""
-    for c, s in ((1, 0), (0, 1), (-1, 0), (0, -1)):
-
-        def at(x: float, y: float, c: int = c, s: int = s) -> str:
-            return f"{16 + x * c - y * s:.2f} {16 + x * s + y * c:.2f}"
-
-        caps += f"M{at(h, -k)}A{R:g} {R:g} 0 0 1 {at(h, k)}Z"
-        corners += f"M{at(h, k)}L{at(h, h)}L{at(k, h)}A{R:g} {R:g} 0 0 0 {at(h, k)}Z"
-    turn = '<g transform="rotate(45 16 16)">'
-    return (
-        f"{turn}{p(caps, a, 'om-caps' if live else '')}"
-        f"{p(corners, b, 'om-corners' if live else '')}</g>"
-        + o(16, 16, core, a, 3.2, "")
-    )
+def strata(a: str, b: str, k: str) -> str:
+    if a == b:
+        return strata_flat(a, b, (0.02, 0.2, 0.38, 0.56, 0.74, 0.9), 0.12, 9, 7)
+    return strata_art(a, b, k, 9, 76, 0.135, 0.68, True)
 
 
-PARITY_CSS = (
-    ".om-corners,.om-caps{transform-origin:16px 16px}"
-    "@keyframes om-co{0%,100%{transform:none}12%{transform:rotate(18deg) scale(.72)}"
-    "26%{transform:rotate(64deg) scale(1.1)}38%{transform:rotate(84deg) scale(.95)}"
-    "48%,96%{transform:rotate(90deg)}}"
-    "@keyframes om-ca{0%,100%{transform:none}14%{transform:scale(1.1)}"
-    "28%{transform:scale(.86)}46%,96%{transform:none}}"
-    f".om-corners{{animation:om-co {LOOP}s cubic-bezier(.45,0,.2,1) infinite}}"
-    f".om-caps{{animation:om-ca {LOOP}s cubic-bezier(.45,0,.2,1) infinite}}"
-)
+def strata_flat(
+    a: str, b: str, cuts: tuple[float, ...], amp: float, gap: float, seam: float
+) -> str:
+    """The same silhouette in flat colour. Each level is what shows of it past the one
+    above, less a gap, so the outline stays the whole dome."""
+    n, M, out = 96, 44, ""
+    rings = [[ST(p) for p in level(1, z, n, amp)] for z in cuts]
+    # Every level's outline as the highest and lowest it reaches at a given x.
+    lo, hi = [], []
+    for r in rings:
+        r = [(x - 256, y) for x, y in r]
 
+        def span(x: float, r: list = r) -> list[float]:
+            ys = []
+            for (x0, y0), (x1, y1) in zip(r, r[1:] + r[:1], strict=False):
+                if (x0 <= x) != (x1 <= x):
+                    ys.append(y0 + (y1 - y0) * (x - x0) / (x1 - x0))
+            return ys
 
-# --- 3. cells: memory filling round the thing that uses it --------------------------
-
-RING = [(0, 0), (1, 0), (2, 0), (3, 0), (3, 1), (3, 2)]
-RING += [(3, 3), (2, 3), (1, 3), (0, 3), (0, 2), (0, 1)]
-
-
-def _cells(a: str, b: str, live: bool) -> str:
-    out = "".join(
-        r(2 + x * 7.5, 2 + y * 7.5, 5.5, 5.5, a, 1.2, f"om-c om-c{i}" if live else "")
-        for i, (x, y) in enumerate(RING)
-    )
-    return out + r(9.5, 9.5, 13, 13, b, 2.2, "om-core" if live else "")
-
-
-CELLS_CSS = (
-    "@keyframes om-c{0%{opacity:.14}6%,88%{opacity:1}100%{opacity:.14}}"
-    "@keyframes om-core{0%,46%{transform:scale(.2);opacity:.2}56%{transform:scale(1.06);opacity:1}"
-    "60%,92%{transform:none;opacity:1}100%{transform:scale(.2);opacity:.2}}"
-    ".om-core{transform-origin:16px 16px;"
-    f"animation:om-core {LOOP}s cubic-bezier(.2,.7,.2,1) infinite}}"
-    + "".join(
-        f".om-c{i}{{animation:om-c {LOOP}s linear {i * 0.2:.1f}s infinite backwards}}"
-        for i in range(12)
-    )
-)
-
-
-# --- 4. orbits: two paths that lock into one ----------------------------------------
-
-
-def _orbits(a: str, b: str, live: bool, w: float = 3.2, tilt: int = 34) -> str:
-    def ring(turn: int, col: str, cls: str) -> str:
-        c = f' class="{cls}"' if live else ""
-        return (
-            f'<g transform="rotate({turn} 16 16)"><ellipse{c} cx="16" cy="16" rx="14" ry="7.6" '
-            f'fill="none" stroke="{col}" stroke-width="{w:g}"/></g>'
-        )
-
-    return ring(-tilt, a, "om-oa") + ring(tilt, b, "om-ob")
-
-
-ORBITS_CSS = (
-    ".om-oa,.om-ob{transform-origin:16px 16px}"
-    "@keyframes om-oa{0%,100%{transform:none}20%{transform:rotate(60deg)}"
-    "46%,92%{transform:rotate(34deg)}}"
-    "@keyframes om-ob{0%,100%{transform:none}20%{transform:rotate(-100deg)}"
-    "46%,92%{transform:rotate(-34deg)}}"
-    f".om-oa{{animation:om-oa {LOOP}s cubic-bezier(.45,0,.2,1) infinite}}"
-    f".om-ob{{animation:om-ob {LOOP}s cubic-bezier(.45,0,.2,1) infinite}}"
-)
-
-
-# --- 5. die: a chip whose lanes light in turn ---------------------------------------
-
-
-def _die(a: str, b: str, live: bool) -> str:
-    def iso(x: float, y: float, z: float = 0) -> str:
-        return f"{16 + (x - y) * 0.866:.2f} {17 + (x + y) * 0.5 - z:.2f}"
-
-    def tile(h: float, z: float) -> str:
-        return f"M{iso(-h, -h, z)}L{iso(h, -h, z)}L{iso(h, h, z)}L{iso(-h, h, z)}Z"
-
-    out = p(tile(8.2, 5), b, "om-top" if live else "")
-    n = 0
-    for k in (-5.6, 0, 5.6):  # pins on the two near sides
-        for flip in (False, True):
-            q = [(k - 1.6, 10.4), (k + 1.6, 10.4), (k + 1.6, 15.4), (k - 1.6, 15.4)]
-            pts = [iso(y, x) if flip else iso(x, y) for x, y in q]
-            out += p("M" + "L".join(pts) + "Z", a, f"om-p om-p{n}" if live else "")
-            n += 1
-    side = (
-        f"M{iso(-8.2, 8.2, 3)}L{iso(8.2, 8.2, 3)}L{iso(8.2, -8.2, 3)}"
-        f"L{iso(8.2, -8.2, 0)}L{iso(8.2, 8.2, 0)}L{iso(-8.2, 8.2, 0)}Z"
-    )
-    return out + p(side, a)
-
-
-DIE_CSS = (
-    "@keyframes om-p{0%,30%,100%{opacity:.2}8%,18%{opacity:1}}"
-    "@keyframes om-top{0%,100%{transform:none}50%{transform:translateY(-1.6px)}}"
-    ".om-top{animation:om-top 3s ease-in-out infinite}"
-    + "".join(
-        f".om-p{i}{{animation:om-p 1.5s linear {i * 0.25 - 1.5:.2f}s infinite}}" for i in range(6)
-    )
-)
-
-
-# --- 6. seal: the recorded proof, drawn ---------------------------------------------
-
-
-def _seal(a: str, b: str, live: bool, w: float = 3.0) -> str:
-    """Seven spokes, one per task in the recorded run, from the low end of its interval to
-    the high end. The one that proved itself takes the open model's colour."""
-    tasks = json.loads((ROOT / "site/assets/data/proof.json").read_text())["tasks"]
-    out = ""
-    for i, t in enumerate(tasks):
-        x = math.radians(-90 + 360 * i / len(tasks))
-        lo, hi = (2 + 12.4 * v / 100 for v in (t["low"], t["high"]))
-        hi = max(hi, lo + 0.1)
-        cls = f' class="om-s om-s{i}"' if live else ""
-        out += (
-            f'<path{cls} d="M{16 + lo * math.cos(x):.2f} {16 + lo * math.sin(x):.2f}'
-            f'L{16 + hi * math.cos(x):.2f} {16 + hi * math.sin(x):.2f}" fill="none" '
-            f'stroke="{b if t["proven"] else a}" stroke-width="{w:g}" stroke-linecap="round"/>'
-        )
+        lo.append(span)
+        hi.append(max(x for x, _ in r))
+    for i, span in enumerate(lo):
+        nxt = lo[i + 1] if i + 1 < len(lo) else None
+        under, over = [], []
+        for j in range(M + 1):
+            x = seam + (hi[i] - 0.4 - seam) * (1 - (1 - j / M) ** 1.6)
+            ys = span(x)
+            top = min(min(s(x) or [999]) for s in lo[i:])
+            if nxt and x < hi[i + 1] + gap:
+                past = max(0.0, x - hi[i + 1]) / gap
+                top = max(nxt(min(x, hi[i + 1] - 0.5))) + gap * math.sqrt(1 - past * past)
+            if ys and max(ys) > top:
+                under.append((x, max(ys)))
+                over.append((x, top))
+        shape = under + over[::-1]
+        out += poly([(256 - x, y) for x, y in shape], a) + poly([(256 + x, y) for x, y in shape], b)
     return out
 
 
-SEAL_CSS = (
-    ".om-s{transform-origin:16px 16px}"
-    "@keyframes om-s{0%{transform:scale(.1);opacity:0}14%{transform:scale(1.12);opacity:1}"
-    "24%,90%{transform:none;opacity:1}100%{transform:scale(.1);opacity:0}}"
+def strata_mid(a: str, b: str, k: str) -> str:
+    """For 30 to 64 px, and for the app: fewer cuts, no gradient and so no id."""
+    if a == b:
+        return strata_small(a, b, k)
+    return strata_art(a, b, k, 6, 32, 0.115, 0.66, False)
+
+
+def strata_small(a: str, b: str, k: str) -> str:
+    return strata_flat(a, b, (0.06, 0.32, 0.58, 0.84), 0.09, 13, 9)
+
+
+def strata_tiny(a: str, b: str, k: str) -> str:
+    return strata_flat(a, b, (0.04, 0.42, 0.8), 0.10, 22, 13)
+
+
+# --- motion ----------------------------------------------------------------------------
+# Every loop begins and ends on the finished mark, so a still renderer shows the logo.
+
+REST, ON, OFF = "transform:none", "opacity:1", "opacity:0"
+
+
+def anim(
+    sel: str, name: str, secs: str, ease: str, delay: float = 0, count: str = " infinite"
+) -> str:
+    d = f" {delay:.2f}s" if delay else ""
+    return f".{sel}{{animation:{name} {secs} {ease}{d}{count}}}"
+
+
+def lift(name: str, by: float, *when: float) -> str:
+    """Keyframes for level i: rise, hold, settle with a hair of give."""
+    a, b, c, d = when
+    return "".join(
+        keys(
+            f"{name}{i}",
+            (f"0%,{a:g}%,{d + 6:g}%,100%", REST),
+            (f"{b:g}%,{c:g}%", f"transform:translateY({-by * i:g}px)"),
+            (f"{d:g}%", f"transform:translateY({by * i * 0.06:.1f}px)"),
+        )
+        for i in range(1, 9)
+    )
+
+
+#: The stack opens, light climbs it, and it closes. The paid half opens first and yours
+#: reaches the same height; then the seam lights.
+STRATA_LOOP = (
+    lift("st-u", 7.5, 5, 20, 66, 78)
     + "".join(
-        f".om-s{i}{{animation:om-s {LOOP}s cubic-bezier(.2,.7,.2,1) {i * 0.16:.2f}s infinite "
-        "backwards}"
-        for i in range(7)
+        anim(f"st-{s}{i}", f"st-u{i}", f"{LOOP}s", "cubic-bezier(.5,0,.2,1)", 0.45 * (s == "b"))
+        for s in "ab"
+        for i in range(1, 9)
     )
+    + keys("st-g", ("0%,20%,30%,42%,52%,100%", OFF), ("24%,46%", "opacity:.95"))
+    + "".join(anim(f"st-g{i}", "st-g", f"{LOOP}s", "ease-in-out", 0.13 * i) for i in range(9))
+    + keys("st-c", ("0%,82%,97%,100%", OFF), ("88%", ON))
+    + anim("st-c", "st-c", f"{LOOP}s", "ease-in-out")
+    + keys("st-t", ("0%,34%", "stroke-dashoffset:27px"), ("62%,100%", "stroke-dashoffset:-190px"))
+    + "".join(anim(f"st-t{i}", "st-t", f"{LOOP}s", "ease-in-out", 0.09 * i) for i in range(7))
 )
 
 
-# --- 7. ligature: an o that becomes a p ----------------------------------------------
-
-
-def _ligature(a: str, b: str, live: bool) -> str:
-    # The stem is cut by a circle 1.6 units outside the ring, so the two never touch.
-    ring = o(18.5, 12.5, 7.5, a, 6, "om-o" if live else "")
-    bite = 12.1
-    x0, x1 = 3.0, 9.4
-    y0, y1 = (math.sqrt(bite * bite - (18.5 - x) ** 2) if 18.5 - x < bite else 0 for x in (x0, x1))
-    d = (
-        f"M{x0:g} 1H{x1:g}V{12.5 - y1:.2f}A{bite:g} {bite:g} 0 0 0 {x1:g} {12.5 + y1:.2f}"
-        f"V31H{x0:g}Z"
-    )
-    return ring + p(d, b, "om-stem" if live else "")
-
-
-LIGATURE_CSS = (
-    "@keyframes om-stem{0%,8%{transform:translateY(-34px)}30%{transform:translateY(1.500px)}"
-    "36%,90%{transform:none}100%{transform:translateY(34px)}}"
-    "@keyframes om-o{0%,8%{transform:translateX(-2.500px)}30%,90%{transform:none}"
-    "100%{transform:translateX(-2.500px)}}"
-    f".om-stem{{animation:om-stem {LOOP}s cubic-bezier(.3,0,.2,1) infinite}}"
-    f".om-o{{animation:om-o {LOOP}s cubic-bezier(.3,0,.2,1) infinite}}"
-)
-
-
-# --- 8. pennant: the marker you play to ----------------------------------------------
-
-
-def _pennant(a: str, b: str, live: bool) -> str:
-    out = r(4, 2, 4, 28, a, 1)
-    for i, (x, w) in enumerate(((10, 18), (10, 13), (10, 8))):
-        y = 2 + i * 6
-        d = f"M{x} {y}H{x + w}L{x + w - 2.6:g} {y + 4}H{x}Z"
-        out += p(d, b, f"om-f om-f{i}" if live else "")
-    return out
-
-
-PENNANT_CSS = (
-    ".om-f{transform-origin:10px 0}"
-    "@keyframes om-f{0%,100%{transform:none}25%{transform:scaleX(.72) skewY(5deg)}"
-    "60%{transform:scaleX(1.08) skewY(-4deg)}}"
+#: At work: light climbs level by level and each level rises a little as it passes.
+STRATA_WORK = (
+    keys("st-wg", ("0%,46%,100%", OFF), ("18%", "opacity:.9"))
+    + "".join(anim(f"st-g{i}", "st-wg", "1.8s", "ease-in-out", 0.16 * i) for i in range(6))
+    + keys("st-wu", ("0%,56%,100%", REST), ("24%", "transform:translateY(-16px)"))
     + "".join(
-        f".om-f{i}{{animation:om-f 2s ease-in-out {-i * 0.35:.2f}s infinite}}" for i in range(3)
+        anim(f"st-{s}{i}", "st-wu", "1.8s", "ease-in-out", 0.16 * i)
+        for s in "ab"
+        for i in range(1, 6)
     )
 )
 
 
-CONCEPTS = {
-    c.name: c
-    for c in (
-        Concept(
-            "halves",
-            "Closed half, open half",
-            "One disc. The left half is solid: the closed model, with nothing to see inside. "
-            "The right half is written token by token: the open one. They are made "
-            "differently and have the same outline, which is what on par means.",
-            lambda a, b, k: _half(a, b, True),
-            lambda a, b, k: _half(a, b, False, whole=4),
-            _halves_css(),
-            lambda a, b, k: _half(a, b, False, whole=3),
-        ),
-        Concept(
-            "parity",
-            "Equal areas",
-            "A circle and a square with exactly the same area, with the overlap taken away. "
-            "The caps and the corners that remain weigh the same.",
-            lambda a, b, k: _parity(12.4, a, b, True, 6),
-            lambda a, b, k: _parity(12.4, a, b, False, 5.4),
-            PARITY_CSS,
-        ),
-        Concept(
-            "cells",
-            "Memory, filling",
-            "Twelve memory cells fill round a die, and the die lights when the model fits.",
-            lambda a, b, k: _cells(a, b, True),
-            lambda a, b, k: _cells(a, b, False),
-            CELLS_CSS,
-        ),
-        Concept(
-            "orbits",
-            "Two orbits",
-            "Two paths, one per model, precess until they are the same path.",
-            lambda a, b, k: _orbits(a, b, True),
-            lambda a, b, k: _orbits(a, b, False, 4),
-            ORBITS_CSS,
-        ),
-        Concept(
-            "die",
-            "Lit die",
-            "A chip on its package. Its lanes light in turn as it works.",
-            lambda a, b, k: _die(a, b, True),
-            lambda a, b, k: _die(a, b, False),
-            DIE_CSS,
-        ),
-        Concept(
-            "seal",
-            "The receipt, drawn",
-            "Seven spokes, one per task in the recorded proof, each as long as its interval. "
-            "The one that passed is green. Another receipt draws another seal.",
-            lambda a, b, k: _seal(a, b, True),
-            lambda a, b, k: _seal(a, b, False, 3.6),
-            SEAL_CSS,
-        ),
-        Concept(
-            "ligature",
-            "o becomes p",
-            "The first letter of each word in one form: an o, and the stem that makes it a p.",
-            lambda a, b, k: _ligature(a, b, True),
-            lambda a, b, k: _ligature(a, b, False),
-            LIGATURE_CSS,
-        ),
-        Concept(
-            "pennant",
-            "Par marker",
-            "A marker on a pole. Three tasks, three lengths, moving in the same wind.",
-            lambda a, b, k: _pennant(a, b, True),
-            lambda a, b, k: _pennant(a, b, False),
-            PENNANT_CSS,
-        ),
+#: Finished: the stack opens once, settles level, and the seam lights. Then still.
+STRATA_DONE = (
+    lift("st-d", 9, 0, 26, 32, 58).replace("0%,0%,", "0%,")
+    + "".join(
+        anim(f"st-{s}{i}", f"st-d{i}", "1.1s", "cubic-bezier(.4,0,.2,1)", count="")
+        for s in "ab"
+        for i in range(1, 6)
     )
-}
+    + keys("st-dc", ("0%,50%,100%", OFF), ("68%", ON))
+    + anim("st-c", "st-dc", "1.1s", "ease-out", count="")
+)
+
+
+def grid(draw: Callable[[str, str, str], str]) -> Callable[[str, str, str], str]:
+    """These are drawn on 512 units; everything that places a mark counts in 32."""
+    return lambda a, b, k: f'<g transform="scale(.0625)">{draw(a, b, k)}</g>'
+
+
+def mono(draw: Callable[[str, str, str], str], flat: Callable[[str, str, str], str]) -> Callable:
+    """`draw`, or `flat` when all there is to draw with is one colour."""
+    return lambda a, b, k: flat(a, b, k) if a == b else draw(a, b, k)
+
+
+STRATA = Concept(
+    "strata",
+    "A mind made of memory",
+    "A brain cut into level sheets of silicon, like stacked memory. One half is the "
+    "model you pay for, one is yours, and they are the same shape and the same height.",
+    grid(mono(strata, strata_small)),
+    grid(strata_small),
+    STRATA_LOOP,
+    grid(strata_tiny),
+    STRATA_WORK,
+    STRATA_DONE,
+    grid(strata_mid),
+    True,
+)
+CONCEPTS = {STRATA.name: STRATA}

@@ -22,13 +22,24 @@ jobs:
         # Apple Silicon path, Linux the CPU/NVIDIA-absent path. Both must pass.
         os: [ubuntu-latest, macos-latest]
         python: ["3.11", "3.13"]
+        include:
+          - os: windows-latest
+            python: "3.13"
     runs-on: ${{ matrix.os }}
+    defaults:
+      run:
+        shell: bash
+    env:
+      # Windows only: the tests read and write UTF-8 files without saying so. This
+      # would hide the same mistake in the product, so tests/test_portability.py
+      # checks the source for it and the `smoke` job runs without this.
+      PYTHONUTF8: ${{ matrix.os == 'windows-latest' && '1' || '' }}
     steps:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
       - uses: astral-sh/setup-uv@d0cc045d04ccac9d8b7881df0226f9e82c39688e # v6
         with:
           python-version: ${{ matrix.python }}
-      - run: uv run --with pytest --with pyyaml pytest -q
+      - run: uv run --with pytest --with pyyaml pytest -q -rfEs
       - name: module self-checks
         run: |
           uv run python -c "from onpar import hardware, catalog, fit; \
@@ -54,6 +65,21 @@ jobs:
           PY
         env:
           PYTHONPATH: src
+
+  # The suite imports the source tree. This installs the wheel and uses it, on every
+  # system, including the one nobody here runs. No model is started.
+  smoke:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+      - uses: astral-sh/setup-uv@d0cc045d04ccac9d8b7881df0226f9e82c39688e # v6
+        with:
+          python-version: "3.13"
+      - run: uv run --no-project python tools/smoke.py
 
   rust:
     strategy:

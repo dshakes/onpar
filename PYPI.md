@@ -86,6 +86,9 @@ pip install onpar onpar-core onpar-gateway   # adds capture and proof
 
 The package and the command are both `onpar`. On npm the package is `onpar-cli`.
 
+CI installs it and sizes a model on Linux, macOS and Windows. On Windows onpar
+cannot start a model yet, and `onpar-core` and `onpar-gateway` are not built.
+
 ## Sizing, and the four ways it goes wrong
 
 - **MoE** needs total parameters in memory. Sparsity cuts compute, not memory.

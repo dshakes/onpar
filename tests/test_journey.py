@@ -7,6 +7,7 @@ import time
 
 import pytest
 
+from conftest import needs_engine_start
 from onpar import app, hardware, journey, launch, mcp, mcp_tools
 from onpar.hardware import Hardware
 from test_app_engine import _left, env  # noqa: F401  (a fixture)
@@ -42,6 +43,7 @@ def server(env, tmp_path, monkeypatch):  # noqa: F811
     assert _left(env) == []
 
 
+@needs_engine_start
 def test_following_it_ends_at_a_proof_plan(server, monkeypatch):
     """The whole way, by a caller that knows nothing: it does the step and asks again."""
     monkeypatch.setattr(mcp_tools, "actions_allowed", True)
@@ -78,6 +80,7 @@ def test_following_it_ends_at_a_proof_plan(server, monkeypatch):
     assert now["person_runs"].startswith("onpar observe")
 
 
+@needs_engine_start
 def test_without_the_flag_the_person_starts_it(server):
     told = {"goal": GOAL, "model": MODEL}
     now = nxt(**told)

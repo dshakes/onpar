@@ -1161,14 +1161,16 @@ def demo() -> None:
     # ── _parse_file handles both JSONL and JSON array ─────────────────────────
     import tempfile
 
-    with tempfile.NamedTemporaryFile(mode="w", suffix=".jsonl", delete=False) as f:
+    with tempfile.NamedTemporaryFile(
+        mode="w", suffix=".jsonl", delete=False, encoding="utf-8"
+    ) as f:
         for rec in [lf_rec, lf_rec2]:
             f.write(json.dumps(rec) + "\n")
         jsonl_path = f.name
     records_from_jsonl = _parse_file(jsonl_path)
     assert len(records_from_jsonl) == 2
 
-    with tempfile.NamedTemporaryFile(mode="w", suffix=".json", delete=False) as f:
+    with tempfile.NamedTemporaryFile(mode="w", suffix=".json", delete=False, encoding="utf-8") as f:
         json.dump([lf_rec], f)
         json_path = f.name
     records_from_json = _parse_file(json_path)

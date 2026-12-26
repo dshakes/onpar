@@ -1,0 +1,2 @@
+# Tests compare files byte for byte, so a Windows checkout must not add carriage returns.
+* text=auto eol=lf

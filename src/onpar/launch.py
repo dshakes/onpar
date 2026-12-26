@@ -59,6 +59,7 @@ import re
 import shlex
 import signal
 import subprocess
+import sys
 import time
 from collections.abc import Callable
 from dataclasses import dataclass, field, replace
@@ -262,6 +263,82 @@ class LaunchPlan:
         return "\n".join(out)
 
 
+#: Seconds the watcher gives the engine between SIGTERM and SIGKILL.
+WATCH_GRACE = 10.0
+
+#: Runs in its own session with a pipe on stdin whose write end only onpar holds.
+#: EOF means onpar is gone, however it went. It leaves early once the engine's
+#: group is empty, so it never holds on to a number the system could reuse.
+_WATCHER = """
+import os, select, signal, sys, time
+
+pgid, grace, parent = int(sys.argv[1]), float(sys.argv[2]), int(sys.argv[3])
+
+def send(sig):
+    try:
+        os.killpg(pgid, sig)
+    except ProcessLookupError:
+        sys.exit()
+    except PermissionError:
+        pass
+
+if pgid <= 1 or pgid in (parent, os.getpgrp()):
+    sys.exit()
+while not select.select([0], [], [], 1.0)[0] or os.read(0, 1024):
+    send(0)
+send(signal.SIGTERM)
+deadline = time.monotonic() + grace
+while time.monotonic() < deadline:
+    time.sleep(0.1)
+    send(0)
+send(signal.SIGKILL)
+"""
+
+
+@dataclass(slots=True)
+class _Watcher:
+    """The process that stops the engine if onpar is killed before it can."""
+
+    process: subprocess.Popen[bytes]
+    #: Write end of the watcher's pipe. Closing it is what onpar dying looks like.
+    pipe: int
+
+    def close(self) -> None:
+        """Kill the watcher BEFORE closing the pipe, so it never reads the EOF."""
+        if self.pipe < 0:
+            return
+        self.process.kill()
+        self.process.wait()
+        os.close(self.pipe)
+        self.pipe = -1
+
+
+def _watch(pgid: int, echo: Callable[[str], None]) -> _Watcher | None:
+    """Start a watcher for an engine's process group. A safety net, never a condition."""
+    read = write = -1
+    try:
+        # `os.pipe` ends are not inheritable, so no other child keeps the write end
+        # open. The read end reaches the watcher as its stdin and nothing else.
+        read, write = os.pipe()
+        proc = subprocess.Popen(  # noqa: S603 — this interpreter, fixed source, numbers
+            [sys.executable, "-I", "-S", "-c", _WATCHER]
+            + [str(pgid), str(WATCH_GRACE), str(os.getpgrp())],
+            stdin=read,
+            stdout=subprocess.DEVNULL,
+            stderr=subprocess.DEVNULL,
+            start_new_session=True,
+        )
+    except (OSError, ValueError, TypeError, subprocess.SubprocessError) as e:
+        if write >= 0:
+            os.close(write)
+        echo(f"  note: no watcher ({e}); if onpar is force-killed the engine keeps running")
+        return None
+    finally:
+        if read >= 0:
+            os.close(read)
+    return _Watcher(proc, write)
+
+
 @dataclass(slots=True)
 class Endpoint:
     """A running engine and the URL it answers on."""
@@ -274,6 +351,8 @@ class Endpoint:
     #: The engine leads a process group that `serve` made for it, so `stop` may
     #: signal the whole group. False for any process onpar did not start that way.
     own_group: bool = False
+    #: Stops the engine if onpar dies without calling `stop`. POSIX only.
+    watcher: _Watcher | None = field(default=None, repr=False)
 
     def wait(self) -> int:
         """Block until the engine exits. Ctrl-C stops it rather than orphaning it.
@@ -310,6 +389,13 @@ class Endpoint:
             case. Non-empty is the honest answer to "did you stop it", and the
             caller can say so rather than claiming the GPU is free.
         """
+        left = self._stop_engine(grace)
+        # Only now: killed during the grace period above, onpar still has a watcher.
+        if self.watcher is not None:
+            self.watcher.close()
+        return left
+
+    def _stop_engine(self, grace: float) -> tuple[int, ...]:
         running = self.process.poll() is None
         group = self.pid if self.own_group else 0
         if not running and not group:
@@ -468,7 +554,7 @@ def _cache_path(cache: Path | None) -> Path:
 def _cache_read(path: Path) -> dict[str, str]:
     """The remembered resolutions. A corrupt cache is empty, never an error."""
     try:
-        raw = json.loads(path.read_text())
+        raw = json.loads(path.read_text(encoding="utf-8"))
     except (OSError, json.JSONDecodeError):
         return {}
     if not isinstance(raw, dict):
@@ -1128,11 +1214,22 @@ def _stay_offline(launch_plan: LaunchPlan) -> dict[str, str]:
 
     try:
         folder = app.repo_dir(launch_plan.repo.partition(":")[0])
-        named = (folder / "refs" / "main").read_text().strip()
+        named = (folder / "refs" / "main").read_text(encoding="utf-8").strip()
         cached = app.on_disk(launch_plan.repo, commit=named) if named else None
     except (ValueError, OSError):
         return {}
     return {var: "1"} if cached else {}
+
+
+#: Stopping an engine means signalling its process group, which Windows does not have.
+#: ponytail: a Job Object would do it; add one, and drop this, when someone needs it.
+NO_WINDOWS_START = (
+    "onpar cannot start a model on Windows yet: run onpar inside WSL, or start the "
+    "engine yourself and give onpar its URL"
+)
+
+
+CAN_START = sys.platform != "win32"
 
 
 def serve(
@@ -1170,11 +1267,15 @@ def serve(
         FileNotFoundError: the engine binary is not installed.
         ChildProcessError: the engine exited before becoming healthy.
         TimeoutError: it never answered within `timeout`.
+        RuntimeError: on Windows, before anything is started.
     """
+    if not CAN_START:
+        raise RuntimeError(NO_WINDOWS_START)
     echo(f"  $ {launch_plan.command}")
     try:
         # Its own session, so `stop` can signal everything it forks. A terminal's
-        # Ctrl-C no longer reaches it: every caller has to stop it.
+        # Ctrl-C no longer reaches it: every caller has to stop it, and `_watch`
+        # covers a caller that is killed before it can.
         proc = subprocess.Popen(  # noqa: S603 — argv is generated, not user text
             launch_plan.argv,
             env={**os.environ, **dict(launch_plan.env), **_stay_offline(launch_plan)},
@@ -1198,6 +1299,10 @@ def serve(
     ep = Endpoint(
         launch_plan.base, launch_plan.repo, proc.pid, 0.0, proc, own_group=os.name == "posix"
     )
+    # ponytail: killed between the two spawns, or by something that kills the whole
+    # process tree or cgroup, the watcher does not help; a supervisor owns that case.
+    if ep.own_group:
+        ep.watcher = _watch(ep.pid, echo)
     if not wait:
         return ep
     try:

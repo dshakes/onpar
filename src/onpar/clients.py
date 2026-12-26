@@ -111,6 +111,8 @@ class Client:
     project: bool = False
     #: The path on macOS, where the documentation gives a different one.
     mac: tuple[str, ...] = ()
+    #: The same for Windows.
+    win: tuple[str, ...] = ()
     #: An environment variable naming the directory the file is in.
     moved_by: str = ""
     #: Paths under home whose presence means the client is installed.
@@ -126,7 +128,8 @@ class Client:
         # self-check) must not be led back to this person's files by a variable.
         if self.moved_by and home == Path.home() and (root := os.environ.get(self.moved_by)):
             return Path(root) / self.path[-1]
-        return home.joinpath(*(self.mac if self.mac and sys.platform == "darwin" else self.path))
+        other = {"darwin": self.mac, "win32": self.win}.get(sys.platform)
+        return home.joinpath(*(other or self.path))
 
     def entry(self, command: list[str]) -> dict[str, Any]:
         body: dict[str, Any] = dict(self.extra)
@@ -156,7 +159,8 @@ CLIENTS: tuple[Client, ...] = (
         ("mcpServers",),
         "https://modelcontextprotocol.io/docs/develop/connect-local-servers",
         mac=("Library", "Application Support", "Claude", "claude_desktop_config.json"),
-        signs=("Library/Application Support/Claude", ".config/Claude"),
+        win=("AppData", "Roaming", "Claude", "claude_desktop_config.json"),
+        signs=("Library/Application Support/Claude", ".config/Claude", "AppData/Roaming/Claude"),
         note="Restart Claude Desktop afterwards.",
     ),
     Client(
@@ -492,6 +496,15 @@ def change(c: Client, home: Path, cwd: Path, command: list[str] | None) -> Chang
     """
     path = c.file(home, cwd)
     _check_link(c, path, home, cwd)
+    # A variable can put the file anywhere. Installing writes a command an agent will run,
+    # so only under home or the project (never a "project" that is the whole disk).
+    if command and c.moved_by:
+        roots = [a.resolve() for a in (home, cwd) if a.resolve() != a.resolve().parent]
+        if not any(path.resolve().is_relative_to(a) for a in roots):
+            raise Refused(
+                f"{c.moved_by} puts {path} outside your home directory and this project, "
+                "so nothing was changed"
+            )
     try:
         before = path.read_text(encoding="utf-8") if path.exists() else None
     except (OSError, UnicodeDecodeError) as e:

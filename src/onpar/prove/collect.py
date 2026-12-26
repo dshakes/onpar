@@ -681,7 +681,7 @@ def _load_resume(path: Path) -> dict[str, Collected]:
     if not path.exists():
         return {}
     out: dict[str, Collected] = {}
-    for line in path.read_text(errors="replace").splitlines():
+    for line in path.read_text(errors="replace", encoding="utf-8").splitlines():
         line = line.strip()
         if not line:
             continue

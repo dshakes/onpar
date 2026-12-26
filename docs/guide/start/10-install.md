@@ -43,6 +43,26 @@ brew install dshakes/tap/onpar # macOS, from the shared tap
 npx onpar-cli fit              # the npm shim execs uvx --from onpar underneath
 ```
 
+## Which systems
+
+On every change, CI builds the package, installs it into a clean environment on
+Linux, macOS and Windows, and runs `onpar`, `fit`, `doctor`, `mcp list`, the MCP
+server and the app's server with no window ([smoke.py](../../../tools/smoke.py)).
+The Python tests run on all three. The runners have no GPU and no model is started.
+
+| | Linux | macOS | Windows |
+|---|---|---|---|
+| Size, plan and connect an agent | checked by CI | checked by CI | checked by CI |
+| Start a model from onpar | never tried on a real engine by CI | run by hand on Apple silicon | refused: onpar cannot yet |
+| The app's page, used by a person | not checked | one Mac | not checked |
+| `onpar-gateway` and `onpar-core` (capture and proof) | built | built | not built |
+
+On Windows, `onpar run` and the app's Start button say so and stop. Running onpar
+inside WSL, or starting the engine yourself and giving onpar its URL, are the ways
+round it. Neither has been tried on Windows.
+
+## Compiled packages
+
 `fit` is one package. Capturing and scoring your own traffic needs two more,
 the capture gateway and the compiled extension that reads captures back:
 

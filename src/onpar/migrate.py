@@ -138,7 +138,7 @@ def load_state(path: Path, candidate: str = "") -> State:
     to resume from and that is the normal case.
     """
     if path.exists():
-        s = State.from_json(path.read_text())
+        s = State.from_json(path.read_text(encoding="utf-8"))
         if candidate and s.candidate != candidate:
             raise ValueError(
                 f"{path} tracks a migration to {s.candidate!r}, not {candidate!r}. "

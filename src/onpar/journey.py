@@ -266,7 +266,7 @@ def _to_running(
     at: Any, plan: dict[str, Any], pick: dict[str, Any], running: dict[str, Any] | None
 ) -> dict[str, Any]:
     """From a plan to a model that answers: size it, ask, start it, wait."""
-    from . import mcp_tools
+    from . import launch, mcp_tools
 
     body, name = pick["body"], pick["name"]
     if running and running["state"] == "failed":
@@ -315,6 +315,18 @@ def _to_running(
             ask="Free some space, or choose a smaller model?",
             next_tool="onpar_fit",
             arguments={"context": str(body["context"]), "concurrency": body["concurrency"]},
+        )
+    if not launch.CAN_START:
+        return at(
+            "start",
+            f"{launch.NO_WINDOWS_START}.",
+            ask="Is a model server already running? Give me its address, or say “skip”.",
+            next_tool="onpar_next",
+            arguments={
+                "goal": plan["goal"],
+                "model": body["model"],
+                "endpoint": "<the address, ending in /v1; or start false if they skip>",
+            },
         )
     if not plan["engine"]["installed"]:
         return at(
@@ -367,7 +379,10 @@ def _artifacts() -> dict[str, Path]:
     found: dict[str, tuple[float, Path]] = {}
     for p in eval_root().glob("*.json"):
         try:
-            kind = (_kind(_within_eval_root(str(p)).read_text(errors="replace")) or ("",))[0]
+            kind = (
+                _kind(_within_eval_root(str(p)).read_text(errors="replace", encoding="utf-8"))
+                or ("",)
+            )[0]
             when = p.stat().st_mtime
         except (OSError, ValueError):
             continue

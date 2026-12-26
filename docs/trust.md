@@ -46,12 +46,13 @@ Arithmetic. It has not been checked by running it.
 | Will it fit, for 48 machines | [fit-explorer.json](../site/assets/fit-explorer.json), [site_data.py](../tools/site_data.py) | arithmetic only | Three NVIDIA setups and one Mac have been run. The rest are sums. |
 | A saving of $2,506 to $2,530 a month | [cost.py](../src/onpar/prove/cost.py), [test_cost.py](../tests/test_cost.py) | arithmetic only | An example with made-up costs. Nobody has saved this. |
 
-### Tested on stubs only: 9
+### Tested on stubs only: 10
 
 An automated test checks it, against test servers or made-up input.
 
 | Claim | Evidence | When and where | Limit |
 |---|---|---|---|
+| onpar installs, sizes a model and answers an agent on Linux, macOS and Windows | [smoke.py](../tools/smoke.py), [ci.yml](../.github/workflows/ci.yml) | in the test suite | GitHub-hosted runners with no GPU. No model is started. Windows cannot start one yet, and the compiled capture and proof packages are not built for it. |
 | Traffic goes back by itself when the open model fails or slows | [auto_rollback.rs](../onpar-gateway/tests/auto_rollback.rs), [ADR-0030](adr/0030-the-gateway-rolls-back-on-its-own-health-and-nothing-else.md) | in the test suite | Test servers that fail on purpose. A drop in answer quality does not trigger it. |
 | Traffic moves in steps, and a person approves each increase | [test_migrate.py](../tests/test_migrate.py), [control.rs](../onpar-gateway/tests/control.rs) | in the test suite | No real service has been moved. |
 | Emails, phone and card numbers are struck out before anything is saved | [capture.rs](../onpar-gateway/tests/capture.rs), [redact.rs](../onpar-gateway/src/capture/redact.rs) | in the test suite | Patterns only. Names, postal addresses and free-form secrets can pass. |
@@ -60,7 +61,7 @@ An automated test checks it, against test servers or made-up input.
 | The command onpar writes keeps working without onpar | [vllm.rs](../onpar-core/src/runtime/vllm.rs), [06-cmd.txt](guide/_runs/aws-l40s-2026-12-25/06-cmd.txt) | in the test suite | vLLM and SGLang started from the printed command. No recording removes onpar first. |
 | Looking at the results many times does not raise the error rate | [test_migrate.py](../tests/test_migrate.py), [ADR-0021](adr/0021-an-advance-pays-for-every-look.md) | in the test suite | A simulation of thirty looks. |
 | The model you pay for now can come from sixteen kinds of API | [test_providers.py](../tests/test_providers.py), [50-providers.md](guide/reference/50-providers.md), [providers-live.txt](guide/_runs/providers-live.txt) | in the test suite | Four have answered one real short prompt, plain and streamed: openai, openai-responses, anthropic, gemini. The rest have never been sent a request. All sixteen are tested against a local server that replays the documented reply: openai, openai-responses, anthropic, gemini, vertex, bedrock, azure, mistral, cohere, xai, deepseek, groq, together, fireworks, openrouter, compatible. |
-| onpar adds itself to twelve coding agents | [test_clients.py](../tests/test_clients.py), [mcp-install.txt](guide/_runs/mcp-install.txt), [mcp-inspector.txt](guide/_runs/mcp-inspector.txt), [agents-live.txt](guide/_runs/agents-live.txt) | in the test suite | The files were written in temporary folders, in the shape each project documents. Two agents have called a tool on the installed server from the inside: Claude Code and Gemini CLI. The other ten have not. |
+| onpar adds itself to twelve coding agents | [test_clients.py](../tests/test_clients.py), [mcp-install.txt](guide/_runs/mcp-install.txt), [mcp-inspector.txt](guide/_runs/mcp-inspector.txt), [agents-live.txt](guide/_runs/agents-live.txt) | in the test suite | The files were written in temporary folders, in the shape each project documents. Six agents have called a tool on the installed server from the inside, once each: Claude Code, Gemini CLI, Codex, OpenCode, Copilot CLI and Continue. The other six are desktop apps and have not: Cursor, Claude Desktop, VS Code, Windsurf, Zed and Cline. |
 
 ### Not verified: 6
 
@@ -71,7 +72,7 @@ Nobody has checked it.
 | It works on a real company's requests | [95-ga-readiness.md](95-ga-readiness.md) | not run | Never tried. This is the largest gap. |
 | AMD, Intel and Google TPU plans are right | [95-ga-readiness.md](95-ga-readiness.md) | not run | They are sized. None has been run. |
 | llm-d, vLLM-TPU and Ollama work as planned | [95-ga-readiness.md](95-ga-readiness.md) | not run | Three of the seven engines. The other four have run. |
-| The app works on Windows, on Linux, and for someone using a screen reader | [95-ga-readiness.md](95-ga-readiness.md), [browser-accessibility.md](browser-accessibility.md) | not run | It has run on one Mac. Scripts have checked it in three browser engines. No person using a screen reader has. |
+| The app works on Windows, on Linux, and for someone using a screen reader | [95-ga-readiness.md](95-ga-readiness.md), [browser-accessibility.md](browser-accessibility.md) | not run | A person has used it on one Mac. CI starts its server on Linux and Windows and asks it one question; nobody has opened the page there. Scripts have checked it in three browser engines. No person using a screen reader has. |
 | The Intel Mac package works | [95-ga-readiness.md](95-ga-readiness.md), [release.yml](../.github/workflows/release.yml) | not run | It is built on another kind of Mac and has never been run on Intel. |
 | Five of the 28 catalogue models are described correctly | [models.json](../src/onpar/models.json), [95-ga-readiness.md](95-ga-readiness.md) | not run | glm-5.2, kimi-k2.7-code, kimi-k3, deepseek-v4-pro and minimax-m3. |
 <!-- /gen:ledger -->
@@ -166,7 +167,7 @@ Most of this will matter to you more than anything above.
 - **Two kinds of NVIDIA card, for one day.** No AMD, Intel or Google TPU. No run where llm-d shares traffic between machines.
 - **Memory sums checked on few models.** Published speedups are not reproduced.
 - **No speed timed on the Mac counts yet.** onpar times a model five times and refuses the result when the replies disagree by more than 20% or the computer is busy. Every timing recorded there was refused. [Watch it happen](https://dshakes.github.io/onpar/demos/#app-run-measure).
-- **The app has run on one Mac.** Not on Windows or Linux. It is not signed by Apple.
+- **A person has used the app on one Mac only.** On Windows and Linux, CI starts its server and asks it one question; nobody has opened the page there. Windows cannot start a model. The app is not signed by Apple.
 - **No person has tested this with a screen reader.** Scripts checked every page and the app in the engines behind Safari, Firefox and Chrome, and read what a screen reader is given. [What they found](browser-accessibility.md). Real Safari and real phones have not been used.
 - **The job API has no TLS and no single sign-on.** Put your own in front of it.
 - **One of the three AI reviewers cannot run.** An account setting blocks it. The pull requests say so.
@@ -178,7 +179,7 @@ Most of this will matter to you more than anything above.
 ## How it is built and checked
 
 <!-- gen:tests -->
-- **Tests.** 3,887 automated tests: 3,539 in Python and 348 in Rust. They run on every pull request. Most use made-up input. They show that the code does what its author meant, not that it suits you.
+- **Tests.** 3,898 automated tests: 3,550 in Python and 348 in Rust. They run on every pull request. Most use made-up input. They show that the code does what its author meant, not that it suits you.
 <!-- /gen:tests -->
 
 - **Review.** AI agents review each pull request. A blocking finding fails a required check. A person merges. The agents are not independent auditors, and they have missed defects.

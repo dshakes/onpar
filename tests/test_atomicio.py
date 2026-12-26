@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import json
 import os
+import sys
 from pathlib import Path
 
 import pytest
@@ -60,6 +61,7 @@ def test_the_data_is_flushed_before_the_rename_that_publishes_it(tmp_path, monke
     )
 
 
+@pytest.mark.skipif(sys.platform == "win32", reason="Windows cannot open a directory to fsync it")
 def test_the_rename_itself_is_made_durable(tmp_path, monkeypatch):
     """The other half, and the reason one fsync is not enough: on a filesystem
     that journals the directory entry separately from file data, the data can
@@ -96,6 +98,8 @@ def test_the_content_is_still_exactly_what_was_asked_for(tmp_path):
 
 def _flock_fails(monkeypatch, err=None):
     """What an NFS mount without lock support does: EOPNOTSUPP from `flock`."""
+    if sys.platform == "win32":
+        pytest.skip("patches fcntl.flock; Windows locks with msvcrt")
     import fcntl
 
     err = err or OSError(45, "Operation not supported")

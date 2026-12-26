@@ -82,7 +82,8 @@ the build conversation.
 - The list of outside requests covers what onpar sends and the downloads it asks
   an engine for. It cannot see what an engine process sends by itself.
 - One model runs at a time, because each is sized for the whole machine.
-- If the app is killed with SIGKILL it cannot stop its engine.
+- If the app is killed with SIGKILL, a watcher process stops its engine (POSIX). Not if the
+  watcher is killed with it, as when a whole process tree or cgroup is.
 - The app moves no traffic. Prove reads receipts, migration state and the
   gateway's health; the cutover stays in the CLI, behind shadow mode.
 - Engine output is held in memory and not logged to disk, because engines can

@@ -1,7 +1,5 @@
 # Three palettes
 
-![Each palette on the landing page, the app, a diagram and a terminal](palettes.png)
-
 The old colours were a bright lime on black. These three are quieter. Each has near-black
 neutrals with a little colour in them, one accent, and four meanings that never change:
 
