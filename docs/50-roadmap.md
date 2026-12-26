@@ -10,6 +10,15 @@ Sequenced so each phase ships something **independently useful** — no phase is
 > production traffic. [GA readiness](95-ga-readiness.md) is the status page. onpar is
 > a beta.
 
+## What is new in 1.10.1
+
+- **Windows and Linux are checked on every change.** CI installs the package on Linux, macOS and Windows and runs sizing, `doctor`, the MCP server and the app's server; the test suite also runs on Windows. Limit: nobody has used the app's page there, and Windows cannot start a model yet ([what runs where](guide/start/10-install.md#which-systems)).
+- **A force-killed onpar no longer leaves its engine running.** A small watcher stops the engine if onpar dies before it can. Limit: run on macOS with stand-in engines only; a kill of the whole process tree is not covered.
+- **Six coding agents have called the server, not two:** Claude Code, Gemini CLI, Codex, OpenCode, Copilot CLI and Continue ([recording](guide/_runs/agents-live.txt)). The six desktop apps have not.
+- **Real Safari opened the landing page and the app's Home** ([what was checked](browser-accessibility.md)). Two pages looked at, nothing clicked.
+- **The rejected logo designs are deleted,** with the code that drew them. `docs/brand/` holds only the current brand.
+- **An install refuses** when `CODEX_HOME` or `COPILOT_HOME` points outside your home folder and the project.
+
 ## What is new in 1.10.0
 
 - **A coding agent is a first-class way in.** Bare `onpar` finds the coding agents on your computer and offers to add itself, showing the file and the change first. The app's Home has "Connect your coding agent" ([ADR-0035](adr/0035-the-app-may-add-onpar-to-a-coding-agent-on-one-press.md)). `onpar doctor` reports which agents are connected.
@@ -21,7 +30,7 @@ Sequenced so each phase ships something **independently useful** — no phase is
 
 - **Start from your coding agent.** `onpar` and the app offer to add onpar to the agents they find, after showing the change ([recording](guide/_runs/start-agent.txt), [ADR-0035](adr/0035-the-app-may-add-onpar-to-a-coding-agent-on-one-press.md)). `onpar_next` then takes the agent from a goal to a proof plan, one step at a time ([three runs](guide/_runs/agent-onboarding.txt)), and `onpar doctor` checks each agent's entry. Limit: no new user has tried it, and no run proved anything on real requests.
 - **Four providers have now answered for real.** OpenAI (Chat and Responses), Anthropic and Gemini each returned one short prompt, plain and streamed ([recording](guide/_runs/providers-live.txt)). Limit: the other twelve rows are still tested on stubs only.
-- **Two coding agents have driven the server from the inside:** Claude Code and Gemini CLI each called a tool on the installed `onpar-mcp` ([recording](guide/_runs/agents-live.txt)). Limit: the other ten clients have not.
+- **Two coding agents have driven the server from the inside:** Claude Code and Gemini CLI each called a tool on the installed `onpar-mcp` ([recording](guide/_runs/agents-live.txt)). Four more followed in 1.10.1.
 - **Stopping a model stops all of it.** The engine runs in its own process group and stop signals the group, so a worker forked mid-stop no longer survives. If onpar itself is killed outright, a small watcher process stops the engine (POSIX). Limit: not if the watcher is killed with it, as when a whole process tree or cgroup is killed.
 - **MCP tools refuse a file that is not an onpar artifact** without quoting any of it, and the installer refuses a config link that points outside your home folder.
 - **A new mark, `strata`:** a brain cut into level sheets of silicon, half violet and half green ([brand](brand/README.md)). In a terminal it is `≡`. The Plain/Technical switch is gone from the landing page; in the app it is a "Show the working" button beside the plan, and in the course it sits above the text it changes.
