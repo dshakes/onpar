@@ -15,6 +15,7 @@ import select
 import subprocess
 import sys
 import time
+from pathlib import Path
 
 import pytest
 
@@ -462,7 +463,7 @@ def test_the_menu_shows_the_change_and_writes_only_after_a_yes(person, answer, c
     assert cli.main([]) == 0
     out = capsys.readouterr().out
     assert "Use onpar from Cursor, Gemini CLI" in out
-    assert "~/.cursor/mcp.json" in out and '+    "onpar": {' in out
+    assert str(Path("~/.cursor/mcp.json")) in out and '+    "onpar": {' in out
     assert "Nothing was changed" in out and _files(person) == {}
 
     answer("1", "4", "1", "y", "q")

@@ -12,6 +12,8 @@ from onpar import clients, ui
 from test_app_security import client  # noqa: F401  (a fixture)
 
 READ, ADD = "/api/coding-agents", "/api/coding-agents/add"
+#: As onpar shows it, with this system's separator.
+CURSOR = str(Path("~/.cursor/mcp.json"))
 
 
 @pytest.fixture
@@ -40,7 +42,7 @@ def _shown(client, name="cursor"):  # noqa: F811
 
 def test_it_writes_what_was_shown_and_nothing_before_that(client, person):  # noqa: F811
     row, press = _shown(client)
-    assert row["state"] == "absent" and row["file"] == "~/.cursor/mcp.json" and row["new_file"]
+    assert row["state"] == "absent" and row["file"] == CURSOR and row["new_file"]
     assert _files(person) == {}, "looking wrote something"
     status, _, raw = client.post(ADD, press)
     assert status == 200 and json.loads(raw) == {"added": True, "file": row["file"], "backup": None}
@@ -68,7 +70,7 @@ def test_the_old_file_is_kept_and_other_servers_are_never_sent(client, person): 
     raw = client("GET", READ)[2].decode()
     assert "s3cret" not in raw and str(person) not in raw
     answer = json.loads(client.post(ADD, _shown(client)[1])[2])
-    assert answer["backup"].startswith("~/.cursor/mcp.json.onpar-backup-")
+    assert answer["backup"].startswith(f"{CURSOR}.onpar-backup-")
     assert before in _files(person).values()
     assert "other" in json.loads(path.read_text())["mcpServers"]
 
