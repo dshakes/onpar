@@ -1,5 +1,5 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 860 400" width="860" height="400" role="img" aria-labelledby="t d" font-family="Geist,ui-sans-serif,-apple-system,'Segoe UI',Inter,system-ui,sans-serif">
-<title id='t'>The agent surface, and its wall</title><desc id='d'>19 tools that read or plan, receipts and eval sets as resources confined to one root, and six pre-built workflows. No verb moves production traffic.</desc>
+<title id='t'>The agent surface, and its wall</title><desc id='d'>20 tools that read or plan, receipts and eval sets as resources confined to one root, and seven pre-built workflows. No verb moves production traffic.</desc>
 <style>
 :root{--s0:#7CCDB4;--s1:#B9A8E9;--s2:#E4AE80;--s3:#EB9287;--bg:#081110;--panel:#0F1919;--ink:#E6EDEC;--ink2:#A0ACAB;--muted:#A0ACAB;--grid:#3E4C4B;--on:#081110;}
 @media (prefers-color-scheme:light){:root:not([data-theme=dark]){--s0:#0B6A55;--s1:#604F89;--s2:#7E4E20;--s3:#8E3F36;--bg:#F0F6F3;--panel:#FBFDFC;--ink:#131C18;--ink2:#4D5853;--muted:#4D5853;--grid:#B4BFBA;--on:#F0F6F3;}}

@@ -18,7 +18,7 @@ import time
 
 import pytest
 
-from onpar import app, cli, crew, hardware, launch, start, term
+from onpar import app, cli, clients, crew, hardware, launch, start, term
 from onpar.hardware import Hardware
 
 GB = 1024**3
@@ -31,6 +31,7 @@ SMALL = Hardware("apple", "M2", 8 * GB, 6 * GB, 100.0, 8)
 def quiet(monkeypatch, tmp_path):
     """The reference machine, an empty model cache, and no way to act by accident."""
     monkeypatch.setenv("ONPAR_HOME", str(tmp_path / "home"))
+    monkeypatch.setenv("HOME", str(tmp_path / "person"))  # its coding agents are not a test's
     monkeypatch.setenv("XDG_STATE_HOME", str(tmp_path / "state"))
     monkeypatch.setenv("HF_HUB_CACHE", str(tmp_path / "hub"))
     monkeypatch.setattr(hardware, "detect", lambda: MACHINE)
@@ -94,7 +95,7 @@ def test_json_is_one_object_even_on_a_terminal(answer, capsys):
     doc = json.loads(capsys.readouterr().out)
     assert set(doc) == {
         *("version", "machine", "total_gb", "usable_gb", "says", "fits", "known"),
-        *("choices", "agents", "next"),
+        *("choices", "agents", "coding_agents", "next"),
     }
     assert [a["name"] for a in doc["agents"]] == ["Profiler", "Scout", "Tuner", "Critic"]
     assert 4 <= len(doc["choices"]) <= 6
@@ -434,3 +435,96 @@ def test_the_number_can_be_changed_from_the_menu(answer, capsys):
     out = capsys.readouterr().out
     assert out.count("A whole number from 1 to") == 2
     assert "planned for 4" in out and "planned for 12" in out and "for 12 people at once" in out
+
+
+# --- a coding agent as a way in ----------------------------------------------------
+
+
+@pytest.fixture
+def person(quiet, tmp_path, monkeypatch):
+    """A home with Cursor and Gemini CLI in it, and nothing of onpar's."""
+    home = tmp_path / "person"
+    for sign in (".cursor", ".gemini"):
+        (home / sign).mkdir(parents=True)
+    monkeypatch.chdir(home)
+    monkeypatch.setattr(clients.shutil, "which", lambda name, path=None: f"/opt/bin/{name}")
+    return home
+
+
+def _files(home):
+    return {p.relative_to(home).as_posix(): p.read_text() for p in home.rglob("*") if p.is_file()}
+
+
+def test_the_menu_shows_the_change_and_writes_only_after_a_yes(person, answer, capsys):
+    # 1: a chat assistant. 4: the agents row. 1: Cursor.
+    answer("1", "4", "1", "n", "q")
+    assert cli.main([]) == 0
+    out = capsys.readouterr().out
+    assert "Use onpar from Cursor, Gemini CLI" in out
+    assert "~/.cursor/mcp.json" in out and '+    "onpar": {' in out
+    assert "Nothing was changed" in out and _files(person) == {}
+
+    answer("1", "4", "1", "y", "q")
+    assert cli.main([]) == 0
+    out = capsys.readouterr().out
+    assert list(_files(person)) == [".cursor/mcp.json"]
+    assert clients.ACTIONS_FLAG not in _files(person)[".cursor/mcp.json"]
+    assert f'Ask it: "{clients.SAY}"' in out
+
+    answer("1", "4", "1", "q")
+    assert cli.main([]) == 0
+    assert "already in Cursor" in capsys.readouterr().out
+
+
+def test_the_menu_backs_up_and_refuses_as_the_command_does(person, answer, capsys):
+    ours = person / ".cursor/mcp.json"
+    ours.write_text("{ // mine\n}")
+    answer("1", "4", "1", "q")
+    assert cli.main([]) == 0
+    assert "Not changed" in capsys.readouterr().out and ours.read_text() == "{ // mine\n}"
+    ours.write_text('{"keep": 1}')
+    answer("1", "4", "1", "y", "q")
+    assert cli.main([]) == 0
+    assert '{"keep": 1}' in [t for n, t in _files(person).items() if "onpar-backup" in n]
+
+
+def test_a_script_is_told_the_command_and_nothing_is_written(person, capsys):
+    assert cli.main(["start", "--json"]) == 0
+    doc = json.loads(capsys.readouterr().out)
+    found = doc["coding_agents"]
+    assert found["run_by"] is None and [f["state"] for f in found["found"]] == ["absent"] * 2
+    assert found["add"] == "onpar mcp install --client cursor"
+    assert doc["next"][-1]["command"] == "onpar mcp install"
+    assert _files(person) == {}
+
+
+@pytest.mark.parametrize(("variable", "name"), clients.AGENT_VARIABLES)
+def test_an_agent_is_pointed_at_the_tools_and_never_asked(
+    person, answer, monkeypatch, capsys, variable, name
+):
+    monkeypatch.setenv(variable, "1")
+    answer()  # a terminal on both ends, and nobody to answer
+    assert cli.main([]) == 0
+    out = capsys.readouterr().out
+    assert name in out and "SKILL.md" in out and "onpar mcp install --client" in out
+    assert "What do you want to build" not in out
+    assert cli.main(["start", "--json"]) == 0
+    assert json.loads(capsys.readouterr().out)["coding_agents"]["run_by"] == name
+
+
+def test_a_person_in_an_editors_terminal_still_gets_the_conversation(
+    person, answer, monkeypatch, capsys
+):
+    """Claude Code's editor extension sets this variable for the person too."""
+    monkeypatch.setenv("CLAUDECODE", "1")
+    answer("q")
+    assert cli.main([]) == 0
+    assert "What do you want to build" in capsys.readouterr().out
+
+
+def test_an_agent_that_already_has_the_tools_is_told_which_to_call(person, monkeypatch, capsys):
+    assert cli.main(["mcp", "install", "--client", "cursor"]) == 0
+    monkeypatch.setenv("CURSOR_AGENT", "1")
+    capsys.readouterr()
+    assert cli.main(["start", "--json"]) == 0
+    assert json.loads(capsys.readouterr().out)["next"][0]["command"] == "onpar_next"

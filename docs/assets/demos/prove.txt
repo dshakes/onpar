@@ -1,10 +1,10 @@
 # Test it against the paid model
-# recorded 2026-12-25 on Apple M4 Max, 128 GB · onpar 1.8.0 · commit 8ac50c8 with local changes · 41.9 s
-# before recording: served first, in another terminal: onpar run qwen3-30b-a3b --structured-output --port 57886
-# waiting sped up x12: 118.4 s of real time
+# recorded 2026-12-26 on Apple M4 Max, 128 GB · onpar 1.9.1 · commit 1d63742 · 45.2 s
+# before recording: served first, in another terminal: onpar run qwen3-30b-a3b --structured-output --port 64229
+# waiting sped up x12: 149.1 s of real time
 
 $ onpar distill --capture ~/.onpar/captures.log --out evalset.json
-  ◐ onpar distill · turn a capture log into an eval set
+  ≡ onpar distill · turn a capture log into an eval set
 
   197 captures  →  7 task shapes  →  197 eval items
 
@@ -38,27 +38,27 @@ l-call parser for the model, so calls come back as calls rather than text; --str
 $ clear
 
 
-$ onpar prove evalset.json --candidate-endpoint http://127.0.0.1:57886/v1 --candidate qwen3-30b-a3b --candidat
+$ onpar prove evalset.json --candidate-endpoint http://127.0.0.1:64229/v1 --candidate qwen3-30b-a3b --candidat
 e-model Qwen/Qwen3-30B-A3B-GGUF:Q8_0 --incumbent gpt-4o-mini --collect-workers 4 --out receipt.json
-  ◐ onpar prove · run the eval suite and print the verdict
+  ≡ onpar prove · run the eval suite and print the verdict
   ████████████████████ candidate: 197/197 replies
 
   COLLECTED
-  candidate 197/197 replies · http://127.0.0.1:57886/v1 · served: Qwen/Qwen3-30B-A3B-GGUF:Q8_0 · 118.62s · 5,1
-31 completion tokens
+  candidate 197/197 replies · http://127.0.0.1:64229/v1 · served: Qwen/Qwen3-30B-A3B-GGUF:Q8_0 · 149.37s · 5,1
+19 completion tokens
 
                                                         share         qwen3-30b-a3b  gpt-4o-mini (incumbent)
 ────────────────────────────────────────────────────────────────────────────────────────────────────────────
 tools offered, unused · free text · <=1k context         (6%)         100% [76–100]                     100%
 free text · <=1k context #1                             (20%)           92% [80–97]                     100%
 tool-calling (2 tools) · empty response · <=1k context  (12%)         100% [76–100]                     100%
-free text · <=1k context #2                             (20%)           84% [69–92]                     100%
+free text · <=1k context #2                             (20%)           86% [72–94]                     100%
 free text · <=1k context #3                             (20%)         100% [88–100]                     100%
 free text · <=1k context #4                              (1%)       100% [21–100] ⚠                     100%
 structured JSON · <=1k context                          (20%)         100% [91–100]                     100%
-weighted                                                       95% [90–96] weighted
+weighted                                                       96% [90–97] weighted
 
-weighted verdict 95% [90–96] — Jeffreys posterior simulation, 2000 draws, seed 20260728
+weighted verdict 96% [90–97] — Jeffreys posterior simulation, 2000 draws, seed 20260728
   per-cluster cells above are Wilson score intervals, 95%; the weighted figure is a sum of proportions, which
 Wilson does not cover
 multiplicity: 7 clusters scored against the same 90% bar; the intervals above are UNADJUSTED. Under Bonferroni
@@ -70,7 +70,7 @@ ed 100% (has 12, 23 to go)
 to go)
   · tool-calling (2 tools) · empty response · <=1k context: needs 35 graded items to clear the 90% bar at its
 observed 100% (has 12, 23 to go)
-  · free text · <=1k context #2: 84% [69–92] — the observed rate is at or below the 90% bar; more items will n
+  · free text · <=1k context #2: 86% [72–94] — the observed rate is at or below the 90% bar; more items will n
 ot clear it
   · free text · <=1k context #3: needs 35 graded items to clear the 90% bar at its observed 100% (has 29, 6 to
  go)
@@ -100,7 +100,7 @@ rved 100% (has 12, 23 to go)
 5 to go)
     → tool-calling (2 tools) · empty response · <=1k context: needs 35 graded items to clear the 90% bar at it
 s observed 100% (has 12, 23 to go)
-    → free text · <=1k context #2: 84% [69–92] — the observed rate is at or below the 90% bar; more items will
+    → free text · <=1k context #2: 86% [72–94] — the observed rate is at or below the 90% bar; more items will
  not clear it
     → free text · <=1k context #3: needs 35 graded items to clear the 90% bar at its observed 100% (has 29, 6
 to go)
@@ -114,10 +114,10 @@ $ clear
 
 
 $ onpar receipt receipt.json
-  ◐ onpar receipt · render or verify a migration receipt
+  ≡ onpar receipt · render or verify a migration receipt
 
 Migration receipt · gpt-4o-mini → qwen3-30b-a3b
-issued 2026-12-25 · eval set da030c9c5fb9 · digest 2352ba973710
+issued 2026-12-25 · eval set da030c9c5fb9 · digest 0f29ef011afd
 
 NOT PROVEN either way — not enough evidence:
   · tools offered, unused · free text · <=1k context 100% [76%–100%] over 12 items — needs 35 to clear the bar
@@ -125,7 +125,7 @@ NOT PROVEN either way — not enough evidence:
   · free text · <=1k context #1  92% [80%–97%] over 40 items — needs 525 to clear the bar at this rate
   · tool-calling (2 tools) · empty response · <=1k context 100% [76%–100%] over 12 items (12 duplicate prompt(
 s) merged) — needs 35 to clear the bar at this rate
-  · free text · <=1k context #2  84% [69%–92%] over 37 items (3 duplicate prompt(s) merged)
+  · free text · <=1k context #2  86% [72%–94%] over 37 items (3 duplicate prompt(s) merged)
   · free text · <=1k context #3  100% [88%–100%] over 29 items (11 duplicate prompt(s) merged) — needs 35 to c
 lear the bar at this rate
   · free text · <=1k context #4  100% [21%–100%] over 1 items — needs 35 to clear the bar at this rate

@@ -1,0 +1,15 @@
+$ claude -p "Use only the onpar MCP tools. Call onpar_fit with context \"8k\". Reply with one line: the first-ranked model and its required memory in GB, then how many onpar tools you can see." --mcp-config mcp.json --strict-mcp-config --allowedTools "mcp__onpar__*"
+
+qwen3.5-122b-a10b (q4) — 72.6 GB required; I can see 19 onpar tools.
+
+$ gemini -m gemini-4-hydrogen -p "Use only the onpar MCP server tools. Call onpar_fit with context \"8k\". Reply with one line: the first-ranked model and its required memory in GB." --allowed-mcp-server-names onpar -y
+
+qwen3.5-122b-a10b (72.6 GB)
+
+$ cursor-agent mcp list
+
+onpar: not loaded (needs approval)
+
+# Claude Code 2.1.356 and Gemini CLI 0.26.0, each headless in a scratch folder whose config names only the installed onpar-mcp.
+# Cursor found the server and waits for its owner to approve it; nobody approved it. Codex was not runnable on this machine.
+# recorded 2026-12-25 on M4 Max · 128 GB · onpar 1.9.0

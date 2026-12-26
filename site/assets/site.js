@@ -260,7 +260,7 @@ load('replay').then((d) => {
     return { l, from, head };
   });
   const total = at + 1200;
-  const paint = (l) => esc(l).replace(/^( {2}[✓◐])/, '<span class="hot">$1</span>').replace(/^( {2}⚠)|(\bestimate\b|\(roofline estimate, not measured\)|^ {2}Not proven:)/g, (m) => `<span class="est">${m}</span>`)
+  const paint = (l) => esc(l).replace(/^( {2}[✓≡])/, '<span class="hot">$1</span>').replace(/^( {2}⚠)|(\bestimate\b|\(roofline estimate, not measured\)|^ {2}Not proven:)/g, (m) => `<span class="est">${m}</span>`)
     .replace(/(█+)/, '<span class="hot">$1</span>').replace(/^( {2}(?:What do you|What next|Your plan|Four agents).*)$/, '<span class="hd">$1</span>').replace(/^( {4}\d)( {2}.*?)( {2,}.*)?$/, (m, n, a, z = '') => `<span class="hot">${n}</span>${a}<span class="dim">${z}</span>`);
   const html = beats.map((b) => paint(b.l));
   let t = 0, last = 0, on = false, shown = '';

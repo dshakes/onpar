@@ -1,0 +1,17 @@
+$ onpar        # run by an agent: GEMINI_CLI is set, and there is no terminal
+
+  onpar 1.9.1
+
+  This computer: M4 Max, 128 GB of memory. AI models can use about 96 GB of it.
+  21 of the 28 models onpar knows fit here, for one person at a time.
+
+  Gemini CLI is running this, so nothing here asks a question.
+  How to use onpar well: https://github.com/dshakes/onpar/blob/main/skills/onpar/SKILL.md
+
+  next:
+    onpar_next                             you already have onpar's tools: call this, and follow it
+    onpar crew "a chat assistant" --json   until then: a plan, as data
+    onpar fit                              every model that fits, with the arithmetic
+
+# The same temporary home folder.
+# recorded 2026-12-25 on M4 Max · 128 GB · onpar 1.9.1

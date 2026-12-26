@@ -21,7 +21,7 @@ def box(tmp_path, monkeypatch):
     for v in ("CODEX_HOME", "COPILOT_HOME", "XDG_CONFIG_HOME", "APPDATA"):
         monkeypatch.delenv(v, raising=False)
     monkeypatch.chdir(cwd)
-    monkeypatch.setattr(clients.shutil, "which", lambda name: "/opt/bin/onpar-mcp")
+    monkeypatch.setattr(clients.shutil, "which", lambda name, path=None: "/opt/bin/onpar-mcp")
     return home, cwd
 
 
@@ -125,3 +125,44 @@ def test_unknown_clients_are_exit_2(box, capsys):
     assert cli.main(["mcp", "install", "--client", "aider"]) == 2
     assert "aider" in capsys.readouterr().err.lower()
     assert cli.main(["mcp", "list", "--client", "cursor"]) == 2
+
+
+@pytest.mark.parametrize("name", ["cursor", "vscode"])
+def test_a_link_is_followed_inside_home_and_refused_outside_it(box, tmp_path, name, capsys):
+    home, cwd = box
+    path = clients.client(name).file(home, cwd)
+    path.parent.mkdir(parents=True)
+    outside = tmp_path / "elsewhere.json"
+    outside.write_text("{}")
+    path.symlink_to(outside)
+    assert cli.main(["mcp", "install", "--client", name]) == 1
+    out = capsys.readouterr().out
+    assert "outside your home directory" in out and "elsewhere.json" in out
+    assert outside.read_text() == "{}" and not list(tmp_path.rglob("*onpar-backup*"))
+
+    dotfiles = home / "dotfiles.json"
+    dotfiles.write_text("{}")
+    path.unlink()
+    path.symlink_to(dotfiles)
+    assert cli.main(["mcp", "install", "--client", name]) == 0
+    assert path.is_symlink() and "onpar" in dotfiles.read_text()
+
+
+def test_the_copy_uvx_runs_is_not_written_down(monkeypatch):
+    """uv empties its cache; a path into it would work today and be gone next month."""
+    for found, first in (
+        ("/x/.cache/uv/archive-v0/abc/bin/onpar-mcp", "uvx"),
+        ("/opt/bin/onpar-mcp", "/opt/bin/onpar-mcp"),
+    ):
+        monkeypatch.setattr(clients.shutil, "which", lambda name, found=found: found)
+        assert clients.server_command()[0] == first
+
+
+@pytest.mark.parametrize("entry", ["x", {}, {"command": 7}, {"command": "a", "args": 3}, []])
+def test_an_entry_of_any_shape_has_a_state(box, entry):
+    home, cwd = box
+    path = clients.client("cursor").file(home, cwd)
+    path.parent.mkdir(parents=True)
+    path.write_text(json.dumps({"mcpServers": {"onpar": entry, "other": {"env": {"T": "s3cret"}}}}))
+    got = clients.state(clients.client("cursor"), home, cwd)
+    assert got["state"] in ("added", "broken") and "s3cret" not in json.dumps(got)

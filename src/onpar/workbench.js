@@ -301,7 +301,8 @@ const engineName = e => ENGINE[e] || e || '?';
 
 /* ── home ──────────────────────────────────────────────────────────────────── */
 async function home() {
-  loading('tiles', 3); loading('next', 1); loading('disk', 1);
+  loading('tiles', 3); loading('next', 1); loading('disk', 1); loading('connect', 1);
+  connect().catch(complain);
   const [d, s, hw] = await Promise.all([get('/api/home'), get('/api/posture'), get('/api/hardware'), welcome()]);
   const e = d.engine;
   disk = new Map(d.on_disk.map(m => [m.model, m]));
@@ -325,6 +326,42 @@ async function home() {
       p(`onpar answers only on ${s.bound_to}, and only to this window: every request needs a key made when onpar started. Requests turned away so far: ${s.turned_away}.`),
       s.outbound.length ? table(['Time', 'Contacted', 'Why', 'By'], s.outbound.map(o => h('tr', {}, [o.at, o.host, o.why, o.by].map(t => h('td', {}, t))))) : null,
       s.limits.map(t => p(t, 'dim')))));
+}
+
+/* The person's coding agent as another way in. onpar writes that program's own settings
+   file, so the file and the change are on screen before there is anything to press. */
+const LINKED = {absent: ['wait', 'Not added', 'plain'], added: ['check', 'Added', 'good'],
+  broken: ['cross', 'Needs repair', 'bad'], unreadable: ['alert', 'Add it by hand', 'est']};
+async function connect(back) {
+  const d = await get('/api/coding-agents');
+  put('connect', d.agents.length ? [p('Let it look up what runs here and plan with you. onpar adds one entry to its settings.', 'dim'),
+    table(['Found here', 'onpar', ''], d.agents.map(a => h('tr', {}, h('td', {}, h('b', {}, a.name)), h('td', {}, tag(LINKED[a.state])),
+      h('td', {class: 'n'}, h('button', {type: 'button', class: 'quiet small', 'data-role': a.client, 'aria-label': `${a.state === 'added' ? 'Details' : 'Show the change'}, ${a.name}`,
+        click: () => connectSheet(a, d.say)}, a.state === 'added' ? 'Details' : 'Show the change'))))),
+    cmd(d.say, 'Then say this to it', true)]
+    : empty('No coding agent found', `onpar knows ${d.others.join(', ')}.`, cmd(d.list_command, 'List them in a terminal', true)));
+  // The row is new, so the keyboard is put back on the button it left from.
+  if (back) $('connect').querySelector(`[data-role="${back}"]`)?.focus();
+}
+function connectSheet(a, say) {
+  const by = p('With this, the agent can look things up and plan. It cannot start a model, download one or move traffic.');
+  const where = h('p', {}, h('b', {}, a.new_file ? 'New file: ' : 'File: '), h('code', {}, a.file));
+  const change = text => h('pre', {tabindex: '0', 'aria-label': 'The change'}, text);
+  const close = button('Close', () => $('sheet').close(), 'quiet');
+  if (a.state === 'added') return sheet(`onpar is in ${a.name}`, [where, a.local_actions ? note('It was set up to start and stop models here too. Each start has to name the model and the size.', 'est') : by,
+    cmd(say, 'Say this to it', true)], [close]);
+  if (a.refused) return sheet(`Add onpar to ${a.name} by hand`, [where, note(sentence(a.refused), 'est'), p('Add this to the file yourself:'), change(a.paste), by], [close]);
+  sheet(`Add onpar to ${a.name}`, [where, a.state === 'broken' ? note(sentence(a.why), 'bad') : null, h('div', {class: 'stack'}, h('b', {}, 'The change'), change(a.diff)),
+    p(a.new_file ? 'Nothing else is written.' : 'The old file is copied beside it first. Everything else in it stays as it is.'), by, a.note ? p(a.note, 'dim') : null, cmd(a.terminal)].filter(Boolean),
+  [button('Add it', press(async () => {
+    try {
+      const r = await post('/api/coding-agents/add', {client: a.client, file: a.file, diff: a.diff});
+      end('connect', 'done', `Added onpar to ${a.name}`, r.backup ? `The old file is ${r.backup}` : '');
+      sheet(`onpar is in ${a.name}`, [where, r.backup ? h('p', {}, h('b', {}, 'Old file: '), h('code', {}, r.backup)) : null, a.note ? p(a.note, 'dim') : null, cmd(say, 'Say this to it', true)].filter(Boolean), [close]);
+      close.focus();
+      $('sheet').addEventListener('close', () => connect(a.client).catch(complain), {once: true});
+    } catch (e) { $('sheet').close(); connect(a.client).catch(complain); throw e; }
+  })), close]);
 }
 
 /* ── steps: a plan the person starts one piece at a time ───────────────────── */

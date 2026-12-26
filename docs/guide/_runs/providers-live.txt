@@ -1,0 +1,89 @@
+$ onpar providers check openai --model gpt-6-luna 
+
+  OpenAI (Chat Completions) · gpt-6-luna
+    answered in 1.58s
+    said    ready
+    tokens  12 in, 4 out
+    cost    $0.000003
+
+exit 0
+
+$ onpar providers check openai --model gpt-6-luna --stream
+
+  OpenAI (Chat Completions) · gpt-6-luna
+    answered in 0.78s
+    said    ready
+    first token after 0.78s
+    tokens  12 in, 4 out
+    cost    $0.000003
+
+exit 0
+
+$ onpar providers check openai-responses --model gpt-6-luna 
+
+  OpenAI (Responses) · gpt-6-luna
+    answered in 0.65s
+    said    ready
+    tokens  12 in, 5 out
+    cost    $0.000004
+
+exit 0
+
+$ onpar providers check openai-responses --model gpt-6-luna --stream
+
+  OpenAI (Responses) · gpt-6-luna
+    answered in 0.35s
+    said    ready
+    first token after 0.34s
+    tokens  12 in, 5 out
+    cost    $0.000004
+
+exit 0
+
+$ onpar providers check anthropic --model claude-haiku-5-5 
+
+  Anthropic (Messages) · claude-haiku-5-5
+    answered in 0.82s
+    said    Ready
+    tokens  17 in, 5 out
+    cost    $0.000004
+
+exit 0
+
+$ onpar providers check anthropic --model claude-haiku-5-5 --stream
+
+  Anthropic (Messages) · claude-haiku-5-5
+    answered in 0.56s
+    said    Ready
+    first token after 0.53s
+    tokens  17 in, 5 out
+    cost    $0.000004
+
+exit 0
+
+$ onpar providers check gemini --model gemini-4-hydrogen 
+
+  Google Gemini (AI Studio) · gemini-4-hydrogen
+    answered in 1.18s
+    said    ready
+    tokens  40 in, 32 out
+    cost    $0.000300
+
+exit 0
+
+$ onpar providers check gemini --model gemini-4-hydrogen --stream
+
+  Google Gemini (AI Studio) · gemini-4-hydrogen
+    answered in 1.28s
+    said    ready
+    first token after 1.25s
+    tokens  40 in, 32 out
+    cost    $0.000300
+
+exit 0
+
+$ onpar providers check bedrock --model global.anthropic.claude-haiku-5-5
+error: no key for AWS Bedrock (Converse): set AWS_BEARER_TOKEN_BEDROCK or AWS_SECRET_ACCESS_KEY, or store one in the keychain under service onpar, account bedrock
+
+# One short real prompt per provider that had a key set. About $0.0006 in all. Bedrock was not called: no AWS key was in the environment.
+# recorded 2026-12-25 on M4 Max · 128 GB · onpar 1.9.0

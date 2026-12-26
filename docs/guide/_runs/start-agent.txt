@@ -1,0 +1,103 @@
+$ onpar
+
+
+  ≡ onpar
+
+  This computer: M4 Max, 128 GB of memory. AI models can use about 96 GB of it.
+  21 of the 28 models onpar knows fit here. Nothing you type leaves it.
+
+  What do you want to build?
+
+    1  A chat assistant            Answers questions, drafts text
+    2  An agent that does things   Writes code, looks things up
+    3  Answers from my documents   Reads your files and replies from them
+    4  Pull facts out of text      Emails and forms in, tidy rows out
+    5  A voice assistant           Has to reply fast enough to talk to
+    6  A big job overnight         Thousands of items, nobody waiting
+
+  Type a number, or say it in your own words. q quits.
+  › 1
+
+  Four agents are planning: a chat assistant
+
+  ✓ Profiler   You want a chat assistant, for 4 people at once and conversations of about
+              24,000 words. My guess; say otherwise.
+  │
+  ✓ Scout      21 models can do this here. Qwen3.5 122B-A10B is the largest that runs well.
+  │
+  ✓ Tuner      MLX is the right program to run it with here.
+  │
+  ⚠ Critic     It will run. Whether its answers are as good as the paid AI you use now is not
+              proven.
+
+  Your plan
+  Model     Qwen3.5 122B-A10B
+  Speed     about 36 words a second   estimate
+  Memory    ███████████████████░░░░░ 76 of 96 GB   estimate
+  Runs on   MLX
+  Download  needed; onpar shows the size and asks first
+
+  Not proven: Nothing here shows its answers are as good as the paid AI you use now. Only a
+  test on your own requests can.
+
+  Assumed, because you did not say:
+    · 4 people at once.
+    · conversations of about 24,000 words.
+  To change it, pick “Change how many at once” below, or put it in the goal, like “20 at
+  once” or “8k context”.
+
+  What next?
+
+    1  Start Qwen3.5 122B-A10B                         shows the download size first
+    2  Open the app                                    the same thing with buttons, in your browser
+    3  Learn how this works                            short lessons, using this computer's numbers
+    4  Use onpar from Claude Code, Cursor or another   found here; shows the change first
+    5  Change how many at once                         planned for 4
+    6  Show me the working                             the arithmetic and the exact command
+    7  Quit                                            nothing has been started
+
+  › 4
+
+  Which one?
+
+    1  Claude Code   shows the change first
+    2  Cursor        shows the change first
+    3  Gemini CLI    shows the change first
+
+  › 3
+
+  This would change one file: ~/.gemini/settings.json
+
+    +{
+    +  "mcpServers": {
+    +    "onpar": {
+    +      "command": "<scratch>/bin/onpar-mcp",
+    +      "args": []
+    +    }
+    +  }
+    +}
+
+  The agent can then look things up and plan. It cannot start a model.
+
+  Make this change? [y/N] y
+
+  ✓ Added to Gemini CLI. The old file is ~/.gemini/settings.json.onpar-backup-20261225-194137.
+
+  Ask it: "Use onpar to plan a model for this machine."
+
+  What next?
+
+    1  Start Qwen3.5 122B-A10B                         shows the download size first
+    2  Open the app                                    the same thing with buttons, in your browser
+    3  Learn how this works                            short lessons, using this computer's numbers
+    4  Use onpar from Claude Code, Cursor or another   found here; shows the change first
+    5  Change how many at once                         planned for 4
+    6  Show me the working                             the arithmetic and the exact command
+    7  Quit                                            nothing has been started
+
+  › q
+
+  Nothing was started. Run `onpar` again any time.
+
+# A temporary home folder with .claude, .cursor and .gemini in it. No real settings file was touched.
+# recorded 2026-12-25 on M4 Max · 128 GB · onpar 1.10.0

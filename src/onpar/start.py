@@ -12,6 +12,10 @@ sentence and a technical one; the surface picks.
 `app.Session` says what is on disk and how big a download is, and `onpar run`
 starts. This module only asks, shows, and hands back the command that was picked.
 
+**A coding agent is a way in too.** The menu offers to add onpar to the ones found here,
+after showing the change. When an agent is the one running this, it is told where the
+tools and the skill are, and nothing waits for an answer.
+
 **Nothing starts or leaves by itself.** Planning contacts nothing. Picking "start"
 asks huggingface.co for a size when the model is not on disk, states it, and waits
 for a yes.
@@ -25,9 +29,10 @@ import socket
 import textwrap
 import time
 from collections.abc import Callable
+from pathlib import Path
 from typing import Any
 
-from . import app, catalog, crew, intent, sdk, term
+from . import app, catalog, clients, crew, intent, sdk, term
 from .hardware import Hardware
 from .techniques import UseCase
 
@@ -427,7 +432,32 @@ def _refusal(run: crew.Run, hw: Hardware) -> dict[str, Any]:
 # --------------------------------------------------------------------------- #
 
 
-def overview(hw: Hardware, *, as_json: bool = False) -> int:
+#: Where the skill is, for an agent that does not have it.
+SKILL = "https://github.com/dshakes/onpar/blob/main/skills/onpar/SKILL.md"
+
+
+def coding_agents(run_by: str = "") -> dict[str, Any]:
+    """The coding agents found here, whether onpar is in them, and how to add it.
+
+    Reads their files and changes nothing. `run_by` names the agent asking, if one is.
+    """
+    home, cwd = Path.home(), Path.cwd()
+    found = [clients.state(c, home, cwd) for c in clients.detect(home, cwd)]
+    mine = next((c.id for c in clients.CLIENTS if c.title == run_by), None)
+    target = mine or next((f["client"] for f in found if f["state"] == "absent"), None)
+    ready = any(f["client"] == mine and f["state"] == "added" for f in found)
+    return {
+        "run_by": run_by or None,
+        "found": found,
+        "tools": "call onpar_next and follow it" if ready else None,
+        "see_the_change": f"onpar mcp install --client {target} --print" if target else "onpar mcp",
+        "add": f"onpar mcp install --client {target}" if target else None,
+        "say": clients.SAY,
+        "skill": SKILL,
+    }
+
+
+def overview(hw: Hardware, *, as_json: bool = False, run_by: str = "") -> int:
     """What a script, a CI step or an agent gets: the machine and what to run. No prompt.
 
     Returns:
@@ -447,6 +477,20 @@ def overview(hw: Hardware, *, as_json: bool = False) -> int:
             (f"onpar host {smallest}", "machines to rent that can run a model, free ones first"),
             *steps[2:],
         ]
+    w["coding_agents"] = agents = coding_agents(run_by)
+    if run_by:
+        steps = [
+            (agents["see_the_change"], "onpar's tools for you; show the person, then add them"),
+            (f'onpar crew "{CHOICES[0][3]}" --json', "until then: a plan, as data"),
+            *(s for s in steps if s[0].startswith(("onpar fit", "onpar host"))),
+        ]
+        if agents["tools"]:
+            steps[0] = ("onpar_next", "you already have onpar's tools: call this, and follow it")
+    elif waiting := [f for f in agents["found"] if f["state"] == "absent"]:
+        names = ", ".join(f["name"] for f in waiting)
+        steps.append(
+            ("onpar mcp install", f"use it from {names}; shows the change, writes nothing")
+        )
     if as_json:
         w["next"] = [{"command": c, "why": why} for c, why in steps]
         print(json.dumps(w, indent=2))
@@ -454,8 +498,12 @@ def overview(hw: Hardware, *, as_json: bool = False) -> int:
     print(f"\n  onpar {w['version']}\n\n  {w['says']}")
     print(
         f"  {w['fits']} of the {w['known']} models onpar knows fit here, "
-        f"for {_people(SMALL_CONCURRENCY)}.\n\n  next:"
+        f"for {_people(SMALL_CONCURRENCY)}.\n"
     )
+    if run_by:
+        print(f"  {run_by} is running this, so nothing here asks a question.")
+        print(f"  How to use onpar well: {SKILL}\n")
+    print("  next:")
     wide = max(len(c) for c, _ in steps)
     for command, why in steps:
         print(f"    {command.ljust(wide)}   {why}")
@@ -506,10 +554,10 @@ def _printer(technical: bool) -> Callable[[dict[str, Any]], None]:
         name, job = names[role]
         if state == "working":
             if t.on:
-                frames = "◐◓◑◒"
+                frames = "⠋⠙⠹⠸⠴⠦⠧⠇"
                 until, i = time.monotonic() + PACE, 0
                 while i == 0 or time.monotonic() < until:
-                    spin = t.paint(frames[i % 4], "candidate", bold=True)
+                    spin = t.paint(frames[i % len(frames)], "candidate", bold=True)
                     doing = t.paint(f"{job}…", "muted")
                     t.stream.write(f"\r  {spin} {t.paint(name.ljust(9), bold=True)}  {doing}\x1b[K")
                     t.stream.flush()
@@ -643,6 +691,56 @@ def _how_many() -> int:
         print(f"  A whole number from 1 to {app.MAX_CONCURRENCY:,}.")
 
 
+def _connect() -> None:
+    """Add onpar to one coding agent: show its file and the change, ask, then write."""
+    home, cwd = Path.home(), Path.cwd()
+    rows = [(c, clients.state(c, home, cwd)) for c in clients.detect(home, cwd)]
+    c = rows[0][0]
+    if len(rows) > 1:
+        print("\n  Which one?\n")
+        _menu([(c.title, AGENT_STATE[s["state"]]) for c, s in rows])
+        said = _ask("\n  › ")
+        if not (said.isdecimal() and 1 <= int(said) <= len(rows)):
+            print("\n  Nothing was changed.")
+            return
+        c = rows[int(said) - 1][0]
+    command = clients.server_command()
+    try:
+        ch = clients.change(c, home, cwd, command)
+        if not ch.needed:
+            print(f"\n  onpar is already in {c.title}.")
+        else:
+            new = "" if ch.before is not None else "  (a new file)"
+            print(f"\n  This would change one file: {clients.tidy(ch.path, home)}{new}\n")
+            print(textwrap.indent(ch.diff, "    "))
+            print()
+            print(_para("The agent can then look things up and plan. It cannot start a model."))
+            if c.note:
+                print(_para(c.note))
+            if _ask("\n  Make this change? [y/N] ").lower() not in ("y", "yes"):
+                print("\n  Nothing was changed.")
+                return
+            backup = clients.write(ch)
+            kept = f" The old file is {clients.tidy(backup, home)}." if backup else ""
+            print(f"\n  {term.out.badge('✓')} Added to {c.title}.{kept}")
+    except (clients.Refused, OSError) as e:
+        print()
+        print(_para(f"{term.out.badge('✗')} Not changed: {clients.tidy(e, home)}."))
+        print("\n  To do it yourself, add this:\n")
+        print(textwrap.indent(clients.block(c, command), "    "))
+        return
+    print(f'\n  Ask it: "{clients.SAY}"')
+
+
+#: What each state of `clients.state` is called in a menu.
+AGENT_STATE = {
+    "absent": "shows the change first",
+    "added": "onpar is already in it",
+    "broken": "onpar is in it, but what it starts is gone",
+    "unreadable": "its file cannot be edited safely",
+}
+
+
 def _next(r: dict[str, Any], hw: Hardware, technical: bool) -> list[str] | int | None:
     """Offer the next step. Returns the `onpar` arguments picked, or None to leave.
 
@@ -663,6 +761,9 @@ def _next(r: dict[str, Any], hw: Hardware, technical: bool) -> list[str] | int |
         ("ui", "Open the app", "the same thing with buttons, in your browser"),
         ("learn", "Learn how this works", "short lessons, using this computer's numbers"),
     ]
+    if here := clients.detect(Path.home(), Path.cwd()):
+        names = ", ".join(c.title for c in here[:2]) + (" or another" if len(here) > 2 else "")
+        rows.append(("connect", f"Use onpar from {names}", "found here; shows the change first"))
     rows.append(("crowd", "Change how many at once", f"planned for {r['body']['concurrency']}"))
     if not technical:
         rows.append(("details", "Show me the working", "the arithmetic and the exact command"))
@@ -684,6 +785,8 @@ def _next(r: dict[str, Any], hw: Hardware, technical: bool) -> list[str] | int |
                 return ["ui"]
             case "learn":
                 return ["learn", "basics"]
+            case "connect":
+                _connect()
             case "crowd":
                 return _how_many()
             case "details":

@@ -14,7 +14,7 @@
 <rect x="181" y="66" width="139" height="54" rx="9" fill="var(--panel)" stroke="var(--grid)" stroke-width="1.4"/><text x="195" y="89" class="t" style="font-size:13px">App</text><text x="195" y="107" class="sub">onpar ui, desktop</text>
 <rect x="334" y="66" width="139" height="54" rx="9" fill="var(--panel)" stroke="var(--grid)" stroke-width="1.4"/><text x="348" y="89" class="t" style="font-size:13px">Crew</text><text x="348" y="107" class="sub">onpar crew</text>
 <rect x="487" y="66" width="139" height="54" rx="9" fill="var(--panel)" stroke="var(--grid)" stroke-width="1.4"/><text x="501" y="89" class="t" style="font-size:13px">Python SDK</text><text x="501" y="107" class="sub">onpar.sdk</text>
-<rect x="640" y="66" width="139" height="54" rx="9" fill="var(--panel)" stroke="var(--grid)" stroke-width="1.4"/><text x="654" y="89" class="t" style="font-size:13px">MCP, 19 tools</text><text x="654" y="107" class="sub">read-only</text>
+<rect x="640" y="66" width="139" height="54" rx="9" fill="var(--panel)" stroke="var(--grid)" stroke-width="1.4"/><text x="654" y="89" class="t" style="font-size:13px">MCP, 20 tools</text><text x="654" y="107" class="sub">read-only</text>
 <rect x="793" y="66" width="139" height="54" rx="9" fill="var(--panel)" stroke="var(--grid)" stroke-width="1.4"/><text x="807" y="89" class="t" style="font-size:13px">Job API</text><text x="807" y="107" class="sub">onpar api</text>
 <path d="M 480 122 L 480 146" stroke="var(--ink2)" stroke-width="1.4" fill="none" marker-end="url(#ah)"/>
 <text x="28" y="144" class="ax">Control plane. Python, off the request path</text>

@@ -1,13 +1,13 @@
 # The same thing with buttons
-# recorded 2026-12-25 on Apple M4 Max, 128 GB · onpar 1.8.0 · commit 8ac50c8 with local changes · 33.3 s
+# recorded 2026-12-26 on Apple M4 Max, 128 GB · onpar 1.9.1 · commit 1d63742 · 34.1 s
 
-[  2.7 s] click: the question box
+[  2.8 s] click: the question box
 [  2.9 s] type: a helpdesk assistant for 20 people
-[  5.6 s] click: Plan it
-[ 12.0 s] on screen:
+[  5.8 s] click: Plan it
+[ 12.3 s] on screen:
           Profiler
           Done
-          You want a chat assistant, for 4 people at once and conversations of about 24,000 words.
+          You want a chat assistant for 20 people, with conversations of about 24,000 words. I plan for 4 of them waiting for an answer at the same moment, because most people are reading or typing. That is an assumption, 1 in 5; say “20 at once” to plan for everyone.
           Why
           Scout
           Done
@@ -22,7 +22,7 @@
           It will run. Whether its answers are as good as the paid AI you use now is not proven.
           Not proven
           Why
-[ 12.0 s] on screen:
+[ 12.3 s] on screen:
           Your plan
           Qwen3.5 122B-A10B
           The largest model that runs well here, using MLX
@@ -41,15 +41,16 @@
           Not proven
           Nothing here shows its answers are as good as the paid AI you use now. Only a test on your own requests can.
           Assumed, because you did not say
+          4 of your 20 people waiting at the same moment, 1 in 5; say “20 at once” to plan for everyone
           Conversations of about 24,000 words
           To change it, say it in the bar above, like “for 20 people”.
-[ 16.6 s] click: Why, on the Critic
-[ 21.8 s] on screen:
+[ 17.0 s] click: Why, on the Critic
+[ 22.3 s] on screen:
           Looks for what is not proven. It took 0 ms. No language model was asked: this is arithmetic and tables, on this computer.
           Verdict
           Verdict
           READY TO SERVE, NOT TO CUT OVER
-          Sized and configured. UNPROVEN: nothing here says this model is on par with the one you pay for. Only a receipt from onpar prove on your own traffic does. Assumed, not stated: context.
-[ 23.4 s] click: Close
-[ 24.8 s] click: Why, on the Scout
-[ 31.5 s] click: Close
+          Sized and configured. UNPROVEN: nothing here says this model is on par with the one you pay for. Only a receipt from onpar prove on your own traffic does. Assumed, not stated: concurrency, context.
+[ 24.0 s] click: Close
+[ 25.5 s] click: Why, on the Scout
+[ 32.3 s] click: Close

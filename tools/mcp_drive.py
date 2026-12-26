@@ -101,6 +101,7 @@ def fill(root: Path) -> None:
 
 #: One call for each tool that reads, with arguments that work in the folder `fill` makes.
 CALLS: dict[str, dict[str, Any]] = {
+    "onpar_next": {"goal": "a chat assistant for 5 people"},
     "onpar_fit": {"context": "8k"},
     "onpar_explain": {"model_id": "qwen3.5-9b"},
     "onpar_where": {"model": "qwen3-30b-a3b"},

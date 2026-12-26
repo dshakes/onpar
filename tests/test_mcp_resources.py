@@ -269,8 +269,9 @@ def test_the_tools_are_still_read_only():
     construction: it returns a proposal and touches nothing"), so distill
     returns the eval set instead of writing it. ADR-0034 took it from 11 to 19 with
     eight that plan or look something up, and put the two that act behind a flag.
+    ADR-0035 added `onpar_next`, which names the next tool and calls none.
     """
-    assert len(mcp.TOOLS) == 19
+    assert len(mcp.TOOLS) == 20
     assert mcp.tools() is mcp.TOOLS, "the acting tools are offered without the operator's flag"
     for name in mcp.TOOLS:
         assert not any(

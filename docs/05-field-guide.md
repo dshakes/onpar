@@ -92,11 +92,13 @@ Every figure comes from the same solver that powers `onpar fit`. A lesson on
 a 128 GB Mac and one on a 24 GB GPU show different arithmetic and reach
 different conclusions. The curriculum has no fixed values.
 
-Run `onpar` bare and describe what you are building. It asks a question only
-when the answer would change the plan. In a script or a CI step the same
-invocation is a usage error, exit 2, rather than a prompt waiting on input.
+Run `onpar` with no arguments. It names the machine, asks what you want to build, and four
+agents plan it. Nothing starts or downloads until you choose it. In a script or a CI step it
+never prompts: it prints the machine and the next commands, and exits 0.
 
-<img src="assets/conversation.gif" alt="A real recording of a bare onpar session: the user describes a support chatbot for 20 agents, the tool answers with model, quantisation and memory, shows which inference came from which words, states its assumptions, and asks one follow-up question. The user answers 32k token prompts and the context is understood with its provenance." width="100%">
+<img src="assets/conversation.svg" alt="A replay of a recorded onpar session. It names the computer, asks what you want to build, and the answer is a chat assistant. The Profiler, Scout, Tuner and Critic each report one line, the Critic says the result is not proven, and it asks what to do next." width="100%">
+
+The lines come from [a recorded session](guide/_runs/start-interactive.txt).
 
 ## The planner's forks
 

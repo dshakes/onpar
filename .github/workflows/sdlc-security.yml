@@ -27,6 +27,7 @@ jobs:
         with:
           fetch-depth: 0
       - name: Claude security review
+        id: security
         uses: anthropics/claude-code-action@be7b93b1907a4abad570368f3c74b6fe3807510b # v1
         with:
           # Subscription token (no API credits); for a pay-per-use key use:
@@ -72,5 +73,20 @@ jobs:
           claude_args: |
             --model opus
             --max-turns 30
-            --max-budget-usd 2.50
+            --max-budget-usd 8.00
             --allowedTools "Read,Grep,Glob,Bash(git diff:*),Bash(git log:*)"
+      # A review that stops early (budget, turn cap, API error) leaves no comment.
+      # Say so. The step above has already failed the check, and it stays failed.
+      - name: Say so when the review did not finish
+        if: ${{ !cancelled() && steps.security.outcome != 'success' }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          PR: ${{ github.event.pull_request.number }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          {
+            printf '### ⚠️ the security review did not finish\n\n'
+            printf 'Why it stopped is in the [job log](%s).\n\n' "$RUN_URL"
+            printf 'This is not a finding, and it is not a pass — it is the absence of an audit.\n'
+          } | gh pr comment "$PR" --body-file -
