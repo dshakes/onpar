@@ -367,7 +367,10 @@ def _artifacts() -> dict[str, Path]:
     found: dict[str, tuple[float, Path]] = {}
     for p in eval_root().glob("*.json"):
         try:
-            kind = (_kind(_within_eval_root(str(p)).read_text(errors="replace")) or ("",))[0]
+            kind = (
+                _kind(_within_eval_root(str(p)).read_text(errors="replace", encoding="utf-8"))
+                or ("",)
+            )[0]
             when = p.stat().st_mtime
         except (OSError, ValueError):
             continue

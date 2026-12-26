@@ -13,6 +13,7 @@ import platform
 import re
 import shutil
 import subprocess
+import sys
 from dataclasses import asdict, dataclass, replace
 from typing import Literal
 
@@ -425,7 +426,7 @@ _MEMINFO = "/proc/meminfo"
 def _meminfo_total() -> int:
     """Installed memory in bytes from `/proc/meminfo`, or 0 when unreadable."""
     try:
-        with open(_MEMINFO) as f:
+        with open(_MEMINFO, encoding="utf-8") as f:
             for line in f:
                 if line.startswith("MemTotal:"):
                     return int(line.split()[1]) * 1024
@@ -440,7 +441,7 @@ def _detect_jetson() -> Hardware | None:
     Ahead of `nvidia-smi`, which reports no memory figure on a Jetson.
     """
     try:
-        with open(_DEVICE_TREE_MODEL, errors="replace") as f:
+        with open(_DEVICE_TREE_MODEL, errors="replace", encoding="utf-8") as f:
             model = f.read().strip("\x00\n ")
     except OSError:
         return None
@@ -516,9 +517,37 @@ def _detect_intel() -> Hardware | None:
     )
 
 
+def _windows_memory() -> int:
+    """Installed memory in bytes from `GlobalMemoryStatusEx`, or 0 when unreadable."""
+    if sys.platform != "win32":
+        return 0
+    import ctypes
+
+    class Status(ctypes.Structure):
+        _fields_ = [("dwLength", ctypes.c_ulong), ("dwMemoryLoad", ctypes.c_ulong)] + [
+            (name, ctypes.c_ulonglong)
+            for name in (
+                "ullTotalPhys",
+                "ullAvailPhys",
+                "ullTotalPageFile",
+                "ullAvailPageFile",
+                "ullTotalVirtual",
+                "ullAvailVirtual",
+                "ullAvailExtendedVirtual",
+            )
+        ]
+
+    status = Status(dwLength=ctypes.sizeof(Status))
+    ok = ctypes.windll.kernel32.GlobalMemoryStatusEx(ctypes.byref(status))
+    return int(status.ullTotalPhys) if ok else 0
+
+
 def _detect_cpu() -> Hardware:
-    darwin = platform.system() == "Darwin"
-    total = int(_sysctl("hw.memsize") or 0) if darwin else _meminfo_total()
+    system = platform.system()
+    if system == "Darwin":
+        total = int(_sysctl("hw.memsize") or 0)
+    else:
+        total = _windows_memory() if system == "Windows" else _meminfo_total()
 
     return Hardware(
         kind="cpu",

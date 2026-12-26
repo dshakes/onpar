@@ -256,7 +256,7 @@ class Box:
         for name, content in self.files:
             path = root / name
             path.parent.mkdir(parents=True, exist_ok=True)
-            path.write_text(content)
+            path.write_text(content, encoding="utf-8", newline="\n")
             written.append(path)
         return written
 
@@ -1264,7 +1264,9 @@ def demo() -> None:
         assert any("docker push" in c for c in pushes), pushes
 
         written = box.write(Path(tmp) / "out")
-        assert len(written) == len(box.files) and all(p.read_text() for p in written)
+        assert len(written) == len(box.files) and all(
+            p.read_text(encoding="utf-8") for p in written
+        )
 
     print(f"box: {box.model.id} -> {len(box.files)} files, {len(box.targets)} target(s)")
     print("ok")

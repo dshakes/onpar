@@ -242,7 +242,7 @@ def demo() -> None:
         assert ag.rate is not None and abs(ag.rate - 2 / 3) < 1e-9
 
         # Append-only: the three originals are still there, labels folded in.
-        assert path.read_text().count("\n") == 6
+        assert path.read_text(encoding="utf-8").count("\n") == 6
         assert label(path, ask=lambda _: "a", show=shown.append) == 0, "nothing left"
 
         # Captured text cannot forge a marker or reach the terminal as an escape.

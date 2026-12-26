@@ -306,7 +306,7 @@ def _artifact(path: str, want: str) -> str:
     refused in fixed words, with nothing from the file.
     """
     # Undecodable bytes are replaced: a decode error would quote them.
-    text = _within_eval_root(path).read_text(errors="replace")
+    text = _within_eval_root(path).read_text(errors="replace", encoding="utf-8")
     ours = (_kind(text) or ("",))[0] == want
     if not ours and want == "eval set":
         # The bare list of rows that `onpar prove` also reads.
@@ -1086,7 +1086,7 @@ def _latest_receipt() -> pathlib.Path | None:
     for path in root.rglob("*.json") if root.is_dir() else ():
         try:
             real = _within_eval_root(str(path))
-            text = real.read_text(errors="replace")
+            text = real.read_text(errors="replace", encoding="utf-8")
             if (_kind(text) or ("",))[0] != "receipt":
                 continue
             key = (str(json.loads(text)["receipt"].get("issued")), real.stat().st_mtime, real)
@@ -1167,7 +1167,7 @@ def resources(cursor: str | None = None) -> tuple[list[dict[str, Any]], str | No
             # cannot be *listed* from outside the root either — a listing is
             # itself a disclosure of what exists where.
             resolved = _within_eval_root(str(path))
-            text = resolved.read_text(errors="replace")
+            text = resolved.read_text(errors="replace", encoding="utf-8")
         except (ValueError, OSError):
             continue
         kind = _kind(text)
@@ -1213,7 +1213,7 @@ def read_resource(uri: str) -> dict[str, Any]:
             "where the path is relative to the eval root (ADR-0014)."
         )
     resolved = _within_eval_root(uri[len(prefix) :])
-    text = resolved.read_text(errors="replace")
+    text = resolved.read_text(errors="replace", encoding="utf-8")
     if _kind(text) is None:
         # The same rule as the listing, on the read. Without it the listing is a
         # suggestion and the read is a general file-read primitive addressable
@@ -1663,7 +1663,7 @@ def demo() -> None:
         # path the agent takes.
         os.environ["ONPAR_EVAL_ROOT"] = d
         p = f"{d}/evalset.json"
-        with open(p, "w") as fh:
+        with open(p, "w", encoding="utf-8") as fh:
             _json.dump({"items": items, "shares": {"codegen": 0.75, "rare-json": 0.25}}, fh)
         proved = handle(
             {

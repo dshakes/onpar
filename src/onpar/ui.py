@@ -272,6 +272,8 @@ class Workbench(ThreadingHTTPServer):
     """The page's server: loopback only, one random token per launch."""
 
     daemon_threads = True
+    #: On Windows SO_REUSEADDR lets a second program bind a port already in use.
+    allow_reuse_address = os.name != "nt"
 
     def server_bind(self) -> None:
         # `HTTPServer.server_bind` resolves its own address with `getfqdn`,

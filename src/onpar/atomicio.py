@@ -53,7 +53,7 @@ def _locked(path: Path):
         return
     try:
         path.parent.mkdir(parents=True, exist_ok=True)
-        handle = (path.parent / f"{path.name}.lock").open("w")
+        handle = (path.parent / f"{path.name}.lock").open("w", encoding="utf-8")
         fcntl.flock(handle.fileno(), fcntl.LOCK_EX)
     except OSError as e:
         # Degrading to an unlocked write is deliberate — a lock is not worth
@@ -136,7 +136,7 @@ def atomic_write(path: Path, text: str) -> None:
     path.parent.mkdir(parents=True, exist_ok=True)
     tmp = _unique_tmp(path)
     try:
-        with tmp.open("w") as fh:
+        with tmp.open("w", encoding="utf-8", newline="\n") as fh:
             fh.write(text)
             fh.flush()
             os.fsync(fh.fileno())
@@ -173,7 +173,7 @@ def update_json(
     """
     with _locked(path):
         try:
-            current = json.loads(path.read_text())
+            current = json.loads(path.read_text(encoding="utf-8"))
         except (OSError, json.JSONDecodeError):
             current = default
         try:
@@ -191,7 +191,7 @@ def demo() -> None:
         p = Path(d) / "state.json"
 
         atomic_write_json(p, {"a": 1})
-        assert json.loads(p.read_text()) == {"a": 1}
+        assert json.loads(p.read_text(encoding="utf-8")) == {"a": 1}
 
         # No scratch file survives a successful write.
         assert list(Path(d).glob("*.tmp")) == []
@@ -204,14 +204,14 @@ def demo() -> None:
 
         with ThreadPoolExecutor(max_workers=8) as pool:
             list(pool.map(add, keys))
-        got = json.loads(p.read_text())
+        got = json.loads(p.read_text(encoding="utf-8"))
         missing = sorted(set(keys) - set(got))
         assert not missing, f"{len(missing)} updates lost: {missing[:5]}"
 
         # A corrupt file reads as the default rather than raising.
-        p.write_text("{not json")
+        p.write_text("{not json", encoding="utf-8")
         assert update_json(p, lambda cur: {"recovered": True}, default={})
-        assert json.loads(p.read_text()) == {"recovered": True}
+        assert json.loads(p.read_text(encoding="utf-8")) == {"recovered": True}
 
     print("ok")
 

@@ -56,7 +56,7 @@ def _from_file(path: str | os.PathLike[str], parse: Callable[[str], Any]) -> Any
     """
     p = pathlib.Path(path)
     try:
-        return parse(p.read_text())
+        return parse(p.read_text(encoding="utf-8"))
     except ValueError as e:
         raise ValueError(f"{p}: {e}") from e
 
@@ -554,7 +554,7 @@ def cmd_catalog_add(args: argparse.Namespace) -> int:
 
     dest = pathlib.Path(args.out).expanduser() if args.out else _drop_in_dir() / f"{model_id}.json"
     dest.parent.mkdir(parents=True, exist_ok=True)
-    dest.write_text(json.dumps({"models": [spec]}, indent=2) + "\n")
+    dest.write_text(json.dumps({"models": [spec]}, indent=2) + "\n", encoding="utf-8")
 
     print(f"\n  wrote {dest}")
     print(f"  {model_id}: {arch.layers} layers · {arch.kv_heads} kv-heads · {arch.kv_scheme}")
@@ -634,7 +634,7 @@ def cmd_build(args: argparse.Namespace) -> int:
     print(s.answer())
     print()
     if args.save:
-        pathlib.Path(args.save).write_text(s.to_json())
+        pathlib.Path(args.save).write_text(s.to_json(), encoding="utf-8")
         print(f"  session saved to {args.save} — resume with --resume {args.save}\n")
     return 0
 
@@ -2531,7 +2531,7 @@ def cmd_prove(args: argparse.Namespace) -> int:
         print("\n".join(note))
         print()
     if args.out:
-        pathlib.Path(args.out).write_text(result.receipt.to_json())
+        pathlib.Path(args.out).write_text(result.receipt.to_json(), encoding="utf-8")
         print(f"  receipt written to {args.out}\n")
 
     # Nonzero when nothing can move, so this is usable as a CI gate.
@@ -2935,7 +2935,7 @@ def cmd_kernel(args: argparse.Namespace) -> int:
     for rel, body in scaffold(plugin, claim).items():
         dest = out / rel
         dest.parent.mkdir(parents=True, exist_ok=True)
-        dest.write_text(body)
+        dest.write_text(body, encoding="utf-8")
         print(f"  wrote {dest}")
     print(f"\n  Loading is the easy half. {out}/PROVING.md is the other one.\n")
     return 0
@@ -4166,6 +4166,7 @@ def main(argv: list[str] | None = None) -> int:
     # Here rather than in each command, because the interesting runs are the
     # ones that failed somewhere between two commands.
     configure()
+    term.prepare_console()
 
     p = build_parser()
     args = p.parse_args(argv)

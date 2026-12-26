@@ -129,9 +129,9 @@ def _macos(root: Path, python: str, port: int, native: bool = False) -> Launcher
     # `native` is off by default so the self-check and the layout tests do not
     # run a compiler; `install()` turns it on.
     if not (native and _native_window(app, exe, python)):
-        exe.write_text(launch_script(python, port))
+        exe.write_text(launch_script(python, port), encoding="utf-8")
         exe.chmod(0o755)
-    (app / "Contents" / "Info.plist").write_text(plist(APP_NAME))
+    (app / "Contents" / "Info.plist").write_text(plist(APP_NAME), encoding="utf-8")
     return Launcher(app, "macos", f"rm -rf {shlex.quote(str(app))}")
 
 
@@ -163,7 +163,7 @@ def _native_window(app: Path, exe: Path, python: str) -> bool:
         return False
     res = app / "Contents" / "Resources"
     res.mkdir(parents=True, exist_ok=True)
-    (res / "python").write_text(python + "\n")
+    (res / "python").write_text(python + "\n", encoding="utf-8")
     return True
 
 
@@ -181,12 +181,12 @@ def _linux(root: Path, python: str, port: int, bin_dir: Path | None = None) -> L
     bin_dir = bin_dir or Path.home() / ".local" / "bin"
     bin_dir.mkdir(parents=True, exist_ok=True)
     exe = bin_dir / f"{APP_NAME}-ui"
-    exe.write_text(launch_script(python, port))
+    exe.write_text(launch_script(python, port), encoding="utf-8")
     exe.chmod(0o755)
 
     root.mkdir(parents=True, exist_ok=True)
     entry = root / f"{APP_NAME}.desktop"
-    entry.write_text(desktop_entry(exe))
+    entry.write_text(desktop_entry(exe), encoding="utf-8")
     return Launcher(entry, "linux", f"rm -f {shlex.quote(str(entry))} {shlex.quote(str(exe))}")
 
 

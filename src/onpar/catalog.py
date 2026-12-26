@@ -175,7 +175,7 @@ def _read(path: Path) -> list[dict]:
     would be a sizing answer that omits it with no explanation.
     """
     try:
-        raw = json.loads(path.read_text())
+        raw = json.loads(path.read_text(encoding="utf-8"))
     except FileNotFoundError as e:
         raise FileNotFoundError(f"catalogue file not found: {path}") from e
     except json.JSONDecodeError as e:

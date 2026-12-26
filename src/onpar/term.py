@@ -20,6 +20,7 @@ Zero dependencies: ANSI escapes and ``shutil.get_terminal_size``, which honours
 
 from __future__ import annotations
 
+import contextlib
 import os
 import re
 import shutil
@@ -97,6 +98,28 @@ def plain_requested() -> bool:
         or os.environ.get("ONPAR_PLAIN") == "1"
         or os.environ.get("TERM") == "dumb"
     )
+
+
+def prepare_console() -> None:
+    """Make a Windows console able to show what onpar prints. Elsewhere, nothing.
+
+    A redirected stream there is encoded in the ANSI code page, which has no `≡` or
+    `✓`, so the first one raised. An older console also needs to be told to read
+    colour escapes. `PYTHONIOENCODING`, when set, is the person's choice and stands.
+    """
+    if sys.platform != "win32":
+        return
+    if not os.environ.get("PYTHONIOENCODING"):
+        for stream in (sys.stdout, sys.stderr):
+            with contextlib.suppress(AttributeError, ValueError, OSError):
+                stream.reconfigure(encoding="utf-8", errors="replace")
+    import ctypes
+
+    kernel32 = ctypes.windll.kernel32
+    for which in (-11, -12):  # stdout, stderr
+        handle, mode = kernel32.GetStdHandle(which), ctypes.c_ulong()
+        if kernel32.GetConsoleMode(handle, ctypes.byref(mode)):
+            kernel32.SetConsoleMode(handle, mode.value | 4)  # virtual terminal processing
 
 
 def is_tty(stream: TextIO) -> bool:
